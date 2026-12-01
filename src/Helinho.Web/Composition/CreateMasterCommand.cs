@@ -19,15 +19,9 @@ public static class CreateMasterCommand
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var email = configuration[EmailVariable]?.Trim();
         var password = configuration[PasswordVariable];
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        if (email is null || !EmailAddress.IsValid(email) || string.IsNullOrEmpty(password))
         {
-            await error.WriteLineAsync($"ERRO: defina {EmailVariable} e {PasswordVariable} para criar o primeiro master; nada foi gravado.");
-            return 1;
-        }
-
-        if (!EmailAddress.IsValid(email))
-        {
-            await error.WriteLineAsync($"ERRO: {EmailVariable} não é um e-mail válido; nada foi gravado.");
+            await error.WriteLineAsync($"ERRO: defina {EmailVariable} (e-mail válido) e {PasswordVariable}; nada foi gravado.");
             return 1;
         }
 
@@ -40,9 +34,7 @@ public static class CreateMasterCommand
 
         if (errors.Count > 0)
         {
-            await error.WriteLineAsync(
-                $"ERRO: o Identity recusou a conta ({string.Join(", ", errors)}). A senha precisa de 6 ou mais caracteres, "
-                + "com minúscula, maiúscula, dígito e símbolo; nada foi gravado.");
+            await error.WriteLineAsync($"ERRO: o Identity recusou a conta ({string.Join(", ", errors)}); nada foi gravado.");
             return 1;
         }
 

@@ -34,20 +34,16 @@ public class CreateMasterCommandTests(PostgresFixture postgres)
         return await RunAsync(services, CreateMasterCommand.Name, error);
     }
 
-    private static async Task<int?> RunAsync(IServiceProvider services, string command, TextWriter error) =>
-        await SeedCommand.RunDatabaseCommandAsync(services, [command], error, Ct);
+    private static Task<int?> RunAsync(IServiceProvider services, string command, TextWriter error) =>
+        SeedCommand.RunDatabaseCommandAsync(services, [command], error, Ct);
 
-    private static async Task<IList<AppUser>> MastersAsync(IServiceProvider services)
-    {
-        await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().GetUsersInRoleAsync(RoleNames.Master);
-    }
-
-    private static async Task<bool> PasswordWorksAsync(IServiceProvider services, AppUser master, string password)
+    /// <summary>Masters gravados, e se a senha dada confere com a do primeiro deles.</summary>
+    private static async Task<(IList<AppUser> Masters, bool PasswordWorks)> MastersAsync(IServiceProvider services, string password)
     {
         await using var scope = services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        return await users.CheckPasswordAsync((await users.FindByIdAsync(master.Id.ToString()))!, password);
+        var masters = await users.GetUsersInRoleAsync(RoleNames.Master);
+        return (masters, masters.Count > 0 && await users.CheckPasswordAsync(masters[0], password));
     }
 
     [Fact]
@@ -61,19 +57,18 @@ public class CreateMasterCommandTests(PostgresFixture postgres)
 
         Assert.Equal(1, await CreateMasterAsync(services, Email, "", output)); // falta variável
         Assert.Contains(CreateMasterCommand.PasswordVariable, output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(1, await CreateMasterAsync(services, Email, "fraca", output)); // política do Identity
-        Assert.Empty(await MastersAsync(services));
+        Assert.Equal(1, await CreateMasterAsync(services, "sem-arroba", Password, output));
+        Assert.Equal(1, await CreateMasterAsync(services, Email, "fraca1", output)); // política do Identity
+        Assert.Empty((await MastersAsync(services, Password)).Masters);
 
         Assert.Equal(0, await CreateMasterAsync(services, Email, Password, output));
         Assert.Equal(0, await CreateMasterAsync(services, Email, "Outr4!Senha", output)); // de novo, com outra senha
 
-        var master = Assert.Single(await MastersAsync(services));
-        Assert.Equal(Email, master.UserName);
-        Assert.True(await PasswordWorksAsync(services, master, Password)); // a segunda execução não trocou a senha
+        var (masters, passwordWorks) = await MastersAsync(services, Password);
+        Assert.Equal(Email, Assert.Single(masters).UserName);
+        Assert.True(passwordWorks); // a segunda execução não trocou a senha
         var everything = output + string.Join('\n', logs.Linhas);
-        Assert.DoesNotContain(Password, everything, StringComparison.Ordinal);
-        Assert.DoesNotContain("fraca", everything, StringComparison.Ordinal);
-        Assert.DoesNotContain("Outr4!Senha", everything, StringComparison.Ordinal);
+        Assert.All([Password, "fraca1", "Outr4!Senha"], p => Assert.DoesNotContain(p, everything, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -86,7 +81,7 @@ public class CreateMasterCommandTests(PostgresFixture postgres)
 
         Assert.Equal(0, await CreateMasterAsync(services, Email, Password, output));
 
-        Assert.Equal("master", Assert.Single(await MastersAsync(services)).UserName);
+        Assert.Equal("master", Assert.Single((await MastersAsync(services, Password)).Masters).UserName);
         Assert.Contains("Já existe um master", output.ToString(), StringComparison.Ordinal);
     }
 }
