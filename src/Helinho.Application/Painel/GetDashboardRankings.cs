@@ -35,16 +35,10 @@ public static class GetDashboardRankings
     /// <summary>PROPOSTA (a validar com a contratante): tamanho dos dois rankings; a preview mostra 5 linhas.</summary>
     public const int Limit = 5;
 
-    /// <summary>PROPOSTA (a validar com a contratante): com menos respostas que isto no período a questão não entra
-    /// no ranking, para uma única resposta errada não virar "0% de acerto".</summary>
-    public const int MinAnswers = 5;
-
     public static async Task<DashboardRankings> HandleAsync(
         IAppDbContext db, ICurrentUser user, IClock clock, DashboardQuery query, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(BrasiliaTime.ToLocal(clock.UtcNow));
-        var start = GetDashboardTrends.StartOf(today.AddDays(1 - GetDashboard.NormalizeDays(query.Days)));
-        var end = GetDashboardTrends.StartOf(today.AddDays(1));
+        var (_, today, _, _, start, _, end) = DashboardPeriod.Of(clock.UtcNow, query.Days);
 
         return new DashboardRankings(
             await ConfusingQuestionsAsync(db, user, query, today, start, end, cancellationToken),
@@ -66,7 +60,7 @@ public static class GetDashboardRankings
                 join q in db.Questions on a.QuestionId equals q.Id
                 group a by new { q.Id, q.Statement, q.QuizType, q.AgeBand } into g
                 select new { g.Key.Id, g.Key.Statement, g.Key.QuizType, g.Key.AgeBand, Answers = g.Count(), Correct = g.Count(x => x.IsCorrect) })
-            .Where(r => r.Answers >= MinAnswers)
+            .Where(r => r.Answers >= DashboardRules.MinAnswers)
             .OrderBy(r => (double)r.Correct / r.Answers).ThenByDescending(r => r.Answers).ThenBy(r => r.Id)
             .Take(Limit)
             .ToListAsync(cancellationToken);
