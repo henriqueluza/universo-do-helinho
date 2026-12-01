@@ -38,12 +38,12 @@ As mudanças de entidade entram **numa única migração** (`ContratoV301126`), 
 
 ### Fatias de implementação (uma Issue cada, nesta ordem)
 
-1. **Login `username`** (P1): renomear o campo e ajustar testes, seed de exemplo e documentação. `size:xs`.
-2. **Migração + slots do inventário** (P19, P10): migração única com as três mudanças de entidade; validação e leitura com `slot`. `size:m`.
-3. **Tempo esgotado** (P18): `AnswerQuiz` trata `option_id` vazio; missões ignoram a resposta sem alternativa. Depende da 2. `size:s`.
-4. **`GET /curiosities`** (P20): caso de uso, rota e seed fictício. Depende da 2. `size:s`.
-5. **Teste de contrato da regra 1.9** (P17): nenhuma rota responde 200 com corpo vazio. `size:xs`.
-6. **Cadastro de curiosidades no painel**: tela nova no tema Recreio. Depende da 4; segue o protocolo de design.
+1. **Login `username`** (P1, #362): renomear o campo e ajustar testes, seed de exemplo e documentação. `size:xs`.
+2. **Migração + slots do inventário** (P19, P10, #363): migração única com as três mudanças de entidade; validação e leitura com `slot`. `size:m`.
+3. **Tempo esgotado** (P18, #364): `AnswerQuiz` trata `option_id` vazio; missões ignoram a resposta sem alternativa. Depende da 2. `size:s`.
+4. **`GET /curiosities`** (P20, #365): caso de uso, rota e seed fictício. Depende da 2. `size:s`.
+5. **Teste de contrato da regra 1.9** (P17, #366): nenhuma rota responde 200 com corpo vazio. `size:xs`.
+6. **Cadastro de curiosidades no painel** (#367): tela nova no tema Recreio. Depende da 4; segue o protocolo de design.
 
 P21 e P22 viram Issues quando decididas.
 
