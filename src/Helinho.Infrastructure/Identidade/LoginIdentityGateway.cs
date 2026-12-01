@@ -43,6 +43,9 @@ public sealed class LoginIdentityGateway(AppDbContext db, UserManager<AppUser> u
         return new CredentialResult(CredentialOutcome.Valid, user.Id, isStudent);
     }
 
+    public async Task<Guid?> FindUserIdAsync(string login, CancellationToken cancellationToken) =>
+        (await FindAsync(login, cancellationToken))?.Id;
+
     private async Task<AppUser?> FindAsync(string login, CancellationToken cancellationToken)
     {
         // ignora-filtro: login ocorre antes de haver escopo de unidade; a busca é pela matrícula informada.

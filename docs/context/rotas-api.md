@@ -121,6 +121,8 @@ Corpo enviado pelo jogo:
 
 Resposta: **sempre 204 sem corpo**, exista a conta ou não. Se o aluno existe, está aprovado e tem e-mail do responsável, o responsável recebe o link para definir uma senha nova. O jogo mostra sempre a mesma mensagem, algo como "se a conta existir, o responsável vai receber um e-mail". Muitas tentativas seguidas respondem 429, que o jogo trata como falha genérica.
 
+**Nota do backend:** `username` aceita matrícula, usuário ou e-mail. O 204 vale também para corpo inválido, outro `Content-Type`, aluno não aprovado, sem e-mail do responsável e conta de administrador; o jogo não consegue distinguir esses casos, de propósito. O limite de taxa é por IP, igual ao do login, mas com contagem própria. Um novo pedido enquanto o e-mail anterior ainda está na fila não gera outro envio.
+
 ---
 
 ### 3.2. Home
