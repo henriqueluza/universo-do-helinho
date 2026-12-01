@@ -613,7 +613,7 @@ echo "$BASE/entrar"
 
 ### 6.6 `POST /api/login` com `curl`
 
-O jogo entra por matrícula, usuário ou e-mail no campo `login`. Use o aluno `2026001` (os alunos 03 e 08 estão com a aprovação do responsável pendente e respondem 403).
+O jogo entra por matrícula, usuário ou e-mail no campo `username`. Use o aluno `2026001` (os alunos 03 e 08 estão com a aprovação do responsável pendente e respondem 403).
 
 ```sh
 read -rs HELINHO_PASS && export HELINHO_PASS
@@ -622,7 +622,7 @@ read -rs HELINHO_PASS && export HELINHO_PASS
 Cole a senha do seed e aperte Enter. O comando abaixo monta o JSON com o `jq` (a senha tem símbolos e quebraria um JSON montado à mão) e mostra só o tamanho do token. A senha **não entra na linha de comando**: o `jq` a lê da variável de ambiente (`env.HELINHO_PASS`), então ela não aparece na lista de processos nem no histórico.
 
 ```sh
-jq -n --arg l 2026001 '{login:$l,password:env.HELINHO_PASS}' | curl -sS -X POST "$BASE/api/login" -H 'Content-Type: application/json' --data-binary @- | jq '{user_id, expires_at, token_chars: (.token | length)}'
+jq -n --arg l 2026001 '{username:$l,password:env.HELINHO_PASS}' | curl -sS -X POST "$BASE/api/login" -H 'Content-Type: application/json' --data-binary @- | jq '{user_id, expires_at, token_chars: (.token | length)}'
 ```
 
 **✔ Confira:** um objeto com `user_id`, `expires_at` cerca de 8 horas à frente (em UTC) e `token_chars` maior que zero.
