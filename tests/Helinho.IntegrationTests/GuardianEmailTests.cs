@@ -131,8 +131,8 @@ public partial class GuardianEmailTests(PostgresFixture postgres, GuardianEmailT
         var (factory, _, _) = await WorldAsync();
         using var client = factory.CreateClient();
 
-        var byGuardian = await client.PostAsJsonAsync("/api/login", new { login = SeedEmail, password = Password }, Ct);
-        var byStudent = await client.PostAsJsonAsync("/api/login", new { login = "aluno01@helinho.example", password = Password }, Ct);
+        var byGuardian = await client.PostAsJsonAsync("/api/login", new { username = SeedEmail, password = Password }, Ct);
+        var byStudent = await client.PostAsJsonAsync("/api/login", new { username = "aluno01@helinho.example", password = Password }, Ct);
 
         // Controle: a mesma senha entra com o e-mail do próprio aluno; a recusa é do identificador.
         Assert.Equal(HttpStatusCode.Unauthorized, byGuardian.StatusCode);

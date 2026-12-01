@@ -73,7 +73,7 @@ public class SessionFlowTests(PostgresFixture postgres)
     }
 
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string login, string password = Password) =>
-        client.PostAsJsonAsync("/api/login", new { login, password }, Ct);
+        client.PostAsJsonAsync("/api/login", new { username = login, password }, Ct);
 
     private static async Task<string> TokenAsync(HttpClient client, string login) =>
         (await (await LoginAsync(client, login)).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("token").GetString()!;

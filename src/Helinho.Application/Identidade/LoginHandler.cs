@@ -27,13 +27,13 @@ public sealed class LoginHandler(
 
     public async Task<LoginResult> HandleAsync(LoginRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Login) || string.IsNullOrEmpty(request.Password)
-            || request.Login.Length > MaxFieldLength || request.Password.Length > MaxFieldLength)
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrEmpty(request.Password)
+            || request.Username.Length > MaxFieldLength || request.Password.Length > MaxFieldLength)
         {
             return LoginResult.Invalid;
         }
 
-        var credential = await identity.VerifyAsync(request.Login.Trim(), request.Password, cancellationToken);
+        var credential = await identity.VerifyAsync(request.Username.Trim(), request.Password, cancellationToken);
         if (credential.Outcome != CredentialOutcome.Valid)
         {
             return LoginResult.Invalid;

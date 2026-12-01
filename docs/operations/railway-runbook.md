@@ -653,7 +653,7 @@ curl -sS -D - -o /dev/null "$BASE/entrar" | grep -i -e '^HTTP' -e strict-transpo
 Agora o limite de taxa do login, com um IP forjado diferente a cada chamada. O login `nao-existe` não é de ninguém, então nenhuma conta é bloqueada.
 
 ```sh
-for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -H "X-Real-IP: 203.0.113.$i" -d '{"login":"nao-existe","password":"x"}'; done; echo
+for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -H "X-Real-IP: 203.0.113.$i" -d '{"username":"nao-existe","password":"x"}'; done; echo
 ```
 
 **✔ Confira:** as primeiras respostas são `401` e as últimas são `429` (o limite é de 10 por minuto por IP, e o login do 6.6 conta se foi feito no mesmo minuto). Isso prova que o `X-Real-IP` forjado **não decide** em qual balde a chamada cai: a borda da Railway o sobrescreveu.
@@ -663,7 +663,7 @@ for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE
 O teste acima ainda **não prova que o limite é por cliente**: o resultado seria o mesmo se todas as chamadas do mundo caíssem em um balde só, o do IP do proxy. Para separar os dois casos, **em menos de um minuto** depois do laço (enquanto a sua rede ainda recebe `429`), troque de rede (o 4G do celular como roteador, por exemplo) e faça **uma** chamada:
 
 ```sh
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -d '{"login":"nao-existe","password":"x"}'
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -d '{"username":"nao-existe","password":"x"}'
 ```
 
 **✔ Confira:** `401`. A outra rede tem o seu próprio balde: o limite é por IP de cliente.

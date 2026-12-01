@@ -185,7 +185,7 @@ public partial class EmailPontaAPontaTests(PostgresFixture postgres, EmailPontaA
     private async Task EntrarNoJogoAsync(string matricula, string senha, Guid studentId)
     {
         using var client = (await shared.GetAsync(postgres)).CreateClient();
-        using var resposta = await client.PostAsJsonAsync("/api/login", new { login = matricula, password = senha }, Ct);
+        using var resposta = await client.PostAsJsonAsync("/api/login", new { username = matricula, password = senha }, Ct);
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
         var corpo = await resposta.Content.ReadFromJsonAsync<JsonElement>(Ct);

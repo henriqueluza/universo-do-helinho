@@ -56,9 +56,9 @@ Base: `http://localhost:5018/api`. Informe a senha sem gravá-la no histórico:
 BASE=http://localhost:5018/api
 read -rs HELINHO_PASS   # cole a senha exibida pelo demo.sh
 
-# login (campo "login": matrícula, usuário ou e-mail)
+# login (campo "username": matrícula, usuário ou e-mail)
 TOKEN=$(curl -s -X POST "$BASE/login" -H 'Content-Type: application/json' \
-  -d "{\"login\":\"2026001\",\"password\":\"$HELINHO_PASS\"}" | jq -r .token)
+  -d "{\"username\":\"2026001\",\"password\":\"$HELINHO_PASS\"}" | jq -r .token)
 
 # profile
 curl -s "$BASE/profile" -H "Authorization: Bearer $TOKEN"
@@ -80,7 +80,7 @@ Outras rotas para mostrar: `/live-event`, `/quizzes/progress`, `/quests/daily`, 
 ## 5. API pelo Scalar
 
 1. Abra `http://localhost:5018/scalar/v1` (o contrato OpenAPI está em `/openapi/v1.json`).
-2. Execute `POST /login` com o corpo `{ "login": "2026001", "password": "<senha do demo.sh>" }`.
+2. Execute `POST /login` com o corpo `{ "username": "2026001", "password": "<senha do demo.sh>" }`.
 3. Cole o `token` em **Authentication → Bearer** e execute `GET /profile` e `GET /quiz/random`.
 
 Contrato completo e regras do JsonUtility: `docs/context/rotas-api.md` e `docs/context/propostas-contrato-api.md`.

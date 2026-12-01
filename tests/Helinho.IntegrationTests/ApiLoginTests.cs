@@ -126,7 +126,7 @@ public class ApiLoginTests(PostgresFixture postgres)
     }
 
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string login, string password) =>
-        client.PostAsJsonAsync("/api/login", new { login, password }, Ct);
+        client.PostAsJsonAsync("/api/login", new { username = login, password }, Ct);
 
     [Theory]
     [InlineData("enrollment")]
@@ -151,6 +151,21 @@ public class ApiLoginTests(PostgresFixture postgres)
         Assert.EndsWith("Z", expiresAt, StringComparison.Ordinal);
         Assert.InRange(
             DateTimeOffset.Parse(expiresAt, System.Globalization.CultureInfo.InvariantCulture) - clock.UtcNow, TimeSpan.FromHours(8) - TimeSpan.FromSeconds(1), TimeSpan.FromHours(8));
+    }
+
+    [Fact]
+    public async Task Campo_antigo_login_nao_autentica_401_invalid_credentials()
+    {
+        var (factory, _) = await CreateFactoryAsync();
+        await using var _f = factory;
+        var account = await CreateUserAsync(factory.Services, RoleNames.Student);
+        using var client = factory.CreateClient();
+
+        // Contrato de 30/11/2026 (P1): o nome do campo é `username`; `login` é ignorado pelo JsonUtility do jogo.
+        var response = await client.PostAsJsonAsync("/api/login", new { login = account.Enrollment, password = Password }, Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("invalid_credentials", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -282,7 +297,7 @@ public class ApiLoginTests(PostgresFixture postgres)
         await using var _f = factory;
         using var client = factory.CreateClient();
 
-        foreach (var payload in new object[] { new { }, new { login = "", password = "" }, new { login = new string('a', 1000), password = "x" } })
+        foreach (var payload in new object[] { new { }, new { username = "", password = "" }, new { username = new string('a', 1000), password = "x" } })
         {
             var response = await client.PostAsJsonAsync("/api/login", payload, Ct);
 

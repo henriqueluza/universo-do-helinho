@@ -63,7 +63,7 @@ public class HospedagemTests(PostgresFixture postgres)
     private static async Task<HttpStatusCode> ApiLoginAsync(HttpClient client, string? forgedForwardedFor, params string[] realIp)
     {
         using var request = Proxied(HttpMethod.Post, "/api/login", realIp: realIp);
-        request.Content = JsonContent.Create(new { login = "inexistente", password = "errada" });
+        request.Content = JsonContent.Create(new { username = "inexistente", password = "errada" });
         if (forgedForwardedFor is not null) request.Headers.Add("X-Forwarded-For", forgedForwardedFor);
         return (await client.SendAsync(request, Ct)).StatusCode;
     }

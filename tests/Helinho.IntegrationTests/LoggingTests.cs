@@ -172,11 +172,11 @@ public class LoggingTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, panel.StatusCode);
         foreach (var login in new[] { enrollment, student, $"{student}@exemplo.test" })
         {
-            var denied = await client.PostAsJsonAsync("/api/login", new { login, password = WrongPassword }, Ct);
+            var denied = await client.PostAsJsonAsync("/api/login", new { username = login, password = WrongPassword }, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         }
 
-        var ok = await client.PostAsJsonAsync("/api/login", new { login = enrollment, password = Password }, Ct);
+        var ok = await client.PostAsJsonAsync("/api/login", new { username = enrollment, password = Password }, Ct);
         var token = (await ok.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("token").GetString() ?? "";
 
         Assert.Contains(logs.Lines, line => line.Contains("/entrar", StringComparison.Ordinal));
