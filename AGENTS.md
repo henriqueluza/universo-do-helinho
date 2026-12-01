@@ -15,7 +15,7 @@ Regras deste repositório (somam-se a `~/.codex/AGENTS.md`; os padrões detalhad
 - **Identidade:** ASP.NET Core Identity; cookie no painel, token opaco Bearer na API.
 - **Hospedagem:** Railway, gerenciada por Terraform em `infra/` (ADR em `docs/architecture/ADR-0002-hospedagem-railway.md`; custos em `docs/operations/custos.md`). `terraform plan`, `apply`, deploy e criação de recurso, conta ou token são só do Henrique; agentes escrevem o código e rodam `fmt`, `init -backend=false`, `validate` e `tflint`. Dockerfile e Terraform entram cada um por Issue própria. Não crie `railway.toml` (descontinuado pela Railway, ADR-0002 §7.2).
 - **Nível de arquitetura:** `clean` (ADR em `docs/architecture/ADR-0001-stack.md`): `Helinho.Domain`, `Helinho.Application`, `Helinho.Infrastructure`, `Helinho.Web`; teste de arquitetura com NetArchTest.Rules.
-- **Contexto obrigatório antes de implementar:** `docs/context/rotas-api.md` (contrato do jogo e as 8 regras do JsonUtility), `docs/context/propostas-contrato-api.md` (P1–P16) e `docs/product/PRD.md`.
+- **Contexto obrigatório antes de implementar:** `docs/context/rotas-api.md` (contrato do jogo e as 9 regras do JsonUtility), `docs/context/propostas-contrato-api.md` (P1–P23) e `docs/product/PRD.md`.
 - **Dados:** só dados sintéticos em seed, testes e exemplos. Nunca dado pessoal real.
 - **Contrato congelado:** entidades, migração única e DTOs/rotas da API nascem nas Issues de abertura. Nenhuma outra Issue gera migração, muda DTO ou adiciona pacote; isso exige Issue própria com ADR.
 - **Comandos:**
@@ -27,6 +27,7 @@ Regras deste repositório (somam-se a `~/.codex/AGENTS.md`; os padrões detalhad
 ## Proibido
 - Merge em main, deploy, `git push --force`, remover/pular testes para o CI passar, editar `.github/workflows` sem autorização explícita, ler `.env`/segredos.
 - **Autorização vigente (Henrique, Sprint 1):** criar `.github/workflows/infra.yml` com `terraform fmt -check`, `terraform init -backend=false`, `terraform validate` e `tflint`. Esse workflow não roda `plan` nem `apply`, não lê segredo e só dispara em PR que toca `infra/**`. Nenhum outro workflow muda.
+- **Autorização vigente (Henrique, 01/12/2026, ADR-0007 §7):** editar `.github/workflows` nas Issues #40, #41, #225, #315, #318 e #328, só no escopo de cada uma. Deploy, `terraform plan` e `apply` continuam só do Henrique.
 
 ## Design (tema Recreio)
 

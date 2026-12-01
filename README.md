@@ -151,7 +151,7 @@ dotnet list package --vulnerable --include-transitive
 
 - Arquitetura: [`docs/architecture/ADR-0001-stack.md`](docs/architecture/ADR-0001-stack.md)
 - Produto: [`docs/product/PRD.md`](docs/product/PRD.md)
-- Contrato da API e propostas P1–P16: [`docs/context/`](docs/context/) (`rotas-api.md`, `propostas-contrato-api.md`, `premissas-integracao.md`)
+- Contrato da API e propostas P1–P23: [`docs/context/`](docs/context/) (`rotas-api.md`, `propostas-contrato-api.md`, `premissas-integracao.md`)
 - Sistema visual do painel: [`docs/design/DESIGN.md`](docs/design/DESIGN.md)
 - Regras de trabalho do repositório: [`CLAUDE.md`](CLAUDE.md)
 

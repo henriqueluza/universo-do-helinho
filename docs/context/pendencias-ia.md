@@ -1,6 +1,6 @@
 # Pendências de negócio — IA na geração de questões
 
-Regras que o Perguntas e Respostas não decide e que o ADR-0004 (`docs/architecture/ADR-0004-ia-geracao-questoes.md`) precisou assumir. Cada item traz a versão mínima que a sprint implementa, marcada **PROPOSTA**, e a pergunta para o Henrique levar ao Marcos. Nenhuma delas bloqueia a sprint: o sistema roda com o gerador fake ou com a IA desligada. O Henrique aceitou o ADR-0004 em 22/11/2026 com estas propostas; elas continuam **PROPOSTA** até a resposta do Marcos.
+Regras que o Perguntas e Respostas não decide e que o ADR-0004 (`docs/architecture/ADR-0004-ia-geracao-questoes.md`) precisou assumir. Cada item traz a versão mínima que a sprint implementa, marcada **PROPOSTA**, e a pergunta para o Henrique levar ao Marcos. Nenhuma delas bloqueia a sprint: o sistema roda com o gerador fake ou com a IA desligada. O Henrique aceitou o ADR-0004 em 22/11/2026 com estas propostas e, em 01/12/2026, as fechou como decisão (ADR-0007 §5); ver a seção Respostas no fim.
 
 Os identificadores `IA-n` são próprios deste arquivo; não se confundem com as propostas P1–P16 do contrato da API (`propostas-contrato-api.md`).
 
@@ -15,3 +15,15 @@ Os identificadores `IA-n` são próprios deste arquivo; não se confundem com as
 | IA-7 | Uso de IA como funcionalidade do produto | A funcionalidade fica construída e desligada em produção até resposta. | O contrato cobre IA no produto (a cláusula atual trata do uso de IA no desenvolvimento)? Precisa de aditivo ou registro formal? | seção 16, D8 |
 
 **Observação para a contratante sobre o campo "Assunto".** É texto livre digitado por quem pede as sugestões e é enviado ao provedor. A tela orienta a não escrever nomes de pessoas, e o sistema recusa e-mail e números longos, mas não tem como reconhecer um nome próprio.
+
+## Respostas (01/12/2026, ADR-0007)
+
+| # | Decisão |
+|---|---|
+| IA-1 | Como na proposta: 60 por pessoa e 300 no total em 24 h, até 20 por pedido, 90 s |
+| IA-2 | 30 dias para o texto descartado e, na mesma purga, para o assunto do pedido (#337) |
+| IA-3 | "Editada a partir da IA" também para sugestão editada na revisão (#342); o selo aparece só no painel |
+| IA-4 | Claude Haiku, conta da contratante, limite de US$ 10 por mês. Chave criada pelo Henrique |
+| IA-5 | Regras da seção 7 do ADR-0004. Antes de ligar em produção, a equipe pedagógica revisa uma amostra no próprio fluxo de revisão do painel, que já exige aprovação humana de cada questão |
+| IA-6 | Pode: até 80 enunciados do mesmo tipo e faixa, sem nenhum dado de pessoa |
+| IA-7 | Funcionalidade pronta; `Off` em produção até a chave existir, e ligar é só configuração |

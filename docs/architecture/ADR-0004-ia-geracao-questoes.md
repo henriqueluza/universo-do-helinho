@@ -523,7 +523,7 @@ Regras:
 
 | `Ai__Provider` | Comportamento |
 |---|---|
-| ausente, vazio ou `Off` | **Desligada.** Botões e avisos de IA não são renderizados; `/questoes/ia`, seus *handlers* e o *handler* "Sugerir" respondem **404** (não 403: a funcionalidade não é anunciada). Nenhum trabalhador de IA roda. |
+| ausente, vazio ou `Off` | **Desligada.** Botões e avisos de IA não são renderizados; `/questoes/ia`, seus *handlers* e o *handler* "Sugerir" respondem **404** (não 403: a funcionalidade não é anunciada). Nenhum gerador de IA é chamado: a raia `ai.question-drafts` da fila continua registrada e só encerra com `ai_disabled` o que tiver sobrado (decisão de 01/12/2026, ADR-0007, Issue #339). |
 | `Fake` | Ligada com o gerador fake. Aviso discreto nas telas de IA: **"Modo de demonstração: sugestões fictícias."** |
 | `Anthropic` (adaptador desta sprint) | Ligada com o provedor real. Exige `Ai__ApiKey` e `Ai__Model` não vazios: a validação na subida falha sem eles e a aplicação **não sobe**. Nenhum ambiente usa este valor antes da chave e da D8. |
 | qualquer outro valor | A aplicação não sobe, com erro que cita a variável e não o valor da chave. |
