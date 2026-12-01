@@ -17,7 +17,7 @@ concurrency:
 jobs:
   infra:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: infra/railway
@@ -35,5 +35,7 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
+      # Testes de infra/railway/tests com mock_provider: só plan em memória, sem token e sem Railway (#318).
+      - run: terraform test -no-color
       - run: tflint --init
       - run: tflint --recursive --format compact
