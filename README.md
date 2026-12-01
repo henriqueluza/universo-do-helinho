@@ -124,6 +124,8 @@ A homologação roda na Railway e é descrita pelo Terraform de `infra/railway/`
 - O que está no ar, URLs e usuários sintéticos de teste (sem senha): [`docs/operations/ambientes.md`](docs/operations/ambientes.md)
 - Decisão de hospedagem e custos: `docs/architecture/ADR-0002-hospedagem-railway.md` e `docs/operations/custos.md`
 
+Produção ainda não existe. Quando existir, publica só por disparo manual no painel da Railway, sem workflow de deploy: [`docs/operations/producao-deploy.md`](docs/operations/producao-deploy.md) (publicação, rollback e migração expand/contract).
+
 Publicar uma versão: merge na `main`. Em homologação o auto-deploy está ligado (decisão D3, 22/11/2026): a Railway publica sozinha, **sem esperar build nem testes** (risco aceito só para homologação; ver o [runbook](docs/operations/railway-runbook.md#81-o-que-dispara-um-deploy-e-como-conferir)). Produção está desligada.
 
 ## Como testar

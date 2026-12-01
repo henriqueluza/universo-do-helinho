@@ -452,7 +452,7 @@ Todos os usuários do seed compartilham a senha de `HELINHO_SEED_PASSWORD`: a cr
 | Staging publicado automaticamente após o merge | sem exceção em homologação: `auto_deploy = true` com Wait for CI (D3, opção B; limite do Wait for CI em 7.5). Quem publica é a Railway, não o CI | o padrão da variável é `false`; em produção continua desligado |
 | Diretório por ambiente no Terraform | um root em `infra/railway/` com um módulo por ambiente | só existe homologação; separa-se ao ligar produção |
 
-As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escritas antes desta decisão e precisam ser revistas ou fechadas pelo Henrique.
+As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escritas antes desta decisão. Revistas em 01/12/2026 (decisão delegada pelo Henrique, ADR-0007): a #40 virou o `deploy-staging.yml`, que constrói a imagem e confere a saúde sem publicar; a #41 fecha **sem workflow de deploy**. Produção publica só por ação de uma pessoa no painel da Railway, sem token no CI, conforme `docs/operations/producao-deploy.md`.
 
 ## 14. Alternativas descartadas
 
