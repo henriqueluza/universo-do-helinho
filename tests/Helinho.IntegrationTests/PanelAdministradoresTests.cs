@@ -163,6 +163,33 @@ public class PanelAdministradoresTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Retorno_do_provedor_marca_nao_entregue_e_o_reenvio_volta_a_valer_o_trabalho_novo()
+    {
+        await using var factory = await NewFactoryAsync();
+        var unitId = await CreateUnitAsync(factory, "Unidade Retorno");
+        using var client = factory.CreateFormClientAs(RoleNames.Master);
+        await PostFormAsync(client, "/Administradores/Novo", AdminForm(unitId, "adm.retorno"));
+        Guid accountId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            accountId = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByNameAsync("adm.retorno"))!.Id;
+        }
+
+        await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "Status" = 'Succeeded', "FinishedAt" = now() - interval '3 hours', "CreatedAt" = now() - interval '3 hours', "Feedback" = 'hard_bounce', "FeedbackAt" = now()""");
+        var lista = await ListaAsync(client);
+        Assert.Equal("E-mail não entregue", await SituacaoAsync(client, "adm.retorno"));
+        Assert.DoesNotContain("hard_bounce", lista, StringComparison.Ordinal); // sem o motivo técnico cru
+        Assert.DoesNotContain("Convite enviado", lista, StringComparison.Ordinal);
+
+        var reenvio = await PostFormAsync(client, $"/Administradores?handler=Reenviar&id={accountId}", []);
+        Assert.Equal(HttpStatusCode.Redirect, reenvio.StatusCode);
+        Assert.Equal("Aguardando envio", await SituacaoAsync(client, "adm.retorno")); // vale o trabalho mais recente
+
+        await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "Status" = 'Succeeded', "FinishedAt" = now() WHERE "Feedback" IS NULL""");
+        Assert.Equal("Convite enviado", await SituacaoAsync(client, "adm.retorno"));
+    }
+
+    [Fact]
     public async Task Lista_mostra_a_situacao_do_convite_lida_da_fila()
     {
         await using var factory = await NewFactoryAsync();
@@ -175,7 +202,7 @@ public class PanelAdministradoresTests(PostgresFixture postgres)
         await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "FinishedAt" = now() - interval '73 hours'""");
         Assert.Equal("Convite expirado", await SituacaoAsync(client, "adm.situacao"));
         await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "Status" = 'Failed'""");
-        Assert.Equal("Não entregue", await SituacaoAsync(client, "adm.situacao"));
+        Assert.Equal("E-mail não entregue", await SituacaoAsync(client, "adm.situacao"));
         await SqlAsync(factory, $"""DELETE FROM "QueueJobs" """);
         Assert.Equal("Convite expirado", await SituacaoAsync(client, "adm.situacao"));
 
