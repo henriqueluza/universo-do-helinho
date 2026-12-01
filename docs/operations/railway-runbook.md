@@ -11,7 +11,7 @@ Só dados sintéticos em homologação. Produção não é ligada por este runbo
 
 - **D1 do ADR-0002: só homologação por enquanto.** Depois de subir tudo, o ambiente fica parado para o desenvolvedor Unity testar com estabilidade. Produção é etapa posterior ([`ambientes.md`](ambientes.md#o-que-falta-para-ligar-a-produção)).
 - **D3: auto-deploy ligado em homologação** (`auto_deploy = true` no `terraform.tfvars`). Cada merge na `main` publica sozinho. O padrão da variável no Terraform continua `false`; quem liga é o `terraform.tfvars`.
-- **Risco aceito para homologação:** com auto-deploy, a opção **Wait for CI** da Railway **não espera build nem testes**, porque o workflow `validate` só roda em `pull_request`; no push para a `main` só roda o `security`. O Henrique aceitou isso em homologação (dado sintético) em 22/11/2026 ([registro na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462); ADR-0002, D3). A Issue #225 (rodar o `validate` também no commit que chega à `main`) continua aberta e é **pré-requisito de produção**. O que segura um commit ruim hoje é a proteção da `main` (PR, `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge). Detalhes: [Wait for CI](#58-ligar-wait-for-ci).
+- **Wait for CI espera build e testes (Issue #225, 01/12/2026):** o workflow `validate` roda também no commit que chega à `main`, além do `security`. Com **Wait for CI** ligado, a Railway só publica quando os dois terminam verdes; se um falha, o deploy é pulado (aparece em **Show Skipped**). Detalhes: [Wait for CI](#58-ligar-wait-for-ci).
 - **D4 aceita:** as chaves do Data Protection ficam numa tabela do PostgreSQL, com o pacote oficial (PR #120, já na `main`). O painel não desloga a cada deploy.
 - **Senha do seed:** valor genérico, só para testes, definido por ele em `TF_VAR_seed_password` na máquina dele. Nunca em arquivo versionado. A Issue #115 (senha separada para alunos) fica de lado.
 - **Domínio próprio do painel:** entra depois, pela variável `dominio_proprio` (já na `main`, PR #330; passo a passo em `docs/operations/railway-dominio.md`). Os exemplos usam `paineladm.example.org`. O domínio real nunca entra no repositório.
@@ -508,7 +508,9 @@ Faça **logo depois do primeiro `apply`** (ADR-0002 §7.5). O provider não alca
 1. Painel → projeto `helinho-homologacao` → serviço `helinho-web` → **Settings**, na parte de origem e auto-deploy → ligue **Wait for CI** [F5]. **Confira:** o lugar exato e o nome do botão podem variar; se não achar, procure na documentação [F5] antes de improvisar.
 2. Confira de novo a proteção da `main` no GitHub, a mesma do [5.4](#54-apply) (quem confirma é uma pessoa, o ADR-0002 §7.5 deixa isso a você): o ruleset `protect-main` deve exigir PR e os checks `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge. Em `gh api repos/henriqueluza/universo-do-helinho/rulesets` ou em **Settings → Rules** do repositório.
 
-> **Aviso, risco aceito só para homologação.** Ligar **Wait for CI não faz a Railway esperar build nem testes** do commit publicado. O workflow `validate` (format, build e testes) só roda em `pull_request`; no push para a `main` roda apenas o `security` (gitleaks e semgrep). Um merge com o `validate` verde no PR publica sozinho, sem nenhuma verificação nova. **Confira (ADR-0002 §16, item 10):** não se sabe como a Railway se comporta com Wait for CI quando o único workflow do push é o `security`: pode publicar na hora, esperar só ele ou segurar o deploy.
+> **O que o Wait for CI espera** (docs da Railway, "Controlling GitHub Autodeploys" (https://docs.railway.com/guides/github-autodeploys), lidas em 01/12/2026): todas as check suites do GitHub Actions do commit, hoje `validate` (format, build e testes), `security` (gitleaks e semgrep) e qualquer outro workflow que rode em push. Workflow que falha pula o deploy; skipped ou neutral não bloqueia; cancelled só bloqueia se nenhum outro do commit passou; mais de duas horas sem terminar pula o deploy.
+>
+> **Confira no primeiro merge depois de ligar:** no painel, o deploy do commit aparece em `WAITING` enquanto os workflows rodam e só fica ativo depois de todos verdes (**Actions** do GitHub, filtro pelo commit). Se um workflow falhar, o deploy deve aparecer em **Show Skipped**. Anote o resultado no ADR-0002 §7.5.
 >
 > O Henrique aceitou esse risco em 22/11/2026, para homologação com dado sintético. A Issue #225 (rodar o `validate` também no commit que chega à `main`) é **pré-requisito de produção**.
 
@@ -522,7 +524,7 @@ Faça **logo depois do primeiro `apply`** (ADR-0002 §7.5). O provider não alca
 
 Com `auto_deploy = true` (decisão D3, 22/11/2026), **todo push na `main` publica sozinho**. O primeiro deploy pode ter saído sozinho do `apply`; o [6.1](#61-ver-em-que-estado-o-helinho-web-ficou) mostra como saber.
 
-> **Aviso:** o Wait for CI **não espera build nem testes** (veja o [5.8](#58-ligar-wait-for-ci)). Cada merge na `main` vira deploy em homologação sem ninguém acompanhar. Se um commit quebrado for publicado, faça o rollback do [8.2](#82-rollback-para-o-deploy-anterior) (Rollback ou Redeploy do deploy anterior, pelo painel da Railway).
+> **Aviso:** cada merge na `main` vira deploy em homologação sem ninguém acompanhar; o Wait for CI segura o que falhar em build, testes ou segurança ([5.8](#58-ligar-wait-for-ci)). Se mesmo assim um commit quebrado for publicado, faça o rollback do [8.2](#82-rollback-para-o-deploy-anterior) (Rollback ou Redeploy do deploy anterior, pelo painel da Railway).
 
 ### 6.1 Ver em que estado o `helinho-web` ficou
 
@@ -726,7 +728,7 @@ Com `auto_deploy = true` (D3, decisão do Henrique em 22/11/2026), a publicaçã
 
 O que acontece em cada deploy: build da imagem (`Dockerfile` da raiz) → **pre-deploy `migrate`** (aplica as migrações pendentes e, com `Seed__Enabled=true`, roda o seed sintético, em contêiner separado e sem volume [F7]) → healthcheck em `/health/ready` → deploy ativo. Se o `migrate` sair com código diferente de zero ou o healthcheck falhar, o deploy não prossegue e **a versão anterior continua no ar** [F7]. Por isso toda migração precisa ser compatível com a versão anterior (expand/contract): ela já rodou quando o healthcheck falha, e o rollback não a desfaz.
 
-> **Aviso:** o Wait for CI **não espera build nem testes** (Issue #225 aberta; [5.8](#58-ligar-wait-for-ci)). O Henrique aceitou isso em homologação em 22/11/2026. A única barreira antes do deploy é a proteção da `main`.
+> **Aviso:** antes do deploy há duas barreiras: a proteção da `main` (checks do PR) e o Wait for CI, que espera `validate` e `security` no commit mesclado ([5.8](#58-ligar-wait-for-ci); Issue #225).
 
 Como ver o resultado, depois de cada merge:
 
@@ -1353,7 +1355,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | **`railway connect` para o banco** | O ADR-0002 §11 descarta o comando neste desenho: ele exige `DATABASE_URL` no serviço `Postgres`, que o Terraform não define, e imprime a senha ([8.4](#84-pg_dump-para-fora-da-plataforma)) | Só com ADR e Issue em `infra/`, se um dia fizer falta |
 | **Senha própria para o aluno de teste** | Hoje todos os usuários do seed têm a mesma senha (genérica, só para testes, definida pelo Henrique em `TF_VAR_seed_password`); risco aberto no ADR-0002 §10.4. A Issue #115 fica de lado | Issue #115, no código do seed |
 | ~~Chaves do Data Protection~~ | Feito: D4 aceita em 22/11/2026, PR #120 na `main` ([2.1](#21-conferir-que-a-main-tem-tudo)) | Nada a fazer |
-| **Wait for CI que espera build e testes** | D3 foi escolhida (auto-deploy ligado em homologação), mas o Wait for CI não espera build nem testes: o `validate` só roda em `pull_request` | Issue #225 (editar workflow exige autorização do Henrique). Pré-requisito de produção; aceito sem ela em homologação |
+| **Wait for CI que espera build e testes** | Feito em 01/12/2026 (Issue #225): o `validate` roda no commit que chega à `main` | Conferir no primeiro merge ([5.8](#58-ligar-wait-for-ci)) |
 | **Estado remoto com lock** | Um operador, um ambiente | ADR próprio, junto com produção |
 
 **Cliques só de painel** (o provider 0.6.3 não configura; faça quando a homologação estiver estável e registre em `ambientes.md`):
@@ -1397,7 +1399,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | 25 | A aba **Backups** existe no plano Hobby? | este runbook | [8.3](#83-backup-de-volume-da-railway) |
 | 26 | A Railway reimplanta o web quando muda uma variável do `Postgres` que ele referencia? | este runbook | [8.7](#87-rotação-das-senhas) |
 | 27 | Rótulo do botão que apaga um serviço na seção de perigo do projeto; `terraform import` do projeto | este runbook | [5.5](#55-se-o-apply-falhar-no-meio) |
-| 28 | Wait for CI com o único workflow do push sendo o `security`: publica na hora, espera só ele ou segura o deploy? | ADR §16.10 | [5.8](#58-ligar-wait-for-ci) |
+| 28 | ~~Wait for CI com o único workflow do push sendo o `security`~~ Respondido em 01/12/2026: espera todas as check suites do Actions do commit (docs da Railway) | ADR §16.10 | [5.8](#58-ligar-wait-for-ci) |
 | 29 | Local e nome exatos do botão **Wait for CI**; se o Rollback pausa o auto-deploy | este runbook | [5.8](#58-ligar-wait-for-ci), [8.2](#82-rollback-para-o-deploy-anterior) |
 
 Quando um desses pontos for resolvido na prática, troque o "Confira:" pelo fato, em PR `docs`.
