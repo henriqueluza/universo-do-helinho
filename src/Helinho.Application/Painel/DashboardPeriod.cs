@@ -27,7 +27,11 @@ public sealed record DashboardPeriod(
 }
 
 /// <summary>Uma resposta, só com o que as regras de "jogou" precisam: quem respondeu e quando.</summary>
-public sealed record StudentAnswer(Guid StudentId, DateTimeOffset AnsweredAt);
+public sealed class StudentAnswer
+{
+    public Guid StudentId { get; init; }
+    public DateTimeOffset AnsweredAt { get; init; }
+}
 
 /// <summary>Regras do Painel Recreio compartilhadas por mais de uma consulta. Limiares são PROPOSTA até a contratante decidir.</summary>
 public static class DashboardRules
@@ -39,7 +43,7 @@ public static class DashboardRules
 
     /// <summary>PROPOSTA (a validar com a contratante): com menos respostas que isto no período, a taxa não vale (a
     /// questão não entra no ranking e o tipo não vira alerta), para uma única resposta errada não virar "0% de acerto".
-    /// Um limiar só para as duas telas.</summary>
+    /// Um limiar só para as duas telas (separar é trivial: duas constantes).</summary>
     public const int MinAnswers = 5;
 
     /// <summary>Respostas dadas de <paramref name="since"/> (inclusive) a <paramref name="until"/> (exclusive): o trecho
@@ -48,5 +52,5 @@ public static class DashboardRules
         from a in db.QuizAnswers
         where a.AnsweredAt >= since && a.AnsweredAt < until
         join qs in db.QuizSessions on a.SessionId equals qs.Id
-        select new StudentAnswer(qs.StudentId, a.AnsweredAt);
+        select new StudentAnswer { StudentId = qs.StudentId, AnsweredAt = a.AnsweredAt };
 }
