@@ -34,12 +34,12 @@ public class SenhaAlunoSeedTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, studentWithStudentPassword.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, studentWithPanelPassword.StatusCode);
-
         var refused = await PanelLoginAsync(factory, "master", studentPassword);
         var accepted = await PanelLoginAsync(factory, "master", seedPassword);
 
         Assert.NotEqual(HttpStatusCode.Redirect, refused.Status);
         Assert.Contains("Usuário ou senha inválidos.", refused.Body);
         Assert.Equal(HttpStatusCode.Redirect, accepted.Status);
+        Assert.Equal(HttpStatusCode.Redirect, (await PanelLoginAsync(factory, "admin.norte", seedPassword)).Status);
     }
 }
