@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # ler a base real do PR pela API (PR empilhado, Issue #315)
 
 jobs:
   pr-size:
@@ -14,8 +15,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Testar o script
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: Medir tamanho do PR
         env:
           BASE_REF: ${{ github.base_ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/pr-size.py "origin/$BASE_REF"
