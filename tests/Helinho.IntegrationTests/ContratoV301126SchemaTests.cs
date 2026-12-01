@@ -83,10 +83,11 @@ public class ContratoV301126SchemaTests(PostgresFixture postgres)
     {
         var unit = new Unit("Unidade Sintética");
         var user = new AppUser { UserName = "aluno-sintetico", UnitId = unit.Id };
+        db.AddRange(unit, user); // o Add gera o Id do usuário
         var student = new Student(
             user.Id, unit.Id, "P-0001", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
             new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
-        db.AddRange(unit, user, student);
+        db.Add(student);
         await db.SaveChangesAsync(Ct);
         return student.Id;
     }
