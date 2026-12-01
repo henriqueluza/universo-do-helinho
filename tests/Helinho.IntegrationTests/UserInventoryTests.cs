@@ -87,9 +87,13 @@ public class UserInventoryTests(PostgresFixture postgres)
         var web = factory.WithTestSessions();
         using var client = web.CreateStudentClient(await SeedStudentAsync(web));
         // P12: o backend não conhece o catálogo; ids "-00" (Nenhum) e ids inventados passam do mesmo jeito.
-        var all = UserInventory.SlotTypes.Select(s => s.Key == "braco"
-            ? Item("nao-existe-no-jogo-99", "Peça desconhecida", s.Value, s.Key)
-            : Item($"{s.Key}-00", "Nenhum", s.Value, s.Key)).ToArray();
+        // Fronteiras aceitas: id com 40 caracteres e name com 120.
+        var all = UserInventory.SlotTypes.Select(s => s.Key switch
+        {
+            "braco" => Item("nao-existe-no-jogo-99", "Peça desconhecida", s.Value, s.Key),
+            "mao" => Item(new string('m', 40), new string('n', 120), s.Value, s.Key),
+            _ => Item($"{s.Key}-00", "Nenhum", s.Value, s.Key),
+        }).ToArray();
 
         var response = await client.PostAsJsonAsync("/api/user/inventory", new { selected = all }, Ct);
 
@@ -98,6 +102,7 @@ public class UserInventoryTests(PostgresFixture postgres)
         Assert.Equal(18, saved.Length);
         Assert.Contains("braco:corpo:nao-existe-no-jogo-99:Peça desconhecida", saved);
         Assert.Contains("mobilidade:acessorio:mobilidade-00:Nenhum", saved);
+        Assert.Contains($"mao:acessorio:{new string('m', 40)}:{new string('n', 120)}", saved);
     }
 
     [Fact]
