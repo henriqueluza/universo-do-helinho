@@ -1,0 +1,65 @@
+# Runbook — publicar em produção e voltar atrás
+
+**Para quem:** Henrique, sozinho, no painel da Railway. **Escrito em:** 01/12/2026 (Issue #41).
+**Base:** ADR-0002 (Railway; §7.3 migração, §7.5 deploy contínuo, §13 exceções) e `railway-runbook.md` (8.1 e 8.2).
+
+> **Nada deste runbook foi executado.** O ambiente `producao` ainda não existe: ele nasce desligado e só é criado quando entrar em `ambientes` no `terraform.tfvars` (`infra/railway/variables.tf`).
+
+## Decisão: produção só por disparo manual, sem workflow de deploy
+
+Decisão de 01/12/2026, delegada pelo Henrique (ADR-0007), sobre a Issue #41:
+
+- **Quem publica em produção é uma pessoa, no painel da Railway**, com **Deploy Latest Commit** ou **Redeploy**. O serviço de produção fica com `auto_deploy = false`, e o watch pattern que nunca casa impede publicação por merge (ADR-0002 §7.5).
+- **Não existe `deploy-production.yml`.** Um workflow que publicasse precisaria de um token da Railway guardado no GitHub, e o ADR-0002 mantém o CI sem token (§10 e §13: "o CI não autentica na Railway"). O disparo manual humano que a #41 pede é o clique no painel.
+- O CI continua barrando o que chega à `main` (`validate`, `security`, `deploy-staging`), e a homologação recebe cada merge primeiro (auto-deploy com Wait for CI). Produção publica um commit que já passou pela homologação.
+
+## Antes do primeiro deploy de produção
+
+Pré-requisitos, todos em Issues próprias:
+
+- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele.
+- [ ] `auto_deploy` por ambiente, com produção desligada (#326).
+- [ ] Estado remoto do Terraform, com lock e criptografia (#317).
+- [ ] Primeiro master criado sem o seed (#222).
+- [ ] `validate` no commit que chega à `main` (#225).
+- [ ] Contrato de tratamento de dados com a FUNDHAS antes do primeiro dado real (ADR-0007 §6).
+- [ ] **Rollback ensaiado na homologação** (seção "Ensaio", abaixo), com a data anotada aqui.
+
+## Publicar
+
+1. Confira que o commit a publicar está **ativo e saudável na homologação**: painel → `helinho-homologacao` → `helinho-web` → **Deployments**; `curl` em `/health/ready` da homologação responde 200.
+2. Confira as migrações novas desde o último deploy de produção (lista abaixo, "Migração compatível").
+3. Painel → projeto de produção → `helinho-web` → `Cmd+K` → **Deploy Latest Commit**, ou **Deployments** → deploy da homologação → **Redeploy** no serviço de produção.
+4. Acompanhe: build → pre-deploy `migrate` → healthcheck `/health/ready` → ativo (mesma sequência do `railway-runbook.md` 8.1).
+
+**✔ Confira:** `/health/ready` de produção responde 200, o login no painel funciona e o `POST /api/login` do jogo responde (passos 6.4 a 6.6 do `railway-runbook.md`, com a URL de produção).
+
+## Voltar atrás (rollback)
+
+O mesmo do `railway-runbook.md` [8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior), no projeto de produção:
+
+1. `helinho-web` → **Deployments** → deploy anterior que estava bom → três pontos → **Rollback** → confirme.
+2. **✔ Confira:** o deploy escolhido volta a ser o ativo e `/health/ready` responde 200.
+
+O rollback restaura imagem e variáveis, **não desfaz migração** e só existe enquanto a imagem está guardada (72 horas no Hobby, 120 no Pro). Se a versão antiga não sobe por causa do esquema novo, o caminho é para a frente: corrija por PR, deixe passar pela homologação e publique.
+
+### Ensaio na homologação
+
+Antes do primeiro deploy de produção, ensaie uma vez:
+
+1. Faça merge de um PR inofensivo (por exemplo, só documentação) e espere o deploy novo ficar ativo na homologação.
+2. Faça o **Rollback** para o deploy anterior, como acima.
+3. Confira `/health/ready` 200 e o login no painel.
+4. Publique de novo o deploy mais recente (**Redeploy**).
+5. Anote a data e o resultado na lista "Antes do primeiro deploy de produção".
+
+## Migração compatível (expand/contract)
+
+O pre-deploy `migrate` roda **antes** do healthcheck, e o rollback não desfaz o banco. Toda migração precisa funcionar com a versão anterior do código no ar:
+
+- **Expandir primeiro:** coluna nova anulável ou com padrão, tabela nova, índice novo. A versão anterior ignora o que não conhece.
+- **Contrair depois, em deploy separado:** apagar coluna, renomear, tornar obrigatória. Só depois que nenhuma versão no ar (nem a do rollback) usa o que vai sumir.
+- **Renomear** é expandir (coluna nova + cópia), trocar o código, e contrair num deploy seguinte.
+- **Índice único em tabela com dado** (como a #274): rode antes a consulta de duplicatas; a migração falha se houver duplicata e não apaga nada.
+
+Na dúvida, revise o `Up` da migração no PR procurando `DropColumn`, `RenameColumn`, `AlterColumn` para `nullable: false` e `DropTable`. Qualquer um deles pede o deploy em duas etapas.
