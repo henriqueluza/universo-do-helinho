@@ -117,8 +117,8 @@ public class EmailRepetidoTests(PostgresFixture postgres, EmailRepetidoTests.Hos
         var (email, _) = await CriarDuplicataAsync();
         using var client = (await shared.GetAsync(postgres)).CreateClient();
 
-        var repetido = await client.PostAsJsonAsync("/api/login", new { login = email, password = Senha }, Ct);
-        var inexistente = await client.PostAsJsonAsync("/api/login", new { login = NovoEmail(), password = Senha }, Ct);
+        var repetido = await client.PostAsJsonAsync("/api/login", new { username = email, password = Senha }, Ct);
+        var inexistente = await client.PostAsJsonAsync("/api/login", new { username = NovoEmail(), password = Senha }, Ct);
 
         Assert.Equal(HttpStatusCode.Unauthorized, repetido.StatusCode);
         Assert.Equal(await inexistente.Content.ReadAsStringAsync(Ct), await repetido.Content.ReadAsStringAsync(Ct));

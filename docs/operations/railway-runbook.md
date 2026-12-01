@@ -613,7 +613,7 @@ echo "$BASE/entrar"
 
 ### 6.6 `POST /api/login` com `curl`
 
-O jogo entra por matrícula, usuário ou e-mail no campo `login`. Use o aluno `2026001` (os alunos 03 e 08 estão com a aprovação do responsável pendente e respondem 403).
+O jogo entra por matrícula, usuário ou e-mail no campo `username`. Use o aluno `2026001` (os alunos 03 e 08 estão com a aprovação do responsável pendente e respondem 403).
 
 ```sh
 read -rs HELINHO_PASS && export HELINHO_PASS
@@ -622,7 +622,7 @@ read -rs HELINHO_PASS && export HELINHO_PASS
 Cole a senha do seed e aperte Enter. O comando abaixo monta o JSON com o `jq` (a senha tem símbolos e quebraria um JSON montado à mão) e mostra só o tamanho do token. A senha **não entra na linha de comando**: o `jq` a lê da variável de ambiente (`env.HELINHO_PASS`), então ela não aparece na lista de processos nem no histórico.
 
 ```sh
-jq -n --arg l 2026001 '{login:$l,password:env.HELINHO_PASS}' | curl -sS -X POST "$BASE/api/login" -H 'Content-Type: application/json' --data-binary @- | jq '{user_id, expires_at, token_chars: (.token | length)}'
+jq -n --arg l 2026001 '{username:$l,password:env.HELINHO_PASS}' | curl -sS -X POST "$BASE/api/login" -H 'Content-Type: application/json' --data-binary @- | jq '{user_id, expires_at, token_chars: (.token | length)}'
 ```
 
 **✔ Confira:** um objeto com `user_id`, `expires_at` cerca de 8 horas à frente (em UTC) e `token_chars` maior que zero.
@@ -653,7 +653,7 @@ curl -sS -D - -o /dev/null "$BASE/entrar" | grep -i -e '^HTTP' -e strict-transpo
 Agora o limite de taxa do login, com um IP forjado diferente a cada chamada. O login `nao-existe` não é de ninguém, então nenhuma conta é bloqueada.
 
 ```sh
-for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -H "X-Real-IP: 203.0.113.$i" -d '{"login":"nao-existe","password":"x"}'; done; echo
+for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -H "X-Real-IP: 203.0.113.$i" -d '{"username":"nao-existe","password":"x"}'; done; echo
 ```
 
 **✔ Confira:** as primeiras respostas são `401` e as últimas são `429` (o limite é de 10 por minuto por IP, e o login do 6.6 conta se foi feito no mesmo minuto). Isso prova que o `X-Real-IP` forjado **não decide** em qual balde a chamada cai: a borda da Railway o sobrescreveu.
@@ -663,7 +663,7 @@ for i in $(seq 1 12); do curl -sS -o /dev/null -w '%{http_code} ' -X POST "$BASE
 O teste acima ainda **não prova que o limite é por cliente**: o resultado seria o mesmo se todas as chamadas do mundo caíssem em um balde só, o do IP do proxy. Para separar os dois casos, **em menos de um minuto** depois do laço (enquanto a sua rede ainda recebe `429`), troque de rede (o 4G do celular como roteador, por exemplo) e faça **uma** chamada:
 
 ```sh
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -d '{"login":"nao-existe","password":"x"}'
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/login" -H 'Content-Type: application/json' -d '{"username":"nao-existe","password":"x"}'
 ```
 
 **✔ Confira:** `401`. A outra rede tem o seu próprio balde: o limite é por IP de cliente.
