@@ -15,7 +15,7 @@ public partial class DashboardRecreioCalorFeedTests(PostgresFixture postgres, Da
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Grupo 1: número visível; grupo 2: dia e turno em texto para leitor de tela (B2 da revisão do #187).
-    [GeneratedRegex("""<td style="--v:[0-9.]+" data-tip="[^"]*" tabindex="0"><span><span class="sr">([^<]*): </span>([0-9.]+)<span class="sr"> respostas</span></span></td>""")]
+    [GeneratedRegex("""<td data-v="[0-9.]+" data-tip="[^"]*" tabindex="0"><span><span class="sr">([^<]*): </span>([0-9.]+)<span class="sr"> respostas</span></span></td>""")]
     private static partial Regex HeatCell();
 
     [GeneratedRegex("""^(Segunda|Terça|Quarta|Quinta|Sexta|Sábado|Domingo), (manhã|tarde|noite)$""")]
