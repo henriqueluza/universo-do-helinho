@@ -16,4 +16,7 @@ public sealed record CredentialResult(CredentialOutcome Outcome, Guid UserId, bo
 public interface ILoginIdentityGateway
 {
     Task<CredentialResult> VerifyAsync(string login, string password, CancellationToken cancellationToken);
+
+    /// <summary>A conta da matrícula, usuário ou e-mail, pela mesma busca do login; <c>null</c> se nenhuma (P23).</summary>
+    Task<Guid?> FindUserIdAsync(string login, CancellationToken cancellationToken);
 }

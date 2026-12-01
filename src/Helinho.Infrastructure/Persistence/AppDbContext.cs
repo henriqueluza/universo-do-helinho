@@ -57,6 +57,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options, ICurre
 
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
 
+    public DbSet<Curiosity> Curiosities => Set<Curiosity>();
+
     public DbSet<ApiSession> ApiSessions => Set<ApiSession>();
 
     public DbSet<PushToken> PushTokens => Set<PushToken>();

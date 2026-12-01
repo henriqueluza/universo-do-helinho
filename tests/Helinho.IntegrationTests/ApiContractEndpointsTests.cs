@@ -23,7 +23,7 @@ public class ApiContractEndpointsTests(PostgresFixture postgres)
         ("GET", "/api/quizzes/progress"), ("GET", "/api/quiz/random"), ("POST", "/api/quiz/{question_id}/answer"),
         ("GET", "/api/quests/daily"), ("GET", "/api/quests/daily-bonus"), ("GET", "/api/user/stats"),
         ("GET", "/api/user/badges"), ("GET", "/api/user/inventory"), ("POST", "/api/user/inventory"),
-        ("POST", "/api/devices/push-token"),
+        ("POST", "/api/devices/push-token"), ("POST", "/api/forgot-password"),
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -35,7 +35,7 @@ public class ApiContractEndpointsTests(PostgresFixture postgres)
         using var client = factory.WithTestSessions().CreateStudentClient(Guid.NewGuid());
 
         (HttpMethod Method, string Path)[] calls = [];
-        Assert.Equal(Routes.Length - 14, calls.Length); // login, /logout, /api/profile, /live-event, /quizzes/progress, /quiz/random, /quiz/{id}/answer, /quests/*, /user/stats, /user/badges, /user/inventory e /devices/push-token já têm lógica (testes próprios)
+        Assert.Equal(Routes.Length - 15, calls.Length); // login, /forgot-password, /logout, /api/profile, /live-event, /quizzes/progress, /quiz/random, /quiz/{id}/answer, /quests/*, /user/stats, /user/badges, /user/inventory e /devices/push-token já têm lógica (testes próprios)
 
         foreach (var (method, path) in calls)
         {
@@ -79,7 +79,7 @@ public class ApiContractEndpointsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Openapi_descreve_as_14_rotas_e_scalar_abre()
+    public async Task Openapi_descreve_as_15_rotas_e_scalar_abre()
     {
         await using var factory = new HelinhoWebFactory(postgres);
         using var client = factory.CreateClient();
@@ -93,6 +93,17 @@ public class ApiContractEndpointsTests(PostgresFixture postgres)
         {
             Assert.Contains(route, operations);
         }
+
+        // P23: corpo { username } e só 204 (ou 429 do limite).
+        var forgot = doc.GetProperty("paths").GetProperty("/api/forgot-password").GetProperty("post");
+        Assert.Equal(["204", "429"], forgot.GetProperty("responses").EnumerateObject().Select(r => r.Name).Order().ToArray());
+        var schema = forgot.GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        if (schema.TryGetProperty("$ref", out var reference))
+        {
+            schema = doc.GetProperty("components").GetProperty("schemas").GetProperty(reference.GetString()!.Split('/')[^1]);
+        }
+
+        Assert.True(schema.GetProperty("properties").TryGetProperty("username", out _));
 
         var scalar = await client.GetAsync("/scalar", Ct);
         Assert.Equal(HttpStatusCode.OK, scalar.StatusCode);

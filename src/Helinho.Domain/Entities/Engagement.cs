@@ -87,8 +87,11 @@ public class StudentBadge(Guid studentId, Guid badgeId, DateTimeOffset unlockedA
     public DateTimeOffset UnlockedAt { get; private set; } = unlockedAt;
 }
 
-/// <summary>Item de customização escolhido pelo aluno (`selected` do inventário).</summary>
-public class InventoryItem(Guid studentId, string itemId, string name, string type)
+/// <summary>
+/// Item de customização escolhido pelo aluno (`selected` do inventário). <see cref="Slot"/> é o encaixe do avatar (P19);
+/// item gravado antes dos slots tem <c>""</c>.
+/// </summary>
+public class InventoryItem(Guid studentId, string itemId, string name, string type, string slot)
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
 
@@ -99,4 +102,6 @@ public class InventoryItem(Guid studentId, string itemId, string name, string ty
     public string Name { get; private set; } = Guard.Required(name, "Nome");
 
     public string Type { get; private set; } = Guard.Required(type, "Tipo");
+
+    public string Slot { get; private set; } = slot?.Trim() ?? "";
 }

@@ -56,8 +56,10 @@ Aplicar migração e gravar dados sintéticos são passos separados. Os dois com
 | `TokenLifetime` | `08:00:00` | Validade do token (sem refresh) |
 | `MaxFailedAttempts` | `5` | Tentativas erradas seguidas até bloquear a conta (Identity) |
 | `LockoutDuration` | `00:15:00` | Duração do bloqueio |
-| `LoginRateLimit` | `10` | Requisições a `/api/login` por IP por janela |
+| `LoginRateLimit` | `10` | Requisições a `/api/login` por IP por janela; `POST /api/forgot-password` usa os mesmos números, com contagem separada (política `api-forgot-password`) |
 | `LoginRateWindow` | `00:01:00` | Janela do limite de taxa |
+
+`POST /api/forgot-password` (anônima, corpo `{ "username": "..." }` com matrícula, usuário ou e-mail) responde sempre `204` sem corpo, exista a conta ou não, inclusive com corpo inválido; só o limite de taxa responde `429`. Para aluno aprovado com e-mail do responsável, enfileira o mesmo e-mail de acesso do botão "Enviar acesso" do painel (link de 1 h se a conta tem senha, 72 h se não tem). Não enfileira de novo se já há envio pendente para o aluno e respeita o limite de 3 por hora por aluno. Há piso de tempo de 250 ms nos dois caminhos.
 
 ## Envio de e-mail: `Fake` ou Brevo
 

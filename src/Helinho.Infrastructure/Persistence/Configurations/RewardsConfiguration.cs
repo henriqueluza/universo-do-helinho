@@ -32,10 +32,12 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
     public void Configure(EntityTypeBuilder<InventoryItem> b)
     {
         b.HasKey(x => x.Id);
-        b.HasIndex(x => new { x.StudentId, x.Type }).IsUnique(); // uma seleção por aba de customização
+        // P19: um item por slot do avatar; item gravado antes dos slots ("") fica fora do índice.
+        b.HasIndex(x => new { x.StudentId, x.Slot }).IsUnique().HasFilter("\"Slot\" <> ''");
         b.Property(x => x.ItemId).HasMaxLength(60);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.Type).HasMaxLength(40);
+        b.Property(x => x.Slot).HasMaxLength(40).HasDefaultValue("");
         b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -15,6 +15,18 @@ internal sealed class LiveEventConfiguration : IEntityTypeConfiguration<LiveEven
     }
 }
 
+internal sealed class CuriosityConfiguration : IEntityTypeConfiguration<Curiosity>
+{
+    public void Configure(EntityTypeBuilder<Curiosity> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.Code).IsUnique();
+        b.Property(x => x.Code).HasMaxLength(40);
+        b.Property(x => x.QuizType).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Text).HasMaxLength(500);
+    }
+}
+
 internal sealed class DailyQuestConfiguration : IEntityTypeConfiguration<DailyQuest>
 {
     public void Configure(EntityTypeBuilder<DailyQuest> b)

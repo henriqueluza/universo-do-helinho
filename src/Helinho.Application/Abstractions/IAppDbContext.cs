@@ -32,6 +32,8 @@ public interface IAppDbContext
 
     DbSet<InventoryItem> InventoryItems { get; }
 
+    DbSet<Curiosity> Curiosities { get; }
+
     DbSet<ApiSession> ApiSessions { get; }
 
     DbSet<PushToken> PushTokens { get; }

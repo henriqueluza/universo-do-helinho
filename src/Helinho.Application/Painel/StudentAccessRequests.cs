@@ -32,9 +32,24 @@ public sealed class StudentAccessRequests(IJobQueue queue, IStudentAccessJobs jo
         jobs.ReadAsync(studentId, clock.UtcNow.AddHours(-1), cancellationToken);
 
     /// <summary>Acrescenta o pedido ao contexto, dentro do limite por hora. Clique duplo cai na mesma chave de idempotência (§5.4).</summary>
-    public async Task<StudentAccessRequest> StageAsync(Guid studentId, CancellationToken cancellationToken)
+    public async Task<StudentAccessRequest> StageAsync(Guid studentId, CancellationToken cancellationToken) =>
+        await StageAsync(studentId, await HistoryAsync(studentId, cancellationToken), cancellationToken);
+
+    /// <summary>
+    /// Pedido do jogo (P23): como <see cref="StageAsync(Guid, CancellationToken)"/>, mas com envio ainda pendente para o aluno
+    /// não enfileira outro, nem em outra janela de idempotência.
+    /// </summary>
+    public async Task<StudentAccessRequest> StageUnlessPendingAsync(Guid studentId, CancellationToken cancellationToken)
     {
-        if ((await HistoryAsync(studentId, cancellationToken)).RecentCount >= HourlyLimit)
+        var history = await HistoryAsync(studentId, cancellationToken);
+        return history.LastStatus == DeliveryStatus.Queued
+            ? StudentAccessRequest.AlreadyQueued
+            : await StageAsync(studentId, history, cancellationToken);
+    }
+
+    private async Task<StudentAccessRequest> StageAsync(Guid studentId, StudentAccessHistory history, CancellationToken cancellationToken)
+    {
+        if (history.RecentCount >= HourlyLimit)
         {
             return StudentAccessRequest.LimitReached;
         }

@@ -247,6 +247,38 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                     b.ToTable("Badges");
                 });
 
+            modelBuilder.Entity("Helinho.Domain.Entities.Curiosity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("QuizType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Curiosities");
+                });
+
             modelBuilder.Entity("Helinho.Domain.Entities.DailyQuest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -289,6 +321,13 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("Slot")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("");
+
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid");
 
@@ -299,8 +338,9 @@ namespace Helinho.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentId", "Type")
-                        .IsUnique();
+                    b.HasIndex("StudentId", "Slot")
+                        .IsUnique()
+                        .HasFilter("\"Slot\" <> ''");
 
                     b.ToTable("InventoryItems");
                 });
@@ -495,7 +535,6 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("OptionKey")
-                        .IsRequired()
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)");
 

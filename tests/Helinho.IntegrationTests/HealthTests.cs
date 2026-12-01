@@ -114,6 +114,85 @@ public class HealthTests(PostgresFixture postgres)
         Assert.Equal(Unavailable, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Chamadas_simultaneas_com_banco_mudo_abrem_no_maximo_uma_conexao_e_o_resultado_e_reaproveitado()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var accepted = 0;
+        var held = new List<TcpClient>(); // mantidos abertos: o servidor nunca responde
+        using var stop = new CancellationTokenSource();
+        var acceptLoop = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    var tcp = await listener.AcceptTcpClientAsync(stop.Token);
+                    lock (held) { held.Add(tcp); }
+                    Interlocked.Increment(ref accepted);
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, CancellationToken.None);
+        try
+        {
+            await using var factory = new HelinhoWebFactory(postgres);
+            using var client = ClientWithDatabaseAt(factory, ((IPEndPoint)listener.LocalEndpoint).Port, connectTimeoutSeconds: MuteConnectTimeoutSeconds);
+            var baseline = Volatile.Read(ref accepted); // a subida do host também pode conectar (Data Protection)
+
+            var wave = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => client.GetAsync("/health/ready", TestContext.Current.CancellationToken)));
+            var second = await client.GetAsync("/health/ready", TestContext.Current.CancellationToken); // dentro dos 5 s: reaproveita
+
+            Assert.All(wave, r => Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, second.StatusCode);
+            Assert.True(Volatile.Read(ref accepted) - baseline <= 1, $"conexões novas: {Volatile.Read(ref accepted) - baseline}");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await acceptLoop;
+            lock (held) { held.ForEach(c => c.Dispose()); }
+        }
+    }
+
+    [Fact]
+    public async Task Resultado_da_sondagem_expira_em_5_segundos_e_a_rota_volta_a_200()
+    {
+        var down = false;
+        var time = new ManualTime();
+        await using var factory = new HelinhoWebFactory(postgres, configure: s =>
+        {
+            s.AddSingleton<TimeProvider>(time);
+            s.AddScoped<IAppDbContext>(provider => down
+                ? throw new InvalidOperationException("banco fora")
+                : provider.GetRequiredService<Helinho.Infrastructure.Persistence.AppDbContext>());
+        });
+        await factory.EnsureDatabaseAsync();
+        using var client = factory.CreateClient();
+        down = true; // só depois da subida: o host resolve o contexto ao subir
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health/ready", ct)).StatusCode);
+        down = false;
+        time.Advance(HealthEndpoint.ReadyCacheDuration - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health/ready", ct)).StatusCode); // ainda vale
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        var response = await client.GetAsync("/health/ready", ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(Ok, await response.Content.ReadAsStringAsync(ct));
+    }
+
+    /// <summary>Relógio manual (só o que a rota usa): a expiração do resultado não depende de esperar 5 s de verdade.</summary>
+    private sealed class ManualTime : TimeProvider
+    {
+        private long _ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
+        public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
+    }
+
     /// <summary>Cliente de um host cuja connection string aponta para a porta dada em 127.0.0.1 (sem banco de verdade).</summary>
     private static HttpClient ClientWithDatabaseAt(HelinhoWebFactory factory, int port, int connectTimeoutSeconds = 2) =>
         factory.WithWebHostBuilder(builder => builder.UseSetting(

@@ -1,0 +1,75 @@
+# Issue #40. Instalado com autorização do Henrique (ADR-0007 §7, CLAUDE.md).
+# Quem publica em staging é a Railway (auto_deploy, ADR-0002 D3 opção B); o CI não autentica nela
+# e não tem segredo. Este workflow cobre o que a Railway não cobre: a imagem precisa construir (em PR e
+# no push da branch padrão, o que o Wait for CI espera) e, por disparo manual depois do deploy, o
+# staging precisa responder saudável.
+name: deploy-staging
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - global.json
+      - Directory.Build.props
+      - Directory.Packages.props
+      - 'src/**/*.csproj'
+      - .github/workflows/deploy-staging.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir a imagem (sem publicar)
+        run: docker build --pull --tag helinho-web:ci .
+      - name: Conferir usuário não root
+        run: |
+          user="$(docker image inspect helinho-web:ci --format '{{.Config.User}}')"
+          echo "USER da imagem: ${user}"
+          case "${user}" in ""|0|root|0:*|root:*) echo "::error::a imagem roda como root"; exit 1 ;; esac
+
+  health-check:
+    # Só por disparo manual, depois que a Railway publicar. Não roda no push da branch padrão de
+    # propósito: com Wait for CI, a Railway espera todos os workflows do commit, e um health check
+    # do deploy ATUAL que falhasse pularia justamente o deploy que traria a correção.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL }}   # variável de repositório (não é segredo)
+    steps:
+      - name: Health check do staging
+        run: |
+          if [ -z "${STAGING_URL}" ]; then
+            echo "::error::Variável de repositório STAGING_URL não definida (Settings → Variables → Actions)."
+            exit 1
+          fi
+          case "${STAGING_URL}" in
+            https://*) ;;
+            *) echo "::error::STAGING_URL deve começar com https://"; exit 1 ;;
+          esac
+          url="${STAGING_URL%/}/health/ready"
+          for i in $(seq 1 30); do
+            if curl --silent --show-error --fail --max-time 10 --output /dev/null "${url}"; then
+              echo "Staging saudável: ${url}"
+              exit 0
+            fi
+            echo "Tentativa ${i}/30 sem 2xx; nova tentativa em 30 s."
+            sleep 30
+          done
+          echo "::error::${url} não respondeu 2xx em 15 minutos."
+          exit 1

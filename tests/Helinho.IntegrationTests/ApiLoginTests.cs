@@ -340,6 +340,22 @@ public class ApiLoginTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Forgot_password_tem_o_mesmo_limite_do_login_com_contagem_propria()
+    {
+        var (factory, _) = await CreateFactoryAsync(rateLimit: 3);
+        await using var _f = factory;
+        using var client = factory.CreateClient();
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/forgot-password", new { username = "x" }, Ct)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/forgot-password", new { username = "x" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, "x", "y")).StatusCode);
+    }
+
+    [Fact]
     public async Task Validade_do_token_e_configuravel_por_options()
     {
         var (factory, clock) = await CreateFactoryAsync(tokenLifetime: "00:30:00");
