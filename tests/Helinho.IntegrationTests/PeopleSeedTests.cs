@@ -2,6 +2,7 @@ using Helinho.Application.Abstractions;
 using Helinho.Domain;
 using Helinho.Infrastructure.Persistence;
 using Helinho.Infrastructure.Seeding;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -103,5 +104,12 @@ public class PeopleSeedTests(PostgresFixture postgres)
             Assert.NotEqual(password, user.PasswordHash);
             Assert.StartsWith("AQAAAA", user.PasswordHash, StringComparison.Ordinal);
         }
+
+        // Issue #115: sem HELINHO_SEED_STUDENT_PASSWORD, os alunos continuam com a mesma senha do painel.
+        var student = await db.Users.SingleAsync(u => u.Email == "aluno01@helinho.example", ct);
+        Assert.NotNull(student.PasswordHash);
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            new PasswordHasher<AppUser>().VerifyHashedPassword(student, student.PasswordHash, password));
     }
 }

@@ -47,6 +47,17 @@ public class QuizAnswer
         AnsweredAt = answeredAt;
     }
 
+    /// <summary>Tempo esgotado (P18): sem alternativa, errada e sem XP.</summary>
+    public static QuizAnswer TimedOut(Guid sessionId, Guid questionId, DateTimeOffset answeredAt) => new()
+    {
+        SessionId = sessionId,
+        QuestionId = questionId,
+        OptionKey = null,
+        IsCorrect = false,
+        XpGained = 0,
+        AnsweredAt = answeredAt,
+    };
+
     public Guid Id { get; private set; } = Guid.NewGuid();
 
     public Guid SessionId { get; private set; }

@@ -86,7 +86,7 @@ public sealed class IndexModel(IAppDbContext db, ICurrentUser user, IClock clock
     /// <summary>Título do alerta, montado aqui porque os rótulos de tipo moram na tela. Texto cadastrado sai cru (o Razor codifica).</summary>
     public static string AlertTitle(AttentionAlert a) => a.Kind switch
     {
-        AttentionKind.InactiveStudents => $"{a.Value} {(a.Value == 1 ? "aluno" : "alunos")} sem jogar há {GetDashboardAttention.InactiveAfterDays} dias",
+        AttentionKind.InactiveStudents => $"{a.Value} {(a.Value == 1 ? "aluno" : "alunos")} sem jogar há {DashboardRules.InactiveAfterDays} dias",
         AttentionKind.LowAccuracy => $"{(a.QuizType is { } t ? TemaQuiz.Of(t).Nome : "Acerto")} abaixo de {GetDashboardAttention.LowAccuracyPercent}%",
         AttentionKind.DraftQuestions => $"{a.Value} {(a.Value == 1 ? "questão" : "questões")} em rascunho",
         _ => $"{a.EventTitle} termina {(a.Value == 0 ? "hoje" : a.Value == 1 ? "amanhã" : $"em {a.Value} dias")}",

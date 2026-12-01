@@ -62,17 +62,9 @@ public sealed record DashboardAttention(IReadOnlyList<AttentionAlert> Alerts)
 /// </summary>
 public static class GetDashboardAttention
 {
-    /// <summary>PROPOSTA (limiar da preview): sem jogar = sem resposta nos 7 dias civis que terminam hoje, qualquer
-    /// que seja o período do filtro. Quem nunca respondeu conta. É a mesma regra do indicador "sem jogar há 7+ dias".</summary>
-    public const int InactiveAfterDays = 7;
-
     /// <summary>PROPOSTA (limiar da preview): o tipo vira alerta quando a taxa do período, já arredondada como a tela
     /// mostra, fica abaixo disto. 65% exatos não alertam.</summary>
     public const int LowAccuracyPercent = 65;
-
-    /// <summary>PROPOSTA: com menos respostas que isto no período o tipo não vira alerta, para uma única resposta
-    /// errada não virar "0% de acerto". Mesmo número do mínimo de "Questões que mais confundem".</summary>
-    public const int MinAnswers = 5;
 
     /// <summary>PROPOSTA (antecedência): o evento vira alerta quando termina hoje ou nos próximos 3 dias civis.</summary>
     public const int EventWarningDays = 3;
@@ -86,19 +78,13 @@ public static class GetDashboardAttention
         IAppDbContext db, ICurrentUser user, IClock clock, DashboardQuery query, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var days = GetDashboard.NormalizeDays(query.Days);
-        var today = DateOnly.FromDateTime(BrasiliaTime.ToLocal(now));
-        var from = today.AddDays(1 - days);
-        var (start, previousStart, end) =
-            (GetDashboardTrends.StartOf(from), GetDashboardTrends.StartOf(from.AddDays(-days)), GetDashboardTrends.StartOf(today.AddDays(1)));
-        var activeSince = GetDashboardTrends.StartOf(today.AddDays(1 - InactiveAfterDays));
-        var eventLimit = GetDashboardTrends.StartOf(today.AddDays(1 + EventWarningDays));
+        var (_, today, _, _, start, previousStart, end) = DashboardPeriod.Of(now, query.Days);
+        // Sem jogar = sem resposta nos 7 dias civis que terminam hoje, qualquer que seja o período do filtro.
+        var activeSince = DashboardPeriod.StartOf(today.AddDays(1 - DashboardRules.InactiveAfterDays));
+        var eventLimit = DashboardPeriod.StartOf(today.AddDays(1 + EventWarningDays));
         var students = GetDashboard.ScopedStudents(db, user, query, today);
 
-        var played = from a in db.QuizAnswers
-                     where a.AnsweredAt >= activeSince && a.AnsweredAt < end
-                     join qs in db.QuizSessions on a.SessionId equals qs.Id
-                     select qs.StudentId;
+        var played = DashboardRules.AnswersBetween(db, activeSince, end).Select(a => a.StudentId);
         var idle = await (from s in students
                           where !played.Contains(s.Id)
                           join u in db.Units on s.UnitId equals u.Id
@@ -128,7 +114,7 @@ public static class GetDashboardAttention
 
         var previous = byType.Where(r => !r.IsCurrent).ToDictionary(r => r.QuizType, r => GetDashboardTrends.Percent(r.Correct, r.Total));
         alerts.AddRange(from r in byType
-                        where r.IsCurrent && r.Total >= MinAnswers
+                        where r.IsCurrent && r.Total >= DashboardRules.MinAnswers
                         let percent = GetDashboardTrends.Percent(r.Correct, r.Total) ?? 0
                         where percent < LowAccuracyPercent
                         orderby percent, r.QuizType

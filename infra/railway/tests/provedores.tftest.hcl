@@ -4,7 +4,8 @@ mock_provider "railway" {}
 mock_provider "random" {}
 
 variables {
-  seed_password = "Sintetica-de-teste-1!" # valor sintético, só para satisfazer a validação
+  seed_password         = "Sintetica-de-teste-1!" # valores sintéticos, só para satisfazer a validação
+  seed_student_password = "Sintetica-de-aluno-2!"
 }
 
 run "padrao_e_fake" {

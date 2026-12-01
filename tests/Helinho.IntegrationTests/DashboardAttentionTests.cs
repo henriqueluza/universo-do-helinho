@@ -26,17 +26,6 @@ public class DashboardAttentionTests(PostgresFixture postgres) : IAsyncLifetime
     private readonly Unit _unitC = new("Unidade C");
     private readonly List<string> _sql = [];
 
-    private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public Guid? UserId => null;
-        public Guid? UnitId => unitId;
-        public bool IsInRole(string r) => r == role;
-    }
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private AttentionAlert IdleA => new(AttentionKind.InactiveStudents, 2, "Unidade A, turma 5A", UnitId: _unitA.Id, ClassName: "5A");
     private AttentionAlert IdleB => new(AttentionKind.InactiveStudents, 3, "Unidade B, turma 5A", UnitId: _unitB.Id, ClassName: "5A");

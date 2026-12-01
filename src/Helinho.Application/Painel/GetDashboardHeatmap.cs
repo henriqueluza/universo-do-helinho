@@ -36,9 +36,7 @@ public static class GetDashboardHeatmap
     public static async Task<DashboardHeatmap> HandleAsync(
         IAppDbContext db, ICurrentUser user, IClock clock, DashboardQuery query, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(BrasiliaTime.ToLocal(clock.UtcNow));
-        var from = today.AddDays(1 - GetDashboard.NormalizeDays(query.Days));
-        var (start, end) = (GetDashboardTrends.StartOf(from), GetDashboardTrends.StartOf(today.AddDays(1)));
+        var (_, today, from, _, start, _, end) = DashboardPeriod.Of(clock.UtcNow, query.Days);
 
         var byHour = await (from a in db.QuizAnswers
                             where a.AnsweredAt >= start && a.AnsweredAt < end

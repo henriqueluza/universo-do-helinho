@@ -71,11 +71,7 @@ public static class GetDashboardTrends
     public static async Task<DashboardTrends> HandleAsync(
         IAppDbContext db, ICurrentUser user, IClock clock, DashboardQuery query, CancellationToken cancellationToken)
     {
-        var days = GetDashboard.NormalizeDays(query.Days);
-        var today = DateOnly.FromDateTime(BrasiliaTime.ToLocal(clock.UtcNow));
-        var from = today.AddDays(1 - days);
-        var previousFrom = from.AddDays(-days);
-        var (start, previousStart, end) = (StartOf(from), StartOf(previousFrom), StartOf(today.AddDays(1)));
+        var (days, today, from, previousFrom, start, previousStart, end) = DashboardPeriod.Of(clock.UtcNow, query.Days);
 
         var answers = from a in db.QuizAnswers
                       where a.AnsweredAt >= previousStart && a.AnsweredAt < end
@@ -120,6 +116,4 @@ public static class GetDashboardTrends
     /// <summary>Percentual inteiro (meio arredonda para cima); sem respostas não há taxa.</summary>
     internal static int? Percent(int correct, int total) =>
         total == 0 ? null : (int)Math.Round(100.0 * correct / total, MidpointRounding.AwayFromZero);
-
-    internal static DateTimeOffset StartOf(DateOnly day) => BrasiliaTime.ToUtc(day.ToDateTime(TimeOnly.MinValue));
 }

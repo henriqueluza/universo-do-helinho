@@ -10,7 +10,7 @@ namespace Helinho.IntegrationTests;
 
 /// <summary>WebApplicationFactory apontando para o PostgreSQL do container.</summary>
 public sealed class HelinhoWebFactory(PostgresFixture postgres, string? seedPassword = null, IClock? clock = null, bool realCookieAuth = false,
-    Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
+    Action<IServiceCollection>? configure = null, string? studentSeedPassword = null) : WebApplicationFactory<Program>
 {
     // Banco próprio por fábrica (o migrate o cria): o seed de conteúdo não vaza questões para testes que contam as suas.
     private readonly string _connectionString =
@@ -23,6 +23,8 @@ public sealed class HelinhoWebFactory(PostgresFixture postgres, string? seedPass
         builder.UseSetting("ConnectionStrings:Default", _connectionString);
         // Sem senha explícita, usa uma aleatória por fábrica (o seed exige a variável); "" simula a ausência.
         builder.UseSetting("HELINHO_SEED_PASSWORD", seedPassword ?? $"{Guid.NewGuid():N}Aa1!");
+        // Senha própria dos alunos do seed (Issue #115); "" simula a ausência, mesmo com a variável no ambiente da máquina.
+        builder.UseSetting(PeopleSeeder.StudentPasswordVariable, studentSeedPassword ?? "");
         // ADR-0003 §6.4: o trabalhador da fila fica desligado nos testes; quem precisa chama IJobProcessor direto.
         builder.UseSetting("Fila:Worker:Enabled", "false");
 

@@ -24,17 +24,6 @@ public class DashboardTrendsTests(PostgresFixture postgres) : IAsyncLifetime
     private readonly Unit _unitB = new("Unidade B");
     private readonly List<string> _sql = [];
 
-    private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public Guid? UserId => null;
-        public Guid? UnitId => unitId;
-        public bool IsInRole(string r) => r == role;
-    }
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     public async ValueTask InitializeAsync()
     {

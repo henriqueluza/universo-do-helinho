@@ -15,9 +15,10 @@ locals {
     PORT                         = tostring(local.porta)
     Proxy__TrustForwardedHeaders = "true"
     # Timeout curto: com o banco fora, cada chamada a /health/ready segura uma conexão até esse limite.
-    ConnectionStrings__Default = "Host=${local.pg.PGHOST};Port=${local.pg.PGPORT};Database=${local.pg.PGDATABASE};Username=${local.pg.PGUSER};Password=${local.pg.PGPASSWORD};Timeout=5;Command Timeout=30"
-    Seed__Enabled              = var.seed_enabled ? "true" : ""
-    HELINHO_SEED_PASSWORD      = var.seed_enabled ? var.seed_password : ""
+    ConnectionStrings__Default    = "Host=${local.pg.PGHOST};Port=${local.pg.PGPORT};Database=${local.pg.PGDATABASE};Username=${local.pg.PGUSER};Password=${local.pg.PGPASSWORD};Timeout=5;Command Timeout=30"
+    Seed__Enabled                 = var.seed_enabled ? "true" : ""
+    HELINHO_SEED_PASSWORD         = var.seed_enabled ? var.seed_password : ""
+    HELINHO_SEED_STUDENT_PASSWORD = var.seed_enabled ? var.seed_student_password : ""
   })
   # Variável vazia não é enviada (não se sabe se a API aceita valor vazio). Só os nomes perdem a marca
   # de sensível, para o plano mostrar quais variáveis mudam; os valores continuam ocultos.

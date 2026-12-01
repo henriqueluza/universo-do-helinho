@@ -37,7 +37,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 | Seed | Ligado (`Seed__Enabled=true`); roda no pre-deploy `migrate` |
 | E-mail e IA | `Email__Provider=Fake`, `Ai__Provider=Fake` |
 | Sessões do painel | Persistem entre deploys: D4 aceita pelo Henrique em 22/11/2026 (tabela no PostgreSQL com o pacote oficial, PR #120, já na `main`) |
-| Publicação | **Automática** a cada merge na `main` (`auto_deploy = true` no `terraform.tfvars`, decisão D3 do Henrique em 22/11/2026). **Wait for CI não espera build nem testes** (o `validate` só roda em `pull_request`); risco aceito só para homologação. Como voltar atrás: commit quebrado publicado → [runbook, 8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior); parar a publicação automática → [Deixar a homologação parada](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
+| Publicação | **Automática** a cada merge na `main` (`auto_deploy = true` no `terraform.tfvars`, decisão D3 do Henrique em 22/11/2026). **Wait for CI espera build e testes** (o `validate` roda também no commit que chega à `main`, Issue #225, 01/12/2026; a conferência no primeiro merge fica no [runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)). Como voltar atrás: commit quebrado publicado → [runbook, 8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior); parar a publicação automática → [Deixar a homologação parada](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 | Infraestrutura como código | `infra/railway/` (Terraform); `plan` e `apply` só pelo Henrique |
 | Estado do Terraform | Local, na máquina do Henrique, fora do git, com backup cifrado ([runbook, 8.9](railway-runbook.md#89-onde-fica-o-estado-do-terraform)) |
 | Decisão de hospedagem | [`ADR-0002`](../architecture/ADR-0002-hospedagem-railway.md) |
@@ -54,15 +54,15 @@ Criados pelo seed (`PeopleSeeder`). Todos fictícios, com e-mail no domínio res
 | Administrador Sul | `admin.sul@helinho.example` | Painel | Unidade Sul (fictícia) |
 | Aluno | `aluno01` a `aluno10`, matrículas `2026001` a `2026010` | API do jogo (`POST /api/login`, por matrícula, usuário ou e-mail) | Os alunos 03 e 08 estão com a aprovação do responsável pendente e recebem `403` de propósito |
 
-**Senha:** uma só para todos os usuários do seed. **Não está neste arquivo nem em nenhum outro do repositório.**
+**Senhas:** são duas. A do **master e dos administradores** (painel) e a dos **alunos** (API do jogo). **Nenhuma está neste arquivo nem em outro do repositório.** A credencial passada ao desenvolvedor Unity é a do aluno.
 
 | Onde está a senha | Quem acessa |
 |---|---|
-| Gerenciador de senhas do Henrique, entrada "Helinho homologação — senha do seed" | Henrique |
-| Variável `HELINHO_SEED_PASSWORD` do serviço `helinho-web`, no painel da Railway | Quem tem acesso ao projeto na Railway |
-| Estado do Terraform (`seed_password`) | Henrique |
+| Gerenciador de senhas do Henrique, entradas "Helinho homologação — senha do seed" (painel) e "Helinho homologação — senha do aluno" (jogo) | Henrique |
+| Variáveis `HELINHO_SEED_PASSWORD` e `HELINHO_SEED_STUDENT_PASSWORD` do serviço `helinho-web`, no painel da Railway | Quem tem acesso ao projeto na Railway |
+| Estado do Terraform (`seed_password` e `seed_student_password`) | Henrique |
 
-Como todos os usuários têm a mesma senha, quem recebe a credencial de um aluno recebe também a do master **de homologação**. Isso só é aceitável porque o ambiente tem apenas dado sintético. Para trocar a senha: [runbook, 8.7](railway-runbook.md#87-rotação-das-senhas).
+A senha do aluno não abre o painel: quem recebe a credencial de aluno não recebe a do master. Para trocar as senhas: [runbook, 8.7](railway-runbook.md#87-rotação-das-senhas).
 
 ### Para o desenvolvedor Unity
 
@@ -100,7 +100,7 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 
 Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
 
-- **Issue #225:** rodar o `validate` também no commit que chega à `main`. Sem ela o Wait for CI não espera build nem testes. O Henrique aceitou isso só em homologação (22/11/2026); em produção é **pré-requisito**.
+- ~~Issue #225~~ (`validate` no commit que chega à `main`): **feita em 01/12/2026**; falta só conferir no primeiro merge real ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)).
 - **Issue #222:** primeiro master sem o seed. Em produção o seed é proibido, então é preciso outro jeito de criar o primeiro master.
 - **D1 do ADR-0002:** hoje aceita na opção A (só homologação). Ligar a produção é decisão nova do Henrique.
 - **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).

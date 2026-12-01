@@ -1,7 +1,8 @@
 # Copie para terraform.tfvars (ignorado pelo git). Tudo aqui é opcional: os valores abaixo são os padrões.
 # Segredo NÃO entra neste arquivo. Use variáveis de ambiente, só no shell do Terraform:
 #   RAILWAY_TOKEN         token de workspace da Railway (lido pelo provider)
-#   TF_VAR_seed_password  senha dos usuários do seed sintético; obrigatória enquanto houver seed_enabled
+#   TF_VAR_seed_password  senha do master e dos administradores do seed sintético; obrigatória enquanto houver seed_enabled
+#   TF_VAR_seed_student_password  senha dos alunos do seed (a do desenvolvedor Unity); obrigatória enquanto houver seed_enabled e diferente da seed_password
 #   TF_VAR_brevo_api_key         chave de API da Brevo; obrigatória só com Email__Provider = "Brevo"
 #   TF_VAR_brevo_webhook_secret  opcional; segredo do webhook da Brevo, com 32 caracteres ou mais
 #   TF_VAR_ai_api_key            chave de API da Anthropic; obrigatória só com Ai__Provider = "Anthropic"

@@ -1,6 +1,6 @@
 # Segredo nunca tem valor real em `default` (`null` ou vazio = não definido) e leva `sensitive = true`.
 # `nullable = false`: `null` explícito vale o padrão e não escapa das validações. Só `workspace_id` e
-# `seed_password` aceitam `null`, que neles quer dizer "não definido".
+# `seed_password`/`seed_student_password` aceitam `null`, que neles quer dizer "não definido".
 
 variable "workspace_id" {
   description = "Id do workspace da Railway. Obrigatório se o token enxergar mais de um workspace."
@@ -93,6 +93,24 @@ variable "seed_password" {
       for padrao in ["^.{16,}$", "[a-z]", "[A-Z]", "[0-9]", "[^a-zA-Z0-9]"] : can(regex(padrao, var.seed_password))
     ])
     error_message = "Com o seed ligado, defina TF_VAR_seed_password com 16 ou mais caracteres, com minúscula, maiúscula, dígito e símbolo."
+  }
+}
+
+variable "seed_student_password" {
+  description = "Senha dos alunos do seed (HELINHO_SEED_STUDENT_PASSWORD), a credencial entregue ao desenvolvedor do jogo. Obrigatória enquanto algum ambiente tiver seed_enabled e diferente de seed_password."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition = !anytrue([for a in var.ambientes : a.seed_enabled]) || alltrue([
+      for padrao in ["^.{16,}$", "[a-z]", "[A-Z]", "[0-9]", "[^a-zA-Z0-9]"] : can(regex(padrao, var.seed_student_password))
+    ])
+    error_message = "Com o seed ligado, defina TF_VAR_seed_student_password com 16 ou mais caracteres, com minúscula, maiúscula, dígito e símbolo."
+  }
+  validation {
+    condition     = !anytrue([for a in var.ambientes : a.seed_enabled]) || var.seed_student_password != var.seed_password
+    error_message = "TF_VAR_seed_student_password precisa ser diferente de TF_VAR_seed_password: a senha dos alunos não pode abrir o painel."
   }
 }
 

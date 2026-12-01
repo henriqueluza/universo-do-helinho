@@ -2,6 +2,7 @@ using Helinho.Application.Abstractions;
 using Helinho.Application.Contracts;
 using Helinho.Web.Api;
 using Helinho.Web.Api.Auth;
+using Helinho.Web.Api.Curiosities;
 using Helinho.Web.Api.Devices;
 using Helinho.Web.Api.Home;
 using Helinho.Web.Api.Quests;
@@ -42,7 +43,8 @@ public static class ApiContracts
     {
         var api = app.MapGroup("/api").RequireAuthorization(ApiAuth.Policy);
         api.MapAuthEndpoints().MapHomeEndpoints().MapQuizEndpoints()
-            .MapQuestsEndpoints().MapUserEndpoints().MapDevicesEndpoints();
+            .MapQuestsEndpoints().MapUserEndpoints().MapDevicesEndpoints()
+            .MapCuriositiesEndpoints();
 
         app.MapOpenApi().AllowAnonymous();
         app.MapScalarApiReference().AllowAnonymous();
