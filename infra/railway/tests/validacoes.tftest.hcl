@@ -15,7 +15,8 @@ mock_provider "railway" {
 mock_provider "random" {}
 
 variables {
-  seed_password = "Sintetica-de-teste-1!" # valor sintético, só para satisfazer a validação
+  seed_password         = "Sintetica-de-teste-1!" # valores sintéticos, só para satisfazer a validação
+  seed_student_password = "Sintetica-de-aluno-2!"
 }
 
 run "padrao_cria_so_homologacao" {
@@ -28,7 +29,7 @@ run "padrao_cria_so_homologacao" {
   assert {
     condition = toset(output.ambientes["homologacao"].variaveis_web) == toset([
       "ASPNETCORE_ENVIRONMENT", "PORT", "ConnectionStrings__Default", "Proxy__TrustForwardedHeaders",
-      "Seed__Enabled", "HELINHO_SEED_PASSWORD", "Email__Provider", "Email__DailyLimit", "Ai__Provider",
+      "Seed__Enabled", "HELINHO_SEED_PASSWORD", "HELINHO_SEED_STUDENT_PASSWORD", "Email__Provider", "Email__DailyLimit", "Ai__Provider",
       "Ai__TimeoutSeconds", "Ai__DailyQuotaPerAdmin", "Ai__DailyGlobalLimit",
       "Api__Auth__TokenLifetime", "Api__Auth__MaxFailedAttempts", "Api__Auth__LockoutDuration",
       "Api__Auth__LoginRateLimit", "Api__Auth__LoginRateWindow",
@@ -134,7 +135,7 @@ run "producao_ligada_sem_seed" {
   }
 
   assert {
-    condition     = length(setintersection(output.ambientes["producao"].variaveis_web, ["Seed__Enabled", "HELINHO_SEED_PASSWORD"])) == 0
+    condition     = length(setintersection(output.ambientes["producao"].variaveis_web, ["Seed__Enabled", "HELINHO_SEED_PASSWORD", "HELINHO_SEED_STUDENT_PASSWORD"])) == 0
     error_message = "Produção não pode receber as variáveis do seed."
   }
   assert {
@@ -185,6 +186,36 @@ run "recusa_senha_fraca" {
   }
 
   expect_failures = [var.seed_password]
+}
+
+run "recusa_seed_sem_senha_de_aluno" {
+  command = plan
+
+  variables {
+    seed_student_password = null
+  }
+
+  expect_failures = [var.seed_student_password]
+}
+
+run "recusa_senha_de_aluno_fraca" {
+  command = plan
+
+  variables {
+    seed_student_password = "fraca"
+  }
+
+  expect_failures = [var.seed_student_password]
+}
+
+run "recusa_senha_de_aluno_igual_a_do_painel" {
+  command = plan
+
+  variables {
+    seed_student_password = "Sintetica-de-teste-1!"
+  }
+
+  expect_failures = [var.seed_student_password]
 }
 
 run "recusa_provedor_real_sem_chave" {

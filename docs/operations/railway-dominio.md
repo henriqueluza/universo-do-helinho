@@ -40,7 +40,7 @@ Se você já tinha definido `subdominio`, mantenha-o na mesma linha. Só o nome 
 
 ## Passo 2 — `plan`
 
-Com `RAILWAY_TOKEN` e `TF_VAR_seed_password` exportados como no 4.3 do runbook principal:
+Com `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` exportados como no 4.3 do runbook principal:
 
 ```sh
 terraform -chdir=infra/railway plan -out="$HOME/.helinho-infra/homologacao.tfplan"

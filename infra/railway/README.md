@@ -55,12 +55,13 @@ O `validate` não recebe valores de variável: as validações de `variables.tf`
 
 ## Variáveis de entrada
 
-Tudo tem padrão, menos `seed_password`. Valores sem segredo vão em `terraform.tfvars` (copie de `terraform.tfvars.example`); segredo vai em variável de ambiente, só no shell do Terraform.
+Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem segredo vão em `terraform.tfvars` (copie de `terraform.tfvars.example`); segredo vai em variável de ambiente, só no shell do Terraform.
 
 | Variável | Obrigatória? | Sensível? | De onde vem | Padrão |
 |---|---|---|---|---|
 | `RAILWAY_TOKEN` (ambiente, não é variável do Terraform) | sim | sim | token de **workspace** criado no painel da Railway | — |
 | `seed_password` | sim, enquanto algum ambiente tiver `seed_enabled` | sim | `TF_VAR_seed_password`; você escolhe (16+ caracteres, com minúscula, maiúscula, dígito e símbolo) | sem padrão |
+| `seed_student_password` | sim, enquanto algum ambiente tiver `seed_enabled` | sim | `TF_VAR_seed_student_password`; mesma regra de força da `seed_password` e **diferente** dela. É a senha dos alunos, a que vai para o desenvolvedor Unity | sem padrão |
 | `workspace_id` | só se o token enxergar mais de um workspace | não | painel da Railway | `null` |
 | `ambientes` | não | não | `terraform.tfvars` | só `homologacao`, com seed ligado |
 | `repositorio` | não | não | `terraform.tfvars` | este repositório |
@@ -104,7 +105,8 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `Proxy__TrustForwardedHeaders` | `true` | fixo |
 | `ConnectionStrings__Default` | `Host=${{Postgres.PGHOST}};Port=…;Database=…;Username=…;Password=${{Postgres.PGPASSWORD}};Timeout=5;Command Timeout=30` | montada no módulo por referência; a Railway resolve no deploy. O valor resolvido contém a senha do banco |
 | `Seed__Enabled` | `true` | só quando `seed_enabled`; só é aceito em `homologacao` |
-| `HELINHO_SEED_PASSWORD` | `seed_password` | idem |
+| `HELINHO_SEED_PASSWORD` | `seed_password` (master e administradores) | idem |
+| `HELINHO_SEED_STUDENT_PASSWORD` | `seed_student_password` (alunos) | idem |
 | `Api__Auth__TokenLifetime`, `…MaxFailedAttempts`, `…LockoutDuration`, `…LoginRateLimit`, `…LoginRateWindow` | `08:00:00`, `5`, `00:15:00`, `10`, `00:01:00` | `variaveis_web` |
 | `Email__Provider`, `Email__DailyLimit` | `Fake`, `300` | `variaveis_web` |
 | `Ai__Provider` | `Fake` em `homologacao`, `Off` em `producao` | `variaveis_web`, se preenchida; senão o padrão do ambiente (`main.tf`) |
@@ -124,7 +126,7 @@ O `plan` falha, antes de falar com a Railway, quando:
 - algum ambiente diferente de `homologacao` tem `seed_enabled = true`;
 - o nome do ambiente não é `homologacao` nem `producao`;
 - `dominio_proprio` não é só um nome de host em minúsculas (tem `https://`, barra, porta, curinga, maiúscula ou um rótulo só);
-- o seed está ligado e `seed_password` está ausente ou é fraca;
+- o seed está ligado e `seed_password` ou `seed_student_password` está ausente ou é fraca, ou as duas são iguais;
 - `Email__Provider` não é `Fake` nem `Brevo`;
 - `Email__Provider` é `Brevo` e falta `brevo_api_key`, `Brevo__SenderEmail`, `Brevo__SenderName` ou a `App__PublicBaseUrl` efetiva (a explícita ou, na falta dela, o `dominio_proprio` de **cada** ambiente);
 - `Brevo__SenderEmail` não é um e-mail, `Brevo__SenderName` passa de 70 caracteres ou `App__PublicBaseUrl` não é `https://<host>` (tem `http://`, caminho, barra final, query, usuário ou maiúscula), mesmo com `Fake`;
@@ -137,7 +139,7 @@ O `plan` falha, antes de falar com a Railway, quando:
 
 As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`EmailOptions`, PR #211): sem elas o erro só apareceria como deploy derrubado. `Off` e `Fake` nunca exigem chave.
 
-`null` explícito vale o padrão da variável (`nullable = false`) e passa pelas mesmas validações. Só `workspace_id` e `seed_password` aceitam `null`, que neles quer dizer "não definido".
+`null` explícito vale o padrão da variável (`nullable = false`) e passa pelas mesmas validações. Só `workspace_id`, `seed_password` e `seed_student_password` aceitam `null`, que neles quer dizer "não definido".
 
 ## Saídas
 
@@ -280,7 +282,7 @@ O pre-deploy `tini -- dotnet Helinho.Web.dll migrate` depende do Dockerfile (PR 
 O estado (`terraform.tfstate`) guarda **em texto**:
 
 - a senha do PostgreSQL (`random_password.postgres` e a variável `POSTGRES_PASSWORD`);
-- a senha do seed (`HELINHO_SEED_PASSWORD`);
+- as senhas do seed (`HELINHO_SEED_PASSWORD` e `HELINHO_SEED_STUDENT_PASSWORD`);
 - as chaves da Brevo e do provedor de IA e o segredo do webhook (`Brevo__ApiKey`, `Ai__ApiKey`, `Brevo__WebhookSecret`), quando definidos.
 
 Ele é local, fica fora do git (`.gitignore`) e precisa de backup cifrado depois de cada `apply` (ADR-0002 §10.3, decisão D2). Quem lê o arquivo lê todos esses segredos.

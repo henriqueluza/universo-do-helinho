@@ -67,7 +67,7 @@ Sem os três, pare no Passo 1. O sistema segue com `Email__Provider=Fake`.
 
 ## Convenções
 
-- **Terminal do Terraform:** o mesmo do runbook da Railway ([4.3](railway-runbook.md#43-exportar-os-segredos-sem-deixá-los-no-histórico)). A partir deste runbook ele carrega três segredos: `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_brevo_api_key`. Nunca rode a CLI `railway`, `env` ou `set` nele.
+- **Terminal do Terraform:** o mesmo do runbook da Railway ([4.3](railway-runbook.md#43-exportar-os-segredos-sem-deixá-los-no-histórico)). A partir deste runbook ele carrega quatro segredos: `RAILWAY_TOKEN`, `TF_VAR_seed_password`, `TF_VAR_seed_student_password` e `TF_VAR_brevo_api_key`. Nunca rode a CLI `railway`, `env` ou `set` nele.
 - Todos os comandos partem da **raiz do repositório**.
 - `<…>` é marcador: troque pelo seu valor. Nenhum exemplo traz segredo, e-mail real ou domínio real.
 - **O domínio institucional e o endereço do remetente não são escritos no repositório**, em Issue, em PR nem em `docs/operations/ambientes.md`. O mesmo vale para o domínio próprio do painel; os exemplos usam `paineladm.example.org`. Eles vivem no `terraform.tfvars` (fora do git) e no painel da Brevo.
@@ -542,7 +542,7 @@ unset BREVO_KEY REMETENTE DESTINO LINK
 
 Faltou algum: pare. `Email__Provider` fica em `Fake`.
 
-Pré-requisito: a homologação já foi criada pelo [runbook da Railway](railway-runbook.md), o domínio próprio do painel já responde e o commit publicado tem o adaptador (Issues #204 e #209). Tudo no **terminal do Terraform**, com `RAILWAY_TOKEN` e `TF_VAR_seed_password` exportados como no [4.3 daquele runbook](railway-runbook.md#43-exportar-os-segredos-sem-deixá-los-no-histórico).
+Pré-requisito: a homologação já foi criada pelo [runbook da Railway](railway-runbook.md), o domínio próprio do painel já responde e o commit publicado tem o adaptador (Issues #204 e #209). Tudo no **terminal do Terraform**, com `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` exportados como no [4.3 daquele runbook](railway-runbook.md#43-exportar-os-segredos-sem-deixá-los-no-histórico).
 
 ### 5.1 Editar o terraform.tfvars
 
@@ -693,7 +693,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$BASE/health/ready"
 Ao terminar o dia:
 
 ```sh
-unset RAILWAY_TOKEN TF_VAR_seed_password TF_VAR_brevo_api_key TF_VAR_brevo_webhook_secret SEGREDO_WEBHOOK DOMINIO BASE
+unset RAILWAY_TOKEN TF_VAR_seed_password TF_VAR_seed_student_password TF_VAR_brevo_api_key TF_VAR_brevo_webhook_secret SEGREDO_WEBHOOK DOMINIO BASE
 ```
 
 Ligar a Brevo não envia nada por si só. O primeiro e-mail real sai no [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta).

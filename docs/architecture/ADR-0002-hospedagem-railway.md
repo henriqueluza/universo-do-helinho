@@ -290,7 +290,8 @@ Sem persistência, cada deploy gera chaves novas: o cookie do painel cai, os tok
 | `Proxy__TrustForwardedHeaders` | `true` (a aplicação só confia nos cabeçalhos do proxy com esta flag; o padrão é desligado) | não |
 | `ConnectionStrings__Default` | referência ao `Postgres` (seção 6), com `Timeout=5;Command Timeout=30` | sim (o valor resolvido contém a senha do banco, mesmo sem senha literal no Terraform) |
 | `Seed__Enabled` | `true` | não |
-| `HELINHO_SEED_PASSWORD` | `TF_VAR_seed_password`, só em homologação | sim |
+| `HELINHO_SEED_PASSWORD` | `TF_VAR_seed_password` (master e administradores), só em homologação | sim |
+| `HELINHO_SEED_STUDENT_PASSWORD` | `TF_VAR_seed_student_password` (alunos), só em homologação, diferente da anterior | sim |
 | `Api__Auth__TokenLifetime`, `Api__Auth__MaxFailedAttempts`, `Api__Auth__LockoutDuration`, `Api__Auth__LoginRateLimit`, `Api__Auth__LoginRateWindow` | padrões do README | não |
 | `Email__Provider` | `Fake` | não |
 | `Brevo__ApiKey`, `Brevo__SenderEmail`, `Brevo__SenderName`, `App__PublicBaseUrl` | vazias (Sprint 3) | `Brevo__ApiKey` sim (`TF_VAR_brevo_api_key`) |
@@ -313,7 +314,7 @@ A Railway tem três tipos de token: de **conta** (tudo o que o usuário alcança
 
 ### 10.3 Estado do Terraform
 
-O estado guarda em texto a senha do banco, `HELINHO_SEED_PASSWORD` e, depois, as chaves de Brevo e de IA.
+O estado guarda em texto a senha do banco, `HELINHO_SEED_PASSWORD`, `HELINHO_SEED_STUDENT_PASSWORD` e, depois, as chaves de Brevo e de IA.
 
 | Opção | Custo | Risco |
 |---|---|---|
@@ -324,9 +325,9 @@ O estado guarda em texto a senha do banco, `HELINHO_SEED_PASSWORD` e, depois, as
 
 **Decisão (Henrique, 22/11/2026): A**, como exceção à regra da casa ("nunca use estado local") aceita por ele, válida enquanto houver um único operador e só homologação. Backup cifrado com `age` ou `gpg` depois de cada `apply`, guardado fora da máquina (o runbook dá o comando). Quando houver produção, segundo operador ou `apply` em CI, o estado vai para backend remoto com lock, em ADR próprio.
 
-### 10.4 Risco aberto: uma senha só para todos os usuários do seed
+### 10.4 Risco resolvido: senha separada para os alunos do seed
 
-O seed cria master, administradores e alunos com a **mesma** senha, a de `HELINHO_SEED_PASSWORD`. A credencial sintética entregue ao desenvolvedor Unity para testar a API é, portanto, também a senha do master de homologação, que entra no painel. O dado é sintético, mas quem recebe a credencial de aluno ganha acesso administrativo ao ambiente. A correção (senha separada para o aluno de teste) vai por **Issue própria**; até lá o risco fica aberto e aparece na seção 12.
+O seed criava master, administradores e alunos com a **mesma** senha, a de `HELINHO_SEED_PASSWORD`; quem recebia a credencial de aluno do desenvolvedor Unity ganhava acesso ao painel. A Issue #115 separou as senhas: `HELINHO_SEED_STUDENT_PASSWORD` vale só para os alunos (o Terraform a exige diferente de `seed_password` quando o seed está ligado). Sem ela, o código ainda usa `HELINHO_SEED_PASSWORD` para os alunos, o que o Terraform não gera.
 
 ## 11. Observabilidade, rollback e backup
 
@@ -337,7 +338,7 @@ O seed cria master, administradores e alunos com a **mesma** senha, a de `HELINH
   1. Backup de volume da Railway (aba Backups do serviço `Postgres`): manual ou agendado; diário guardado 6 dias, semanal 27, mensal 89. É incremental, cobrado como volume, e só restaura no mesmo projeto e ambiente. A agenda não é configurável pelo provider: é um clique no painel, descrito no runbook.
   2. `pg_dump` para fora da plataforma, por **túnel `ssh -L` nativo da Railway** até o contêiner do `Postgres`, sem TCP proxy público. O redirecionamento só alcança o próprio contêiner e a rede privada do projeto. O passo a passo está no runbook (seção 8.4). `railway connect Postgres --tunnel-only` **não serve neste desenho**: o código da CLI exige a variável `DATABASE_URL` (ou `DATABASE_PUBLIC_URL`) no serviço, o módulo só define as `PG*`, e o comando imprime a senha do banco no terminal.
 - **Rotação de senhas** (runbook, seção 8.7): nenhuma das duas troca só pelo Terraform.
-  - **Seed:** o `PeopleSeeder` não regrava usuário que já existe. Trocar `TF_VAR_seed_password` muda a variável, não a senha dos usuários; em homologação a senha nova só vale depois de zerar o banco e deixar o seed recriá-los.
+  - **Seed:** o `PeopleSeeder` não regrava usuário que já existe. Trocar `TF_VAR_seed_password` ou `TF_VAR_seed_student_password` muda a variável, não a senha dos usuários; em homologação a senha nova só vale depois de zerar o banco e deixar o seed recriá-los.
   - **Banco:** a imagem oficial do PostgreSQL só lê `POSTGRES_PASSWORD` com o diretório de dados vazio, ou seja, ao criar o volume. Substituir o `random_password` muda a variável, não a senha de dentro do banco; é preciso trocá-la também no banco, pelo túnel, antes do próximo deploy do web.
 - **Destruição:** volume apagado fica 48 horas recuperável; depois é definitivo.
 
@@ -437,9 +438,9 @@ Não estava entre as quatro decisões originais, mas mudou o plano da sprint:
 1. Qual é o plano do workspace, Hobby ou Pro? No Hobby o Henrique não pode ser membro: ou o workspace sobe para Pro, ou o dono da conta cria o token (seção 10.2).
 2. O que mais roda nesse workspace e qual é o teto de gasto (C04)?
 
-### Risco aberto que não é decisão deste ADR
+### Risco que não é decisão deste ADR
 
-Todos os usuários do seed compartilham a senha de `HELINHO_SEED_PASSWORD`: a credencial sintética do desenvolvedor Unity é também a do master de homologação (seção 10.4). A correção vai por Issue própria.
+Resolvido na Issue #115: os alunos do seed têm senha própria, diferente da do master (seção 10.4).
 
 ## 13. Exceções à política da casa (`devops-standards`)
 
