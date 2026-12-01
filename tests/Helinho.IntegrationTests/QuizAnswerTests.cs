@@ -250,11 +250,21 @@ public class QuizAnswerTests(PostgresFixture postgres)
         Assert.False(timeout.Body.GetProperty("is_correct").GetBoolean());
         Assert.Equal(0, timeout.Body.GetProperty("xp_gained").GetInt32());
         Assert.Equal(0, timeout.Body.GetProperty("streak_count").GetInt32());
+        Assert.True(timeout.Body.GetProperty("has_next").GetBoolean()); // pergunta intermediária: o pool tem ao menos 4
+        Assert.NotEqual(qid, await CurrentIdAsync(client, "cultural")); // a sessão avançou
         Assert.Equal("b", timeout.Body.GetProperty("correct_option_id").GetString());
         Assert.Equal("B", timeout.Body.GetProperty("correct_answer_text").GetString());
         Assert.Equal("Explicação.", timeout.Body.GetProperty("explanation").GetString());
         Assert.Equal(timeout.Json, again.Json);
         Assert.Equal(10, await XpAsync(web, ana));
+
+        // Conta como erro em /user/stats: 1 acerto + 1 tempo esgotado = 2 respostas, média 0,5.
+        var stats = await client.GetFromJsonAsync<JsonElement>("/api/user/stats", Ct);
+        Assert.Equal(2, stats.GetProperty("answered_questions").GetInt32());
+        Assert.Equal(0.5, stats.GetProperty("correct_average_questions").GetDouble());
+        Assert.Equal(0.5, stats.GetProperty("performance").EnumerateArray()
+            .Single(i => i.GetProperty("quiz_type").GetString() == "cultural").GetProperty("percentage").GetDouble());
+
         await using var scope = web.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var saved = await db.QuizAnswers.SingleAsync(a => a.QuestionId == Guid.Parse(qid), Ct);
