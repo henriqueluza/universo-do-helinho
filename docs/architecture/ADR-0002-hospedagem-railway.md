@@ -243,7 +243,7 @@ O que a escolha implica:
 
 **Wait for CI (achado da revisão do PR #101; resolvido pela Issue #225 em 01/12/2026).** O `validate.yml` (format, build e testes) passou a rodar também em push na `main`, além de `pull_request`. Comportamento confirmado em fonte (docs da Railway, "Controlling GitHub Autodeploys" (https://docs.railway.com/guides/github-autodeploys), lidas em 01/12/2026): com Wait for CI, o deploy fica em `WAITING` até todas as check suites do GitHub Actions do commit terminarem; o que vale é a conclusão de cada workflow, não de cada job; workflow que **falha** pula o deploy na hora; **skipped** ou **neutral** nunca bloqueia; **cancelled** só bloqueia se nenhum outro workflow do mesmo commit passou; depois de **duas horas** sem todos terminarem, o deploy é pulado. O workflow precisa disparar em `push`; os que só rodam em `pull_request` não contam. Consequência: na homologação, a Railway espera `validate` (build e testes) e `security` antes de publicar e não publica se um deles falhar. A primeira conferência num merge real fica no runbook da Railway (5.8).
 
-O controle que vale hoje é a **proteção da `main`**: o ruleset `protect-main` exige PR e os checks `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge (consultado na API do GitHub em 22/11/2026). O `validate` roda no PR, não no commit que chega à `main`. Quem confirma que essa proteção continua ativa é uma pessoa, antes do primeiro `apply`. Fechar a lacuna, rodando o `validate` também no commit que chega à `main`, é a Issue #225; editar workflow exige autorização do Henrique.
+O controle que vale hoje é a **proteção da `main`**: o ruleset `protect-main` exige PR e os checks `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge (consultado na API do GitHub em 22/11/2026). O `validate` roda no PR e, desde a Issue #225 (01/12/2026), também no commit que chega à `main`, de modo que o Wait for CI o espera. Quem confirma que a proteção da `main` continua ativa é uma pessoa, antes do primeiro `apply`.
 
 O contorno de `auto_deploy = false` depende de um comportamento documentado (deploy ignorado por watch paths; "Deploy Latest Commit" como saída) e não foi validado em ambiente real; se um dia for usado e o deploy não aparecer como ignorado, o plano B é o botão **Disable** de auto-deploy nas configurações do serviço.
 
@@ -351,7 +351,7 @@ Registradas em 22/11/2026, pelo Henrique.
 |---|---|
 | D1 Topologia | **aceita na opção A**: só `homologacao` |
 | D2 Estado do Terraform | **aceita**: local, fora do git, com backup cifrado (exceção à regra da casa) |
-| D3 Deploy contínuo | **opção B**, não a recomendada: `auto_deploy = true` em homologação, com Wait for CI; o limite do Wait for CI (7.5) foi aceito só para homologação, e a #225 é pré-requisito de produção |
+| D3 Deploy contínuo | **opção B**, não a recomendada: `auto_deploy = true` em homologação, com Wait for CI; o limite do Wait for CI (7.5) foi aceito só para homologação e foi resolvido pela #225 (01/12/2026) |
 | D4 Data Protection | **aceita**: tabela no PostgreSQL com o pacote oficial (PR #120) |
 | D5 `railway.toml` e IaC nativo | **aceita**: manter o Terraform; `railway.toml` não é criado |
 
@@ -401,7 +401,7 @@ Opções e riscos na seção 10.3. **Aceita: local, fora do git, com backup cifr
 
 O padrão da variável no Terraform (PR #100) continua `false`; o Henrique liga com `auto_deploy = true` no `terraform.tfvars`.
 
-**Risco aceito pelo Henrique em 22/11/2026, só para homologação** ([comentário na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462)): a escolha da opção B foi registrada com o Wait for CI como proteção, e essa proteção não cobre build e testes enquanto a Issue #225 não for feita. O Henrique aceitou publicar em homologação (dado sintético) sem a Railway esperar build e testes; até a #225, o que segura um commit ruim é a proteção da `main` (7.5), conferida por uma pessoa antes do primeiro `apply`. A #225 passa a ser **pré-requisito de produção**. O runbook da Railway segue esta escolha desde a Issue #226.
+**Risco aceito pelo Henrique em 22/11/2026, só para homologação** ([comentário na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462)): a escolha da opção B foi registrada com o Wait for CI como proteção, e essa proteção não cobria build e testes. O Henrique aceitou publicar em homologação (dado sintético) sem a Railway esperar build e testes até a #225. **Histórico:** a Issue #225 (01/12/2026) fechou a lacuna e o risco deixou de existir (7.5). O runbook da Railway segue esta escolha desde a Issue #226.
 
 ### D4. Data Protection (aceita)
 
