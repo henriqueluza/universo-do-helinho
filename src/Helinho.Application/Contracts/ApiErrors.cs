@@ -36,7 +36,7 @@ public static class ApiErrors
     public static ErrorResponse CreateQuestionNotCurrent() =>
         new(QuestionNotCurrent, "Esta não é a pergunta corrente da sua sessão.");
     public static ErrorResponse CreateInvalidInventory() => new(
-        InvalidInventory, "Seleção inválida: no máximo um item por type (cabelo, pele, roupa, rosto, acessorio), com id e name.");
+        InvalidInventory, "Seleção inválida: até 20 itens, id e slot em ^[a-z0-9-]{1,40}$, um item por slot do avatar, type igual ao do slot e name com até 120 caracteres.");
 
     public static ErrorResponse CreateInvalidPushToken() => new(
         InvalidPushToken, "token obrigatório (até 512 caracteres) e platform android ou ios.");

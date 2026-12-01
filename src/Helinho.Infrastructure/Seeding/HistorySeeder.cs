@@ -43,6 +43,7 @@ public sealed class HistorySeeder(AppDbContext db, IClock clock) : ISeeder
     private static readonly Dictionary<int, int> StoppedForDays = new() { [7] = 12, [10] = 25 };
 
     private static readonly string[] InventoryTypes = ["cabelo", "pele", "roupa", "rosto", "acessorio"];
+    private static readonly string[] InventorySlots = ["cabelo", "pele", "roupa", "rosto", "cabeca"]; // P19: slot de cada type acima
     private static readonly string[] InventoryNames = ["Clássico", "Cacheado", "Explorador", "Sorridente", "Aventureiro", "Criativo"];
 
     public int Order => 30;
@@ -123,7 +124,7 @@ public sealed class HistorySeeder(AppDbContext db, IClock clock) : ISeeder
             {
                 var choice = (n + t) % InventoryNames.Length;
                 db.InventoryItems.Add(new InventoryItem(
-                    student.Id, $"{InventoryTypes[t]}-{choice + 1:00}", InventoryNames[choice], InventoryTypes[t]));
+                    student.Id, $"{InventoryTypes[t]}-{choice + 1:00}", InventoryNames[choice], InventoryTypes[t], InventorySlots[t]));
             }
         }
 

@@ -105,7 +105,7 @@ public class SessionFlowTests(PostgresFixture postgres)
         using var tablet = factory.CreateClient(); // um único cliente, como o tablet compartilhado
 
         var tokenA = await TokenAsync(tablet, a);
-        var selection = new { selected = new[] { new { id = "cabelo-a", name = "Cabelo de A", type = "cabelo" } } };
+        var selection = new { selected = new[] { new { id = "cabelo-a", name = "Cabelo de A", type = "cabelo", slot = "cabelo" } } };
         using var save = new HttpRequestMessage(HttpMethod.Post, "/api/user/inventory") { Content = JsonContent.Create(selection) };
         save.Headers.Authorization = new("Bearer", tokenA);
         Assert.Equal(HttpStatusCode.OK, (await tablet.SendAsync(save, Ct)).StatusCode);
