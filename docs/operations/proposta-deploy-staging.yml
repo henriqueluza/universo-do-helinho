@@ -1,0 +1,70 @@
+# PROPOSTA da Issue #40. Instalar como .github/workflows/deploy-staging.yml (só o Henrique).
+# Quem publica em staging é a Railway (auto_deploy, ADR-0002 D3 opção B); o CI não autentica nela
+# e não tem segredo. Este workflow cobre o que a Railway não cobre: a imagem precisa construir e,
+# depois do merge, o staging precisa responder saudável.
+name: deploy-staging
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - global.json
+      - Directory.Build.props
+      - Directory.Packages.props
+      - .github/workflows/deploy-staging.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir a imagem (sem publicar)
+        run: docker build --pull --tag helinho-web:ci .
+      - name: Conferir usuário não root
+        run: |
+          user="$(docker image inspect helinho-web:ci --format '{{.Config.User}}')"
+          echo "USER da imagem: ${user}"
+          case "${user}" in ""|0|root|0:*|root:*) echo "::error::a imagem roda como root"; exit 1 ;; esac
+
+  health-check:
+    # Só depois do merge: a Railway publica o commit e o staging precisa responder.
+    if: github.event_name != 'pull_request'
+    needs: build-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL }}   # variável de repositório (não é segredo)
+    steps:
+      - name: Health check do staging
+        run: |
+          if [ -z "${STAGING_URL}" ]; then
+            echo "::notice::Variável de repositório STAGING_URL não definida; health check ignorado."
+            exit 0
+          fi
+          case "${STAGING_URL}" in
+            https://*) ;;
+            *) echo "::error::STAGING_URL deve começar com https://"; exit 1 ;;
+          esac
+          url="${STAGING_URL%/}/health/ready"
+          for i in $(seq 1 30); do
+            if curl --silent --show-error --fail --max-time 10 --output /dev/null "${url}"; then
+              echo "Staging saudável: ${url}"
+              exit 0
+            fi
+            echo "Tentativa ${i}/30 sem 2xx; nova tentativa em 30 s."
+            sleep 30
+          done
+          echo "::error::${url} não respondeu 2xx em 15 minutos."
+          exit 1
