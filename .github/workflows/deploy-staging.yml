@@ -13,6 +13,7 @@ on:
       - global.json
       - Directory.Build.props
       - Directory.Packages.props
+      - 'src/**/*.csproj'
       - .github/workflows/deploy-staging.yml
   push:
     branches: [main]
@@ -47,15 +48,15 @@ jobs:
     # do deploy ATUAL que falhasse pularia justamente o deploy que traria a correção.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       STAGING_URL: ${{ vars.STAGING_URL }}   # variável de repositório (não é segredo)
     steps:
       - name: Health check do staging
         run: |
           if [ -z "${STAGING_URL}" ]; then
-            echo "::notice::Variável de repositório STAGING_URL não definida; health check ignorado."
-            exit 0
+            echo "::error::Variável de repositório STAGING_URL não definida (Settings → Variables → Actions)."
+            exit 1
           fi
           case "${STAGING_URL}" in
             https://*) ;;
