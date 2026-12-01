@@ -3,6 +3,14 @@ name: Validate
 on:
   pull_request:
     branches: [main]
+  # Também no commit que chega à branch padrão: é o que o Wait for CI da Railway espera antes de
+  # publicar em homologação (ADR-0002 §7.5, Issue #225). Push em outras branches não dispara, então
+  # os PRs continuam com uma execução só.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   validate:

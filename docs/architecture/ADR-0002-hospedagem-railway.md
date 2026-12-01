@@ -241,9 +241,9 @@ O que a escolha implica:
 - **O `apply` deixa de ser o único momento em que o ambiente muda**: cada merge em `main` também muda.
 - **Em produção o padrão continua desligado.** Hoje `auto_deploy` é uma variável única do root, não por ambiente: ao ligar `producao`, ela precisa de `terraform.tfvars` próprio (estado separado, seção 5.2) sem `auto_deploy = true`, ou a variável passa a ser por ambiente. Isso se resolve antes de ligar a produção.
 
-**Limite do Wait for CI (achado da revisão do PR #101).** O Wait for CI só pode esperar um workflow que rode no commit publicado, ou seja, disparado por `push` em `main`. Hoje o `validate.yml` (format, build e testes) só dispara em `pull_request`; em push na `main` roda apenas o `security.yml` (gitleaks e semgrep). Portanto, **ligar o clique não faz a Railway esperar build e testes e não protege as migrações mergeadas**. Como a Railway se comporta sem workflow de push, ou só com o `security.yml`, não foi confirmado em fonte (seção 16, item 10).
+**Wait for CI (achado da revisão do PR #101; resolvido pela Issue #225 em 01/12/2026).** O `validate.yml` (format, build e testes) passou a rodar também em push na `main`, além de `pull_request`. Comportamento confirmado em fonte (docs da Railway, "Controlling GitHub Autodeploys" (https://docs.railway.com/guides/github-autodeploys), lidas em 01/12/2026): com Wait for CI, o deploy fica em `WAITING` até todas as check suites do GitHub Actions do commit terminarem; o que vale é a conclusão de cada workflow, não de cada job; workflow que **falha** pula o deploy na hora; **skipped** ou **neutral** nunca bloqueia; **cancelled** só bloqueia se nenhum outro workflow do mesmo commit passou; depois de **duas horas** sem todos terminarem, o deploy é pulado. O workflow precisa disparar em `push`; os que só rodam em `pull_request` não contam. Consequência: na homologação, a Railway espera `validate` (build e testes) e `security` antes de publicar e não publica se um deles falhar. A primeira conferência num merge real fica no runbook da Railway (5.8).
 
-O controle que vale hoje é a **proteção da `main`**: o ruleset `protect-main` exige PR e os checks `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge (consultado na API do GitHub em 22/11/2026). O `validate` roda no PR, não no commit que chega à `main`. Quem confirma que essa proteção continua ativa é uma pessoa, antes do primeiro `apply`. Fechar a lacuna, rodando o `validate` também no commit que chega à `main`, é a Issue #225; editar workflow exige autorização do Henrique.
+O controle que vale hoje é a **proteção da `main`**: o ruleset `protect-main` exige PR e os checks `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge (consultado na API do GitHub em 22/11/2026). O `validate` roda no PR e, desde a Issue #225 (01/12/2026), também no commit que chega à `main`, de modo que o Wait for CI o espera. Quem confirma que a proteção da `main` continua ativa é uma pessoa, antes do primeiro `apply`.
 
 O contorno de `auto_deploy = false` depende de um comportamento documentado (deploy ignorado por watch paths; "Deploy Latest Commit" como saída) e não foi validado em ambiente real; se um dia for usado e o deploy não aparecer como ignorado, o plano B é o botão **Disable** de auto-deploy nas configurações do serviço.
 
@@ -351,7 +351,7 @@ Registradas em 22/11/2026, pelo Henrique.
 |---|---|
 | D1 Topologia | **aceita na opção A**: só `homologacao` |
 | D2 Estado do Terraform | **aceita**: local, fora do git, com backup cifrado (exceção à regra da casa) |
-| D3 Deploy contínuo | **opção B**, não a recomendada: `auto_deploy = true` em homologação, com Wait for CI; o limite do Wait for CI (7.5) foi aceito só para homologação, e a #225 é pré-requisito de produção |
+| D3 Deploy contínuo | **opção B**, não a recomendada: `auto_deploy = true` em homologação, com Wait for CI; o limite do Wait for CI (7.5) foi aceito só para homologação e foi resolvido pela #225 (01/12/2026) |
 | D4 Data Protection | **aceita**: tabela no PostgreSQL com o pacote oficial (PR #120) |
 | D5 `railway.toml` e IaC nativo | **aceita**: manter o Terraform; `railway.toml` não é criado |
 
@@ -401,7 +401,7 @@ Opções e riscos na seção 10.3. **Aceita: local, fora do git, com backup cifr
 
 O padrão da variável no Terraform (PR #100) continua `false`; o Henrique liga com `auto_deploy = true` no `terraform.tfvars`.
 
-**Risco aceito pelo Henrique em 22/11/2026, só para homologação** ([comentário na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462)): a escolha da opção B foi registrada com o Wait for CI como proteção, e essa proteção não cobre build e testes enquanto a Issue #225 não for feita. O Henrique aceitou publicar em homologação (dado sintético) sem a Railway esperar build e testes; até a #225, o que segura um commit ruim é a proteção da `main` (7.5), conferida por uma pessoa antes do primeiro `apply`. A #225 passa a ser **pré-requisito de produção**. O runbook da Railway segue esta escolha desde a Issue #226.
+**Risco aceito pelo Henrique em 22/11/2026, só para homologação** ([comentário na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462)): a escolha da opção B foi registrada com o Wait for CI como proteção, e essa proteção não cobria build e testes. O Henrique aceitou publicar em homologação (dado sintético) sem a Railway esperar build e testes até a #225. **Histórico:** a Issue #225 (01/12/2026) fechou a lacuna e o risco deixou de existir (7.5). O runbook da Railway segue esta escolha desde a Issue #226.
 
 ### D4. Data Protection (aceita)
 
@@ -484,7 +484,7 @@ As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escrita
 | `railway.toml` | **cancelada** |
 | Nova: Data Protection | pacote + migração (D4; PR #120) |
 | Runbook | conflito de nome `RAILWAY_TOKEN` com a CLI; agenda de backup, alerta de gasto e Wait for CI são cliques no painel; com `auto_deploy = false`, conferência do deploy ignorado. O runbook segue a D3 escolhida (publicação automática em homologação) desde a Issue #226; o caminho manual fica descrito para `auto_deploy = false` |
-| Nova: #225 `validate` no commit que chega à `main` | sem ela, o Wait for CI não espera build nem testes (7.5); aceito só para homologação (D3), pré-requisito de produção; editar workflow exige autorização |
+| #225 `validate` no commit que chega à `main` | **feita em 01/12/2026**: o Wait for CI passa a esperar build e testes (7.5) |
 
 ## 16. O que não foi possível confirmar em fonte
 
@@ -497,7 +497,7 @@ As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escrita
 7. **Qual plano a conta da contratante tem** (Hobby ou Pro) e o que mais roda no workspace. Pergunta para o Igor; muda a fatura e, se for Hobby, quem cria o token (seção 10.2).
 8. **Qual versão do PostgreSQL o template da Railway entrega hoje.** Irrelevante para a opção escolhida.
 9. **Consumo real de CPU e memória.** As estimativas de custo são premissas, a medir na primeira semana.
-10. **O que o Wait for CI faz quando não há workflow disparado por push na `main`**, ou quando o único é o `security.yml`: se publica na hora, se espera só esse workflow ou se segura o deploy. Hoje o `validate.yml` só roda em `pull_request` (7.5; Issue #225).
+10. ~~O que o Wait for CI faz quando não há workflow disparado por push na `main`~~ **Respondido em 01/12/2026** (docs da Railway, "Controlling GitHub Autodeploys" (https://docs.railway.com/guides/github-autodeploys), lidas em 01/12/2026): espera todas as check suites do GitHub Actions do commit; workflow que só roda em `pull_request` não conta. Desde a Issue #225, o `validate.yml` roda em push na `main` (7.5).
 
 ## 17. Consequências
 
@@ -511,6 +511,6 @@ As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escrita
 - Dependência de um provider comunitário 0.x em uma plataforma que agora investe no próprio IaC.
 - O banco de homologação é operado por nós, não pelo template da Railway.
 - Estado local com segredos em uma única máquina, protegido por disciplina de backup.
-- Com `auto_deploy = true`, toda migração mergeada roda sozinha em homologação. O Wait for CI depende de um clique no painel, fora do Terraform, e hoje não espera build nem testes (7.5; Issue #225): o controle efetivo é a proteção da `main`. Risco aceito pelo Henrique só para homologação (D3); em produção a #225 é pré-requisito.
+- Com `auto_deploy = true`, toda migração mergeada roda sozinha em homologação. O Wait for CI depende de um clique no painel, fora do Terraform. Desde a Issue #225 (01/12/2026) ele espera build e testes, porque o `validate` roda no commit que chega à `main` (7.5).
 - `auto_deploy = false` (padrão da variável, e o previsto para produção) usa um contorno ainda não validado em ambiente real.
 - Dados hospedados nos Estados Unidos: aceitável para dado sintético, pendente de decisão para dado real.
