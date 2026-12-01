@@ -32,6 +32,7 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
         await SeedEventsAsync(cancellationToken);
         await SeedQuestsAsync(cancellationToken);
         await SeedBadgesAsync(cancellationToken);
+        await SeedCuriositiesAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -94,6 +95,28 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
         foreach (var (code, title) in Badges.Where(b => !codes.Contains(b.Code)))
         {
             db.Badges.Add(new Badge(code, title, $"badge-{code}"));
+        }
+    }
+
+    private async Task SeedCuriositiesAsync(CancellationToken ct)
+    {
+        (string Code, QuizType Type, string Text)[] items =
+        [
+            ("cur-amb-001", QuizType.Ambiental, "Uma árvore adulta solta, em um dia, oxigênio suficiente para duas pessoas respirarem (fictícia)."),
+            ("cur-amb-002", QuizType.Ambiental, "Separar o lixo ajuda o papel e o vidro a virarem coisas novas (fictícia)."),
+            ("cur-con-001", QuizType.Conhecimento, "A primeira pessoa a escrever um programa de computador foi Ada Lovelace (fictícia)."),
+            ("cur-con-002", QuizType.Conhecimento, "O Sol é uma estrela, e a luz dele leva cerca de oito minutos para chegar até nós (fictícia)."),
+            ("cur-esp-001", QuizType.Esportivo, "No basquete em cadeira de rodas, a quadra e a altura da cesta são as mesmas do basquete comum (fictícia)."),
+            ("cur-esp-002", QuizType.Esportivo, "Alongar antes de brincar ajuda o corpo a se preparar para o movimento (fictícia)."),
+            ("cur-cul-001", QuizType.Cultural, "A capoeira mistura dança, luta e música, e nasceu da cultura afro-brasileira (fictícia)."),
+            ("cur-cul-002", QuizType.Cultural, "O frevo é uma dança de Pernambuco feita com sombrinhas coloridas (fictícia)."),
+            ("cur-div-001", QuizType.Diversidade, "A Libras é uma língua de verdade, com gramática própria, usada por pessoas surdas (fictícia)."),
+            ("cur-div-002", QuizType.Diversidade, "Cada pessoa aprende de um jeito, e respeitar o ritmo do colega faz a turma crescer junta (fictícia)."),
+        ];
+        var codes = (await db.Curiosities.Select(c => c.Code).ToListAsync(ct)).ToHashSet();
+        foreach (var (code, type, text) in items.Where(i => !codes.Contains(i.Code)))
+        {
+            db.Curiosities.Add(new Curiosity(code, type, text, true));
         }
     }
 }
