@@ -451,6 +451,9 @@ Todos os usuários do seed compartilham a senha de `HELINHO_SEED_PASSWORD`: a cr
 | Uma imagem construída no CI e promovida pelo digest | a Railway constrói a imagem a partir do commit | há um único ambiente; não existe promoção |
 | Staging publicado automaticamente após o merge | sem exceção em homologação: `auto_deploy = true` com Wait for CI (D3, opção B; limite do Wait for CI em 7.5). Quem publica é a Railway, não o CI | o padrão da variável é `false`; em produção continua desligado |
 | Diretório por ambiente no Terraform | um root em `infra/railway/` com um módulo por ambiente | só existe homologação; separa-se ao ligar produção |
+| Scanner de configuração em todo PR de infra (`trivy config` ou `checkov`, guia de Terraform §4) | **não adotado** (Issue #328; decisão de 01/12/2026, delegada pelo Henrique no ADR-0007). O `infra.yml` roda `fmt -check`, `init -backend=false`, `validate`, `terraform test` (#318) e `tflint` | os dois scanners não têm regras conhecidas para os recursos do provider comunitário da Railway (`railway_*`), que é tudo o que `infra/railway` declara; o passo passaria sempre verde e acrescentaria uma action de terceiros ao CI (gatilho de revisão na nota abaixo) |
+
+**Gatilho de revisão do scanner (#328):** quando o Terraform passar a declarar um recurso de nuvem que os scanners cobrem (por exemplo, o bucket do estado remoto da #317), o passo entra no `infra.yml`, com a action fixada por SHA e falha em HIGH ou CRITICAL.
 
 As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escritas antes desta decisão. Revistas em 01/12/2026 (decisão delegada pelo Henrique, ADR-0007): a #40 virou o `deploy-staging.yml`, que constrói a imagem e confere a saúde sem publicar; a #41 fecha **sem workflow de deploy**. Produção publica só por ação de uma pessoa no painel da Railway, sem token no CI, conforme `docs/operations/producao-deploy.md`.
 
