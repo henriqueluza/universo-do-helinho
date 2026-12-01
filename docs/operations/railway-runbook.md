@@ -13,7 +13,7 @@ Só dados sintéticos em homologação. Produção não é ligada por este runbo
 - **D3: auto-deploy ligado em homologação** (`auto_deploy = true` no `terraform.tfvars`). Cada merge na `main` publica sozinho. O padrão da variável no Terraform continua `false`; quem liga é o `terraform.tfvars`.
 - **Risco aceito para homologação:** com auto-deploy, a opção **Wait for CI** da Railway **não espera build nem testes**, porque o workflow `validate` só roda em `pull_request`; no push para a `main` só roda o `security`. O Henrique aceitou isso em homologação (dado sintético) em 22/11/2026 ([registro na Issue #225](https://github.com/henriqueluza/universo-do-helinho/issues/225#issuecomment-7089221462); ADR-0002, D3). A Issue #225 (rodar o `validate` também no commit que chega à `main`) continua aberta e é **pré-requisito de produção**. O que segura um commit ruim hoje é a proteção da `main` (PR, `validate`, `semgrep`, `gitleaks` e `pr-size` antes do merge). Detalhes: [Wait for CI](#58-ligar-wait-for-ci).
 - **D4 aceita:** as chaves do Data Protection ficam numa tabela do PostgreSQL, com o pacote oficial (PR #120, já na `main`). O painel não desloga a cada deploy.
-- **Senha do seed:** valor genérico, só para testes, definido por ele em `TF_VAR_seed_password` na máquina dele. Nunca em arquivo versionado. A Issue #115 (senha separada para alunos) fica de lado.
+- **Senhas do seed:** valores genéricos, só para testes, definidos por ele em `TF_VAR_seed_password` (master e administradores) e `TF_VAR_seed_student_password` (alunos, a que vai ao desenvolvedor Unity) na máquina dele. Nunca em arquivo versionado.
 - **Domínio próprio do painel:** entra depois, pela variável `dominio_proprio` (já na `main`, PR #330; passo a passo em `docs/operations/railway-dominio.md`). Os exemplos usam `paineladm.example.org`. O domínio real nunca entra no repositório.
 
 ## O caminho feliz em 10 linhas
@@ -22,7 +22,7 @@ Só dados sintéticos em homologação. Produção não é ligada por este runbo
 2. **Repositório e ferramentas:** PRs #100 (Terraform), #101 (ADR), #104 (`/health/ready`) e #120 (Data Protection, D4 aceita) já estão na `main`: só confira; Terraform 1.16 ou 1.17 e `tflint` 0.66+. → [Passo 2](#passo-2--ferramentas-e-token-da-railway)
 3. **Token:** criar um token de **workspace** em `railway.com/account/tokens` e guardar no gerenciador de senhas. → [2.5](#25-criar-o-token-de-workspace)
 4. **GitHub App:** instalar a app da Railway na conta do GitHub com acesso a `universo-do-helinho`. → [Passo 3](#passo-3--github-app-da-railway-no-repositório)
-5. **Entradas:** copiar `terraform.tfvars.example` para `terraform.tfvars` e descomentar `auto_deploy = true`; `read -rs` de `RAILWAY_TOKEN` e `TF_VAR_seed_password` em um terminal só do Terraform. → [Passo 4](#passo-4--terraformtfvars-e-variáveis-de-ambiente)
+5. **Entradas:** copiar `terraform.tfvars.example` para `terraform.tfvars` e descomentar `auto_deploy = true`; `read -rs` de `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` em um terminal só do Terraform. → [Passo 4](#passo-4--terraformtfvars-e-variáveis-de-ambiente)
 6. **Terraform:** `init` → `plan -out` (esperado: `Plan: 7 to add`, nenhum domínio nem TCP proxy no banco, nenhum segredo na tela) → conferir a proteção da `main` → `apply`. → [Passo 5](#passo-5--init-plan-e-apply)
 7. **Estado:** backup cifrado de `infra/railway/terraform.tfstate` logo depois do `apply`. → [5.7](#57-backup-cifrado-do-estado)
 8. **Wait for CI e primeiro deploy:** logo depois do `apply`, ligar **Wait for CI** no painel ([5.8](#58-ligar-wait-for-ci)). Com `auto_deploy = true` a Railway já publica sozinha; confira que o pre-deploy `migrate` rodou e o deploy ficou ativo (se não houver deploy, `Cmd+K` → **Deploy Latest Commit**). → [Passo 6](#passo-6--primeiro-deploy-e-conferências)
@@ -37,6 +37,7 @@ Operação do dia a dia (publicar, rollback, backup, restore, rotação, destrui
 |---|---|---|---|
 | `RAILWAY_TOKEN` | Você cria: `railway.com/account/tokens`, com o workspace da contratante selecionado ([2.5](#25-criar-o-token-de-workspace)) | Gerenciador de senhas. No uso: `read -rs` no terminal do Terraform. Nunca em arquivo, `tfvars`, CI ou chat | sim |
 | `TF_VAR_seed_password` | Você gera no gerenciador de senhas: mínimo de 16 caracteres (exigido pelo Terraform), recomendado 20 ou mais, com minúscula, maiúscula, dígito e símbolo | Gerenciador de senhas. No uso: `read -rs` no terminal do Terraform. O Terraform a grava na Railway como `HELINHO_SEED_PASSWORD` | sim |
+| `TF_VAR_seed_student_password` | Você gera no gerenciador de senhas, com a mesma regra da anterior e **diferente** dela | Gerenciador de senhas, em outra entrada. No uso: `read -rs` no terminal do Terraform. O Terraform a grava na Railway como `HELINHO_SEED_STUDENT_PASSWORD` | sim |
 | `workspace_id` | Só se o token enxergar mais de um workspace, o que acontece com token de conta. Vem de `railway whoami --json`, no terminal da CLI ([5.5](#55-se-o-apply-falhar-no-meio)) | `infra/railway/terraform.tfvars` | não |
 | `auto_deploy` | Decisão D3 do Henrique (22/11/2026): `true` em homologação | `infra/railway/terraform.tfvars`: descomente `auto_deploy = true` ([4.1](#41-criar-o-terraformtfvars)) | não |
 | `ambientes`, `repositorio`, `branch`, `regiao`, `serverless`, `postgres_imagem`, `variaveis_web` | Os padrões de `terraform.tfvars.example` já servem. Exceção provável: o subdomínio padrão `helinho-homologacao` é único em toda a Railway e pode estar ocupado; aí defina `ambientes.homologacao.subdominio` | `infra/railway/terraform.tfvars`, só se for mudar | não |
@@ -49,7 +50,7 @@ Operação do dia a dia (publicar, rollback, backup, restore, rotação, destrui
 ## Convenções
 
 - **Dois terminais, nunca misturados.**
-  - **Terminal do Terraform:** onde `RAILWAY_TOKEN` e `TF_VAR_seed_password` estão exportados. Só roda `terraform`, `curl`, `jq` e `age`. **Nunca rode a CLI `railway` nele:** a CLI lê `RAILWAY_TOKEN` como token de **projeto**, e o seu é de workspace [F3].
+  - **Terminal do Terraform:** onde `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` estão exportados. Só roda `terraform`, `curl`, `jq` e `age`. **Nunca rode a CLI `railway` nele:** a CLI lê `RAILWAY_TOKEN` como token de **projeto**, e o seu é de workspace [F3].
   - **Terminal da CLI:** aberto à parte, sem `RAILWAY_TOKEN`, autenticado com `railway login`. É usado no [Passo 8](#passo-8--operação) e, se você precisar do id do workspace, no [5.5](#55-se-o-apply-falhar-no-meio).
 - Todos os comandos partem da **raiz do repositório**.
 - `<…>` é marcador: troque pelo seu valor. Nenhum exemplo traz segredo.
@@ -248,11 +249,11 @@ O padrão da variável no Terraform continua `false` (é o previsto para produç
 
 **Segredo não entra nesse arquivo.** Não acrescente `producao` em `ambientes` ([Passo 9](#passo-9--o-que-fica-para-depois)).
 
-### 4.2 Gerar a senha do seed
+### 4.2 Gerar as senhas do seed
 
-No gerenciador de senhas, gere uma senha com **minúscula, maiúscula, dígito e símbolo**. O **mínimo é 16 caracteres**, exigido pelo Terraform, que recusa senha menor ou sem uma das quatro classes; o **recomendado é 20 ou mais**. Salve em uma entrada própria (sugestão: "Helinho homologação — senha do seed").
+No gerenciador de senhas, gere **duas** senhas, diferentes entre si, cada uma com **minúscula, maiúscula, dígito e símbolo**. O **mínimo é 16 caracteres**, exigido pelo Terraform, que recusa senha menor ou sem uma das quatro classes; o **recomendado é 20 ou mais**. Salve em uma entrada própria (sugestão: "Helinho homologação — senha do seed" e "Helinho homologação — senha do aluno").
 
-Ela vale para **todos** os usuários sintéticos (master, administradores e alunos). Não reutilize senha de outro lugar.
+A primeira (`TF_VAR_seed_password`) vale para o master e os administradores, que entram no painel. A segunda (`TF_VAR_seed_student_password`) vale para os alunos e é a única que vai ao desenvolvedor Unity. O Terraform recusa as duas iguais. Não reutilize senha de outro lugar.
 
 ### 4.3 Exportar os segredos sem deixá-los no histórico
 
@@ -267,10 +268,14 @@ read -rs TF_VAR_seed_password && export TF_VAR_seed_password
 ```
 
 ```sh
-echo "token: ${#RAILWAY_TOKEN} caracteres | senha do seed: ${#TF_VAR_seed_password} caracteres"
+read -rs TF_VAR_seed_student_password && export TF_VAR_seed_student_password
 ```
 
-**✔ Confira:** o `echo` mostra só **tamanhos**: o do token maior que zero e o da senha maior ou igual a 16. Nenhum valor aparece na tela.
+```sh
+echo "token: ${#RAILWAY_TOKEN} caracteres | senha do seed: ${#TF_VAR_seed_password} caracteres | senha do aluno: ${#TF_VAR_seed_student_password} caracteres"
+```
+
+**✔ Confira:** o `echo` mostra só **tamanhos**: o do token maior que zero e o das duas senhas maior ou igual a 16. Nenhum valor aparece na tela.
 
 **Se der errado:**
 
@@ -280,7 +285,7 @@ echo "token: ${#RAILWAY_TOKEN} caracteres | senha do seed: ${#TF_VAR_seed_passwo
 Regras desse terminal: não rode `railway`, não rode `env` nem `set` (imprimem os valores), não compartilhe a tela. Ao terminar o dia:
 
 ```sh
-unset RAILWAY_TOKEN TF_VAR_seed_password
+unset RAILWAY_TOKEN TF_VAR_seed_password TF_VAR_seed_student_password
 ```
 
 ---
@@ -337,13 +342,13 @@ terraform -chdir=infra/railway plan -out="$HOME/.helinho-infra/homologacao.tfpla
 3. **Não existe** `railway_tcp_proxy`, e o **único** `railway_service_domain` é o `.web`. O banco não tem endereço público.
 4. Em `railway_service.web`: `source_repo = "henriqueluza/universo-do-helinho"`, `source_repo_branch = "main"`, `watch_patterns = []` (com `auto_deploy = true`; se aparecer `["/.auto-deploy-desligado"]`, o `terraform.tfvars` está sem a linha do [4.1](#41-criar-o-terraformtfvars)), `predeploy_command = "tini -- dotnet Helinho.Web.dll migrate"`, `predeploy_timeout = 300`, `healthcheck_path = "/health/ready"`, `healthcheck_timeout = 120`.
 5. Em `railway_service.postgres`: `source_image = "postgres:17.12"` e o volume `postgres-dados` em `/var/lib/postgresql/data`.
-6. `railway_variable_collection.web` e, em `Changes to Outputs`, a saída `ambientes` (`variaveis_web`) listam **17 nomes**: `ASPNETCORE_ENVIRONMENT`, `PORT`, `Proxy__TrustForwardedHeaders`, `ConnectionStrings__Default`, `Seed__Enabled`, `HELINHO_SEED_PASSWORD`, os cinco `Api__Auth__*`, `Email__Provider`, `Email__DailyLimit`, `Ai__Provider`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` e `Ai__DailyGlobalLimit`. Nenhuma variável de Brevo ou de IA além dessas (as vazias não são enviadas; ADR-0002 §16, item 6: não se sabe se a API da Railway aceita valor vazio). Conferido na `main` de 25/11/2026, já com as variáveis de e-mail e de IA da Issue #229 (PRs #333 e #344) e com o `dominio_proprio` ainda vazio (com ele, `App__PublicBaseUrl` é a 18ª).
+6. `railway_variable_collection.web` e, em `Changes to Outputs`, a saída `ambientes` (`variaveis_web`) listam **18 nomes**: `ASPNETCORE_ENVIRONMENT`, `PORT`, `Proxy__TrustForwardedHeaders`, `ConnectionStrings__Default`, `Seed__Enabled`, `HELINHO_SEED_PASSWORD`, `HELINHO_SEED_STUDENT_PASSWORD`, os cinco `Api__Auth__*`, `Email__Provider`, `Email__DailyLimit`, `Ai__Provider`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` e `Ai__DailyGlobalLimit`. Nenhuma variável de Brevo ou de IA além dessas (as vazias não são enviadas; ADR-0002 §16, item 6: não se sabe se a API da Railway aceita valor vazio). Conferido na `main` de 25/11/2026, já com as variáveis de e-mail e de IA da Issue #229 (PRs #333 e #344) e com o `dominio_proprio` ainda vazio (com ele, `App__PublicBaseUrl` é a 19ª).
 7. **Nenhum segredo na tela:** todos os valores de variável aparecem como `(sensitive value)`, inclusive os que não são segredo.
 
 Duas conferências por comando, que não imprimem o segredo:
 
 ```sh
-terraform -chdir=infra/railway show "$HOME/.helinho-infra/homologacao.tfplan" | grep -cF -f <(printf '%s\n' "$TF_VAR_seed_password")
+terraform -chdir=infra/railway show "$HOME/.helinho-infra/homologacao.tfplan" | grep -cF -f <(printf '%s\n' "$TF_VAR_seed_password" "$TF_VAR_seed_student_password")
 ```
 
 **✔ Confira:** imprime `0` (a senha do seed não aparece no plano legível).
@@ -356,7 +361,7 @@ terraform -chdir=infra/railway show "$HOME/.helinho-infra/homologacao.tfplan" | 
 
 **Se der errado:**
 
-- `Com o seed ligado, defina TF_VAR_seed_password com 16 ou mais caracteres…` → a senha não foi exportada ou é fraca ([4.2](#42-gerar-a-senha-do-seed), [4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)).
+- `Com o seed ligado, defina TF_VAR_seed_password com 16 ou mais caracteres…` (ou `TF_VAR_seed_student_password`, ou `…precisa ser diferente…`) → a senha não foi exportada, é fraca ou as duas são iguais ([4.2](#42-gerar-as-senhas-do-seed), [4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)).
 - `O seed sintético só pode ser ligado em homologacao.` ou `Ambientes aceitos: homologacao e producao.` → você mexeu em `ambientes`; volte ao padrão.
 - O número não é 7 → **não aplique**. Compare com a lista do item 2 e descubra o que sobrou ou faltou no `terraform.tfvars`.
 
@@ -372,7 +377,7 @@ O primeiro `plan`, sem estado, provavelmente não fala com a Railway: um token e
 
 **Três avisos sobre o estado do Terraform, antes do primeiro `apply`** (decisão D2, aceita em 22/11/2026; o backend remoto fica para antes de produção, Issue #317):
 
-- **O estado é local e guarda segredos em texto:** a senha do banco, a senha do seed e, quando houver, as chaves da Brevo e da IA. Quem lê `infra/railway/terraform.tfstate`, ou o `terraform.tfstate.backup` que o Terraform deixa ao lado dele, lê tudo isso. Nenhum dos dois vai para o git. O plano salvo (`~/.helinho-infra/*.tfplan`) também guarda os segredos e é apagado depois do `apply`.
+- **O estado é local e guarda segredos em texto:** a senha do banco, as senhas do seed e, quando houver, as chaves da Brevo e da IA. Quem lê `infra/railway/terraform.tfstate`, ou o `terraform.tfstate.backup` que o Terraform deixa ao lado dele, lê tudo isso. Nenhum dos dois vai para o git. O plano salvo (`~/.helinho-infra/*.tfplan`) também guarda os segredos e é apagado depois do `apply`.
 - **Ele fica dentro da pasta de onde você roda o Terraform** (`infra/railway/`, do clone onde você roda), e não em outro lugar.
 - **`git worktree remove` e `git clean -x` nessa pasta apagam o estado sem avisar** (o arquivo é ignorado pelo git, e o `-x` remove os ignorados). Sem o estado o Terraform não conhece o que criou e tentará criar tudo de novo. Rode o `apply` num clone fixo, nunca numa worktree descartável, e faça o backup cifrado do [5.7](#57-backup-cifrado-do-estado) logo depois.
 
@@ -477,7 +482,7 @@ No painel, projeto `helinho-homologacao`, ambiente `homologacao`:
 
 ### 5.7 Backup cifrado do estado
 
-O estado guarda em texto a senha do banco e a senha do seed e, depois das Sprints 3 e 4, as chaves da Brevo e do provedor de IA. Faça o backup **depois de cada `apply`**, inclusive os que falharam no meio.
+O estado guarda em texto a senha do banco e as senhas do seed e, depois das Sprints 3 e 4, as chaves da Brevo e do provedor de IA. Faça o backup **depois de cada `apply`**, inclusive os que falharam no meio.
 
 ```sh
 age -p -o "$HOME/.helinho-infra/tfstate-$(date +%Y%m%d-%H%M).age" infra/railway/terraform.tfstate
@@ -607,7 +612,7 @@ echo "$BASE/entrar"
 
 **Se der errado:**
 
-- "Usuário ou senha inválidos" → o seed não rodou (volte ao [6.3](#63-conferir-o-pre-deploy-migrate)) ou a senha colada não é a do `TF_VAR_seed_password`.
+- "Usuário ou senha inválidos" → o seed não rodou (volte ao [6.3](#63-conferir-o-pre-deploy-migrate)) ou a senha colada não é a certa: o painel usa `TF_VAR_seed_password`, o jogo usa `TF_VAR_seed_student_password`.
 - A conta bloqueou por tentativas erradas → espere 15 minutos.
 - Depois de um deploy novo você é deslogado → o commit publicado não persiste as chaves do Data Protection. É esperado enquanto a decisão D4 estiver aberta ou se ela for a opção D ([2.1](#21-conferir-que-a-main-tem-tudo)).
 
@@ -619,7 +624,7 @@ O jogo entra por matrícula, usuário ou e-mail no campo `username`. Use o aluno
 read -rs HELINHO_PASS && export HELINHO_PASS
 ```
 
-Cole a senha do seed e aperte Enter. O comando abaixo monta o JSON com o `jq` (a senha tem símbolos e quebraria um JSON montado à mão) e mostra só o tamanho do token. A senha **não entra na linha de comando**: o `jq` a lê da variável de ambiente (`env.HELINHO_PASS`), então ela não aparece na lista de processos nem no histórico.
+Cole a senha do **aluno** (`TF_VAR_seed_student_password`) e aperte Enter. O comando abaixo monta o JSON com o `jq` (a senha tem símbolos e quebraria um JSON montado à mão) e mostra só o tamanho do token. A senha **não entra na linha de comando**: o `jq` a lê da variável de ambiente (`env.HELINHO_PASS`), então ela não aparece na lista de processos nem no histórico.
 
 ```sh
 jq -n --arg l 2026001 '{username:$l,password:env.HELINHO_PASS}' | curl -sS -X POST "$BASE/api/login" -H 'Content-Type: application/json' --data-binary @- | jq '{user_id, expires_at, token_chars: (.token | length)}'
@@ -706,9 +711,9 @@ Abra o arquivo e preencha os campos marcados com `<a preencher>`: URL do painel,
 
 - **URL base:** a do 7.1.
 - **Login de teste:** matrícula `2026001` (ou `2026002`, `2026004`…; evite `2026003` e `2026008`, que respondem 403 de propósito).
-- **Senha:** a do seed, enviada por **item compartilhado do gerenciador de senhas** ou outro canal cifrado combinado. Nunca por e-mail, chat aberto, Issue ou PR.
+- **Senha:** a do **aluno** (`TF_VAR_seed_student_password`), nunca a do master, enviada por **item compartilhado do gerenciador de senhas** ou outro canal cifrado combinado. Nunca por e-mail, chat aberto, Issue ou PR.
 
-**Atenção:** todos os usuários do seed têm a **mesma senha**. Ao entregar a senha do aluno você entrega também a do `master` de homologação. Isso só é aceitável porque o ambiente tem apenas dado sintético. Se alguém que recebeu a senha deixar o projeto, troque-a ([8.7](#87-rotação-das-senhas)).
+**Atenção:** a senha do aluno não abre o painel; nunca entregue a do `master` (`TF_VAR_seed_password`). Se alguém que recebeu a senha deixar o projeto, troque-a ([8.7](#87-rotação-das-senhas)).
 
 **✔ Confira:** o desenvolvedor Unity confirma um `POST /login` com resposta 200 a partir da máquina dele.
 
@@ -1050,11 +1055,11 @@ terraform -chdir=infra/railway plan
 
 ### 8.7 Rotação das senhas
 
-#### Senha do seed (usuários sintéticos)
+#### Senhas do seed (usuários sintéticos)
 
-**Fato conferido no código** (`PeopleSeeder.EnsureUserAsync`): o seed **não regrava** a senha de usuário que já existe. Trocar `TF_VAR_seed_password` e reimplantar muda só a variável; os usuários continuam com a senha antiga. Para a senha nova valer, os usuários precisam ser recriados, e o jeito simples em homologação é zerar o banco:
+**Fato conferido no código** (`PeopleSeeder.EnsureUserAsync`): o seed **não regrava** a senha de usuário que já existe. Trocar `TF_VAR_seed_password` ou `TF_VAR_seed_student_password` e reimplantar muda só a variável; os usuários continuam com a senha antiga. Para a senha nova valer, os usuários precisam ser recriados, e o jeito simples em homologação é zerar o banco:
 
-1. Gere a senha nova no gerenciador ([4.2](#42-gerar-a-senha-do-seed)).
+1. Gere a senha nova no gerenciador ([4.2](#42-gerar-as-senhas-do-seed)).
 2. No terminal do Terraform, exporte a nova (`read -rs TF_VAR_seed_password && export TF_VAR_seed_password`), rode `plan` (esperado: 1 mudança, em `railway_variable_collection.web`) e `apply`. O `apply` reimplanta o web.
 3. Faça um backup de volume ([8.3](#83-backup-de-volume-da-railway)) ou, se a aba não existir no seu plano, um `pg_dump` ([8.4](#84-pg_dump-para-fora-da-plataforma)).
 4. Abra o túnel do [8.4](#84-pg_dump-para-fora-da-plataforma), conferindo no painel que o Service Instance ID é o do `Postgres` do projeto **`helinho-homologacao`**, e **confira o alvo** com o comando de "Conferir que o túnel aponta para a homologação". Só siga com `helinho|0`.
@@ -1351,7 +1356,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | **Brevo (Sprint 3)** | `Email__Provider = "Fake"`: o adaptador da Brevo já está na `main`, mas o envio real espera a conta, a chave e a medição do link; as variáveis de e-mail do Terraform já estão na `main` (Issue #229, PR #333) | `TF_VAR_brevo_api_key` + `variaveis_web` (`Email__Provider`, `Brevo__SenderEmail`, `Brevo__SenderName`, `App__PublicBaseUrl`); runbook próprio. A chave passa a ficar em texto no estado |
 | **IA (Sprint 4)** | `Ai__Provider = "Fake"`: o adaptador da Anthropic já está na `main`, mas falta a chave e o aval da contratante; as variáveis de IA do Terraform já estão na `main` (Issues #229 e #182, PR #344) | `TF_VAR_ai_api_key` + `Ai__Provider`, `Ai__Model`; runbook próprio. A chave passa a ficar em texto no estado |
 | **`railway connect` para o banco** | O ADR-0002 §11 descarta o comando neste desenho: ele exige `DATABASE_URL` no serviço `Postgres`, que o Terraform não define, e imprime a senha ([8.4](#84-pg_dump-para-fora-da-plataforma)) | Só com ADR e Issue em `infra/`, se um dia fizer falta |
-| **Senha própria para o aluno de teste** | Hoje todos os usuários do seed têm a mesma senha (genérica, só para testes, definida pelo Henrique em `TF_VAR_seed_password`); risco aberto no ADR-0002 §10.4. A Issue #115 fica de lado | Issue #115, no código do seed |
+| ~~Senha própria para o aluno de teste~~ | Feito (Issue #115): os alunos usam `TF_VAR_seed_student_password`, diferente da do master ([4.2](#42-gerar-as-senhas-do-seed)) | Nada a fazer |
 | ~~Chaves do Data Protection~~ | Feito: D4 aceita em 22/11/2026, PR #120 na `main` ([2.1](#21-conferir-que-a-main-tem-tudo)) | Nada a fazer |
 | **Wait for CI que espera build e testes** | D3 foi escolhida (auto-deploy ligado em homologação), mas o Wait for CI não espera build nem testes: o `validate` só roda em `pull_request` | Issue #225 (editar workflow exige autorização do Henrique). Pré-requisito de produção; aceito sem ela em homologação |
 | **Estado remoto com lock** | Um operador, um ambiente | ADR próprio, junto com produção |

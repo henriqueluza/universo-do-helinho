@@ -54,15 +54,15 @@ Criados pelo seed (`PeopleSeeder`). Todos fictícios, com e-mail no domínio res
 | Administrador Sul | `admin.sul@helinho.example` | Painel | Unidade Sul (fictícia) |
 | Aluno | `aluno01` a `aluno10`, matrículas `2026001` a `2026010` | API do jogo (`POST /api/login`, por matrícula, usuário ou e-mail) | Os alunos 03 e 08 estão com a aprovação do responsável pendente e recebem `403` de propósito |
 
-**Senha:** uma só para todos os usuários do seed. **Não está neste arquivo nem em nenhum outro do repositório.**
+**Senhas:** são duas. A do **master e dos administradores** (painel) e a dos **alunos** (API do jogo). **Nenhuma está neste arquivo nem em outro do repositório.** A credencial passada ao desenvolvedor Unity é a do aluno.
 
 | Onde está a senha | Quem acessa |
 |---|---|
-| Gerenciador de senhas do Henrique, entrada "Helinho homologação — senha do seed" | Henrique |
-| Variável `HELINHO_SEED_PASSWORD` do serviço `helinho-web`, no painel da Railway | Quem tem acesso ao projeto na Railway |
-| Estado do Terraform (`seed_password`) | Henrique |
+| Gerenciador de senhas do Henrique, entradas "Helinho homologação — senha do seed" (painel) e "Helinho homologação — senha do aluno" (jogo) | Henrique |
+| Variáveis `HELINHO_SEED_PASSWORD` e `HELINHO_SEED_STUDENT_PASSWORD` do serviço `helinho-web`, no painel da Railway | Quem tem acesso ao projeto na Railway |
+| Estado do Terraform (`seed_password` e `seed_student_password`) | Henrique |
 
-Como todos os usuários têm a mesma senha, quem recebe a credencial de um aluno recebe também a do master **de homologação**. Isso só é aceitável porque o ambiente tem apenas dado sintético. Para trocar a senha: [runbook, 8.7](railway-runbook.md#87-rotação-das-senhas).
+A senha do aluno não abre o painel: quem recebe a credencial de aluno não recebe a do master. Para trocar as senhas: [runbook, 8.7](railway-runbook.md#87-rotação-das-senhas).
 
 ### Para o desenvolvedor Unity
 

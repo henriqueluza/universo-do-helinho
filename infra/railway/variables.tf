@@ -1,6 +1,6 @@
 # Segredo nunca tem valor real em `default` (`null` ou vazio = não definido) e leva `sensitive = true`.
-# `nullable = false`: `null` explícito vale o padrão e não escapa das validações. Só `workspace_id`,
-# `seed_password` e `seed_student_password` aceitam `null`, que neles quer dizer "não definido".
+# `nullable = false`: `null` explícito vale o padrão e não escapa das validações. Só `workspace_id` e
+# `seed_password`/`seed_student_password` aceitam `null`, que neles quer dizer "não definido".
 
 variable "workspace_id" {
   description = "Id do workspace da Railway. Obrigatório se o token enxergar mais de um workspace."

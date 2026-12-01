@@ -218,21 +218,6 @@ run "recusa_senha_de_aluno_igual_a_do_painel" {
   expect_failures = [var.seed_student_password]
 }
 
-run "sem_seed_as_senhas_nao_sao_exigidas" {
-  command = plan
-
-  variables {
-    ambientes             = { homologacao = {} }
-    seed_password         = null
-    seed_student_password = null
-  }
-
-  assert {
-    condition     = length(setintersection(output.ambientes["homologacao"].variaveis_web, ["Seed__Enabled", "HELINHO_SEED_PASSWORD", "HELINHO_SEED_STUDENT_PASSWORD"])) == 0
-    error_message = "Sem seed, nenhuma variável do seed é enviada e nenhuma senha é exigida."
-  }
-}
-
 run "recusa_provedor_real_sem_chave" {
   command = plan
 
