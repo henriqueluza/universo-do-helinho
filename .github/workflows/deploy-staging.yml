@@ -1,4 +1,4 @@
-# PROPOSTA da Issue #40. Instalar como .github/workflows/deploy-staging.yml (só o Henrique).
+# Issue #40. Instalado com autorização do Henrique (ADR-0007 §7, CLAUDE.md).
 # Quem publica em staging é a Railway (auto_deploy, ADR-0002 D3 opção B); o CI não autentica nela
 # e não tem segredo. Este workflow cobre o que a Railway não cobre: a imagem precisa construir e,
 # depois do merge, o staging precisa responder saudável.
@@ -29,7 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Construir a imagem (sem publicar)
         run: docker build --pull --tag helinho-web:ci .
       - name: Conferir usuário não root
