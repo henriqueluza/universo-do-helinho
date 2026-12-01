@@ -53,7 +53,8 @@ public class QuizAnswer
 
     public Guid QuestionId { get; private set; }
 
-    public string OptionKey { get; private set; } = "";
+    /// <summary>Alternativa escolhida; nulo fica reservado para o tempo esgotado (P18).</summary>
+    public string? OptionKey { get; private set; }
 
     public bool IsCorrect { get; private set; }
 

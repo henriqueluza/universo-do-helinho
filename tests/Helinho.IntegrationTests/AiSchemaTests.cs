@@ -39,7 +39,7 @@ public class AiSchemaTests(PostgresFixture postgres)
         var migrations = db.Database.GetMigrations().Select(id => id[(id.IndexOf('_', StringComparison.Ordinal) + 1)..]).ToList();
         await db.Database.MigrateAsync(Ct);
 
-        Assert.Equal(["AddQueueJobs", "AddStudentGuardianEmail", "AddAiQuestionDrafts"], migrations.TakeLast(3));
+        Assert.Equal(["AddQueueJobs", "AddStudentGuardianEmail", "AddAiQuestionDrafts"], migrations.SkipWhile(m => m != "AddQueueJobs").Take(3));
         const string ts = "timestamp with time zone";
         Assert.Equal(
             ["Id uuid not null", "Kind varchar(20) not null", "QuizType varchar(20) not null", "AgeBand varchar(20) not null",
