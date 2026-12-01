@@ -371,7 +371,7 @@ Registradas em 22/11/2026, pelo Henrique.
 
 A produção não é ligada agora. A lista fica como registro para quando ela for.
 
-1. **Primeiro master.** Não há como criar o primeiro master sem o seed, e o seed é proibido em produção (7.3). Issue #222.
+1. **Primeiro master.** Não há como criar o primeiro master sem o seed, e o seed é proibido em produção (7.3). Issue #222. *Nota de status (01/12/2026): o comando `create-master` resolve; ver [runbook](../operations/producao-deploy.md#criar-o-primeiro-master).*
 2. **Chaves do Data Protection persistidas** (seção 9; PR #120).
 3. **E-mails reais para convite e redefinição de senha** (Sprint 3), ou um caminho manual.
 4. **Pré-requisitos de dado real do ADR-0001 §7**: proteção em repouso de CPF/RG, retenção, consentimento, auditoria e MFA do master.
