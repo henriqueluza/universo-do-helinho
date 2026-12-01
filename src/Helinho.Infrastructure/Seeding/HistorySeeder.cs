@@ -155,6 +155,7 @@ public sealed class HistorySeeder(AppDbContext db, IClock clock) : ISeeder
         }
 
         var stop = isNew && open is not null && left.Count > 1 && roll.NextDouble() < AbandonChance ? roll.Next(1, left.Count) : left.Count;
+        var runInCall = 0; // sequência só dentro desta sessão (dado sintético)
         foreach (var question in left.Take(stop))
         {
             at = at.AddSeconds(roll.Next(15, MaxAnswerSeconds + 1));
@@ -165,7 +166,9 @@ public sealed class HistorySeeder(AppDbContext db, IClock clock) : ISeeder
             answered.Add(question.Id);
             student.AddXp(xp);
 
-            // Mesma regra de AnswerQuiz: cada resposta soma 1 às missões genéricas ou do tipo, até a meta, no dia de Brasília.
+            runInCall = correct ? runInCall + 1 : 0;
+
+            // Mesma regra de AnswerQuiz (P21): soma às missões genéricas ou do tipo, conforme o tipo da missão, no dia de Brasília.
             foreach (var quest in quests.Where(q => q.QuizType is null || q.QuizType == type))
             {
                 if (!progress.TryGetValue((student.Id, quest.Id, day), out var row))
@@ -175,7 +178,7 @@ public sealed class HistorySeeder(AppDbContext db, IClock clock) : ISeeder
                     progress[(student.Id, quest.Id, day)] = row;
                 }
 
-                row.Advance(quest.Target);
+                row.Record(quest.Kind, quest.Target, correct, runInCall);
             }
         }
 

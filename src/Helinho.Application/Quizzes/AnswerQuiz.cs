@@ -21,7 +21,7 @@ public sealed record AnswerResult(AnswerStatus Status, AnswerResponse? Answer = 
 /// <list type="bullet">
 /// <item>XP só no acerto: <see cref="XpPerCorrect"/> por pergunta; errar não tira XP.</item>
 /// <item><c>streak_count</c>: acertos seguidos do aluno, em qualquer sessão; o erro zera. Derivado das respostas gravadas (sem coluna).</item>
-/// <item>Progresso das missões: cada resposta soma 1 às missões genéricas ou do tipo da pergunta, até a meta, no dia de Brasília.</item>
+/// <item>Progresso das missões: cada resposta com alternativa soma às missões genéricas ou do tipo da pergunta, até a meta, no dia de Brasília, conforme o tipo da missão (P21: responder, acertar ou acertar seguidas).</item>
 /// </list>
 /// Idempotência: a resposta e o XP vão numa única gravação; o índice único (sessão, pergunta) faz a requisição
 /// concorrente perdedora falhar sem efeito e devolver o resultado da vencedora.
@@ -108,7 +108,7 @@ public static class AnswerQuiz
 
         if (!timedOut)
         {
-            await AdvanceQuestsAsync(db, studentId, question.QuizType, now, cancellationToken);
+            await AdvanceQuestsAsync(db, studentId, question.QuizType, isCorrect, now, cancellationToken);
         }
 
         int xp;
@@ -179,19 +179,22 @@ public static class AnswerQuiz
 
     /// <summary>Acertos seguidos imediatamente antes do instante dado, em todas as sessões do aluno.</summary>
     private static async Task<int> PriorStreakAsync(
-        IAppDbContext db, Guid studentId, DateTimeOffset before, CancellationToken cancellationToken)
+        IAppDbContext db, Guid studentId, DateTimeOffset before, CancellationToken cancellationToken, DateTimeOffset? since = null)
     {
         var history = db.QuizAnswers.AsNoTracking()
-            .Where(a => a.AnsweredAt < before && db.QuizSessions.Any(s => s.Id == a.SessionId && s.StudentId == studentId));
+            .Where(a => a.AnsweredAt < before && (since == null || a.AnsweredAt >= since) && db.QuizSessions.Any(s => s.Id == a.SessionId && s.StudentId == studentId));
         var lastWrong = await history.Where(a => !a.IsCorrect)
             .Select(a => (DateTimeOffset?)a.AnsweredAt).MaxAsync(cancellationToken);
         return await history.CountAsync(a => lastWrong == null || a.AnsweredAt > lastWrong, cancellationToken);
     }
 
     private static async Task AdvanceQuestsAsync(
-        IAppDbContext db, Guid studentId, QuizType type, DateTimeOffset now, CancellationToken cancellationToken)
+        IAppDbContext db, Guid studentId, QuizType type, bool isCorrect, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var day = DateOnly.FromDateTime(now.ToOffset(BrasiliaOffset).DateTime);
+        // Sequência de acertos do dia de Brasília (P21): a de ontem não conta para a missão "seguidas".
+        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), BrasiliaOffset);
+        var dayRun = isCorrect ? await PriorStreakAsync(db, studentId, now, cancellationToken, dayStart) + 1 : 0;
         var quests = await db.DailyQuests.Where(q => q.QuizType == null || q.QuizType == type).ToListAsync(cancellationToken);
         var progress = await db.QuestProgress.Where(p => p.StudentId == studentId && p.Day == day).ToListAsync(cancellationToken);
         foreach (var quest in quests)
@@ -203,7 +206,7 @@ public static class AnswerQuiz
                 db.QuestProgress.Add(row);
             }
 
-            row.Advance(quest.Target);
+            row.Record(quest.Kind, quest.Target, isCorrect, dayRun);
         }
     }
 
