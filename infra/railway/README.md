@@ -47,7 +47,7 @@ terraform -chdir=infra/railway test
 
 O `terraform test` roda os arquivos de `tests/` com os dois providers simulados (`mock_provider`): só planeja em memória, sem token e sem falar com a Railway. É ele que exercita as validações de `variables.tf`, o caso com produção ligada e os provedores de e-mail e de IA. Chaves e segredos dos testes são sintéticos.
 
-O CI não roda scanner de configuração (`trivy`/`checkov`): os dois não têm regras para o provider da Railway. A exceção está no ADR-0002 §13 (Issue #328) e é revista quando o Terraform declarar recurso de nuvem coberto por eles.
+**O que o CI roda** (`.github/workflows/infra.yml`, em todo PR que toca `infra/**`): `terraform fmt -check`, `init -backend=false`, `validate` e `tflint`. O `terraform test` acima é local até a #318 entrar no workflow. O CI não roda scanner de configuração (`trivy`/`checkov`), porque os dois não têm regras conhecidas para o provider da Railway. A exceção está no ADR-0002 §13 (Issue #328) e é revista quando o Terraform declarar recurso de nuvem coberto por eles (por exemplo, o estado remoto da #317).
 
 Requer Terraform `>= 1.16.0, < 1.18.0` e, para o lint, `tflint` `>= 0.66`. O `--recursive` inclui `modules/ambiente`.
 
