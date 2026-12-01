@@ -89,7 +89,6 @@ public partial class PainelSemStyleInlineTests(PostgresFixture postgres)
     {
         var pages = Path.Combine(FindRepositoryRoot(), "src", "Helinho.Web", "Pages");
         var achados = Directory.EnumerateFiles(pages, "*.cshtml", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith("_EmConstrucao.cshtml", StringComparison.Ordinal))
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"class=""[^""]*\b(fw-bold|fw-semibold|overflow-hidden|mb-\d|ps-\d|d-flex|justify-content-\w+|align-items-\w+|gap-\d)\b"))
             .Select(f => Path.GetRelativePath(pages, f))
             .ToList();

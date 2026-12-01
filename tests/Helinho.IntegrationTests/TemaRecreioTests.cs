@@ -161,8 +161,7 @@ public partial class TemaRecreioTests(PostgresFixture postgres)
         {
             Assert.DoesNotContain(removido, css);
         }
-        // .muted ainda é usada por Desempenho/Aluno.cshtml; sai com ela na Issue #202.
-        Assert.Contains(".muted {", css);
+        Assert.DoesNotContain(".muted {", css);
 
         using var fonte = await client.GetAsync("/fonts/dm-sans-latin-400-normal.woff2", Ct);
         Assert.Equal(HttpStatusCode.NotFound, fonte.StatusCode);
