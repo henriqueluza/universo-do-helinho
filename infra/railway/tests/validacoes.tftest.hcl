@@ -22,7 +22,7 @@ run "padrao_cria_so_homologacao" {
   command = plan
 
   assert {
-    condition     = keys(output.ambientes) == ["quebrado-de-proposito"]
+    condition     = keys(output.ambientes) == ["homologacao"]
     error_message = "O padrão deve criar só homologacao; producao nasce desligada."
   }
   assert {
@@ -220,7 +220,7 @@ run "nulo_explicito_vale_o_padrao" {
   }
 
   assert {
-    condition     = keys(output.ambientes) == ["quebrado-de-proposito"]
+    condition     = keys(output.ambientes) == ["homologacao"]
     error_message = "`null` explícito deve cair no padrão, não em erro nem em valor vazio."
   }
 }
