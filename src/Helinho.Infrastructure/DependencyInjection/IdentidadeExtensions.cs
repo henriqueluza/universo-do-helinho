@@ -33,6 +33,7 @@ public static class IdentidadeExtensions
         services.AddScoped<ILoginIdentityGateway, LoginIdentityGateway>();
         services.AddScoped<IStudentAccounts, StudentAccounts>();
         services.AddScoped<LoginHandler>();
+        services.AddScoped<ForgotPasswordHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<IApiSessionValidator, ApiSessionValidator>();
         return services;

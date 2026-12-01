@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Helinho.Application.Contracts;
 using Helinho.Application.Identidade;
 using Helinho.Web.Composition;
+using Microsoft.OpenApi;
 
 namespace Helinho.Web.Api.Auth;
 
@@ -15,6 +17,21 @@ public static class AuthEndpoints
             .Produces<LoginResponse>()
             .Produces<ErrorResponse>(StatusCodes.Status401Unauthorized)
             .Produces<ErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        // P23: anônima como o login; sempre 204, exista a conta ou não.
+        api.MapPost("/forgot-password", ForgotPasswordAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(IdentidadeArea.ForgotPasswordRateLimitPolicy)
+            // Sem .Accepts: ele faria o roteamento responder 415 a outro Content-Type. O corpo só é descrito no OpenAPI.
+            .AddOpenApiOperationTransformer(async (operation, context, ct) => operation.RequestBody = new OpenApiRequestBody
+            {
+                Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["application/json"] = new() { Schema = await context.GetOrCreateSchemaAsync(typeof(ForgotPasswordRequest), null, ct) },
+                },
+            })
+            .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status429TooManyRequests);
 
         api.MapPost("/logout", LogoutAsync)
@@ -33,6 +50,26 @@ public static class AuthEndpoints
         return token.Length > 0 && await handler.HandleAsync(token, cancellationToken)
             ? Results.NoContent()
             : Results.Json(ApiErrors.CreateTokenExpired(), statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(
+        HttpRequest request, ForgotPasswordHandler handler, CancellationToken cancellationToken)
+    {
+        // Corpo lido à mão: JSON inválido ou outro Content-Type também respondem 204, não 400/415 do binding.
+        ForgotPasswordRequest? body = null;
+        if (request.HasJsonContentType())
+        {
+            try
+            {
+                body = await request.ReadFromJsonAsync<ForgotPasswordRequest>(cancellationToken);
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        await handler.HandleAsync(body?.Username, cancellationToken);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> LoginAsync(

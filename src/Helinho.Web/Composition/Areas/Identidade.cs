@@ -13,6 +13,7 @@ namespace Helinho.Web.Composition;
 public static class IdentidadeArea
 {
     public const string LoginRateLimitPolicy = "api-login";
+    public const string ForgotPasswordRateLimitPolicy = "api-forgot-password";
     public const string DefinirSenhaRateLimitPolicy = "definir-senha";
 
     /// <summary>Rota de <c>Pages/Conta/DefinirSenha</c> (a diretiva <c>@page</c> não aceita constante).</summary>
@@ -27,18 +28,9 @@ public static class IdentidadeArea
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.AddPolicy(LoginRateLimitPolicy, context =>
-            {
-                var limits = context.RequestServices.GetRequiredService<ApiAuthOptions>();
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress ?? IPAddress.None,
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limits.LoginRateLimit,
-                        Window = limits.LoginRateWindow,
-                        QueueLimit = 0,
-                    });
-            });
+            o.AddPolicy(LoginRateLimitPolicy, LoginLimitByIp);
+            // P23: o mesmo limite do login, com contagem própria (pedir o e-mail não tira tentativas de login da escola).
+            o.AddPolicy(ForgotPasswordRateLimitPolicy, LoginLimitByIp);
             // ADR-0003 §11.3: 10 envios a cada 15 minutos por IP. O GET só confere o link e não conta.
             o.AddPolicy(DefinirSenhaRateLimitPolicy, context => HttpMethods.IsPost(context.Request.Method)
                 ? RateLimitPartition.GetFixedWindowLimiter(
@@ -47,6 +39,19 @@ public static class IdentidadeArea
                 : RateLimitPartition.GetNoLimiter(IPAddress.None));
         });
         return services;
+    }
+
+    private static RateLimitPartition<IPAddress> LoginLimitByIp(HttpContext context)
+    {
+        var limits = context.RequestServices.GetRequiredService<ApiAuthOptions>();
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress ?? IPAddress.None,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limits.LoginRateLimit,
+                Window = limits.LoginRateWindow,
+                QueueLimit = 0,
+            });
     }
 
     public static WebApplication MapIdentidade(this WebApplication app)
