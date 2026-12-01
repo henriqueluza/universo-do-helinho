@@ -1,4 +1,4 @@
-# Propostas de contrato da API (P1–P22)
+# Propostas de contrato da API (P1–P23)
 
 **Status: pendente de aceite do desenvolvedor Unity.**
 
@@ -6,7 +6,7 @@ Aprovadas por Henrique em 09/11/2026 **para o MVP, como PROPOSTA**. Fecham as la
 
 Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 
-**Revisão de 01/12/2026 (ADR-0006):** `rotas-api.md` passou à versão de 30/11/2026 do desenvolvedor Unity. P1 e P10 mudaram; P17–P22 são novas e respondem às lacunas 5.6, 5.6b, 5.7 e 5.8, à regra 1.9 e à rota `GET /curiosities`. P17–P20 são PROPOSTA aprovada por Henrique para implementação, pendente de aceite da contratante; P21 e P22 aguardam decisão.
+**Revisão de 01/12/2026 (ADR-0006):** `rotas-api.md` passou à versão de 30/11/2026 do desenvolvedor Unity. P1 e P10 mudaram; P17–P22 são novas e respondem às lacunas 5.6, 5.6b, 5.7 e 5.8, à regra 1.9 e à rota `GET /curiosities`. P17–P20 são PROPOSTA aprovada por Henrique para implementação, pendente de aceite da contratante. P21, P22 e P23 foram decididas no ADR-0007 (01/12/2026).
 
 | # | Tema | Proposta |
 |---|---|---|
@@ -30,8 +30,9 @@ Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 | P18 | Tempo esgotado em `POST /quiz/{question_id}/answer` (lacuna 5.7) | `option_id` vazio, só espaços ou ausente é tempo esgotado, não erro: 200 na forma de sempre, com `is_correct: false`, `xp_gained: 0`, `correct_option_id`, `correct_answer_text` e `explanation` preenchidos. Conta como resposta errada na sessão (`position` avança, `has_next` normal), na sequência (`streak_count` zera) e nas estatísticas; **não** soma às missões. Idempotência de P8 mantida. `option_id` preenchido e inexistente continua 400 `invalid_option`. Sem campo `timed_out` |
 | P19 | Slots do avatar em `/user/inventory` (lacuna 5.8) | Cada item ganha `slot`. Até 20 itens; `id` e `slot` em `^[a-z0-9-]{1,40}$`; `slot` sem repetição e dentro dos 18 da tabela de `rotas-api.md` §3.5; `type` igual ao do slot na tabela; `name` obrigatório, até 120 caracteres. Mais de um item com o mesmo `type` é aceito em slots diferentes. O POST substitui a lista inteira, sem mesclar. O backend não valida `id` contra o catálogo do jogo (P12). Item gravado antes dos slots volta com `slot: ""` (nunca `null`, regra 1.4); o jogo descobre o slot pelo `id` |
 | P20 | `GET /curiosities` | Até 10 curiosidades ativas, sorteadas a cada chamada (sem ordem fixa, então cada visita varia), só dos cinco `quiz_type`. Sem curiosidade ativa: 200 `{ "curiosities": [] }`. `id` é o código estável da curiosidade (ex.: `cur-amb-001`). Sem controle de repetição por aluno no MVP. Conteúdo: seed fictício; cadastro pelo painel em Issue própria |
-| P21 | Quantidade de missões em `GET /quests/daily` | **Aguarda decisão do Henrique.** Hoje a rota devolve todas as missões cadastradas no painel (o seed tem três) e o bônus exige três. Proposta: o painel limita a três missões ativas, e o jogo trava a expectativa em três |
-| P22 | Arte e paginação das conquistas (lacuna 5.6) | **Aguarda decisão do Henrique e da contratante.** Proposta: opção 1 do jogo, o `id` da conquista passa a ser o identificador de arte, de uma lista fechada acordada com o jogo (hoje: `amigo-da-natureza`, `cem-perguntas`, `curioso-do-mes`, `leitor-da-lia`, `nivel-10`, `visitou-o-atelie`), e `visual` repete o `id`. O Perfil mostra só a página 1, sem navegação. A tela de conquistas segue desligada no jogo até a decisão |
+| P21 | Quantidade de missões em `GET /quests/daily` | **Decidido (ADR-0007):** no máximo três missões cadastradas; o painel recusa a quarta, e o jogo trava a expectativa em três. Cada missão tem tipo interno (`answer`, `correct`, `streak`), que não vai no payload. Tempo esgotado não soma em nenhum tipo |
+| P22 | Arte e paginação das conquistas (lacuna 5.6) | **Decidido (ADR-0007):** opção 1 do jogo. As conquistas são as seis com arte (`amigo-da-natureza`, `cem-perguntas`, `curioso-do-mes`, `leitor-da-lia`, `nivel-10`, `visitou-o-atelie`), o `id` é o identificador de arte e `visual` repete o `id`. O Perfil mostra a página 1, que traz as seis. Regras de desbloqueio no ADR-0007 §2.1 |
+| P23 | `POST /forgot-password` (seção 6) | **Decidido (ADR-0007):** rota anônima, corpo `{ "username": "..." }` (matrícula, usuário ou e-mail). Responde **sempre 204 sem corpo**, exista a conta ou não. Se o aluno existe, está aprovado e tem e-mail do responsável, a API envia ao responsável o e-mail de troca de senha (ou de primeiro acesso, se não há senha). Mesmo limite de taxa do login; estourado, 429 |
 
 ## Códigos de erro (P4)
 

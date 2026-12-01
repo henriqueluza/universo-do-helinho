@@ -34,7 +34,7 @@ Adotar a versão de 30/11/2026 como contrato (`rotas-api.md`) e as respostas do 
 | Missões | P21 | Aguarda decisão | Aguarda decisão |
 | Conquistas | P22 | Aguarda decisão | Possível troca de códigos no seed |
 
-As mudanças de entidade entram **numa única migração** (`ContratoV301126`), na primeira Issue que precisar dela; as seguintes reutilizam. Nenhum pacote novo.
+As mudanças de entidade desta revisão entram **numa única migração** (`ContratoV301126`), na #363; as fatias #364 e #365 reutilizam. Migrações de decisões posteriores seguem a ordem do ADR-0007 §8. Nenhum pacote novo.
 
 ### Fatias de implementação (uma Issue cada, nesta ordem)
 
@@ -45,7 +45,7 @@ As mudanças de entidade entram **numa única migração** (`ContratoV301126`), 
 5. **Teste de contrato da regra 1.9** (P17, #366): nenhuma rota responde 200 com corpo vazio. `size:xs`.
 6. **Cadastro de curiosidades no painel** (#367): tela nova no tema Recreio. Depende da 4; segue o protocolo de design.
 
-P21 e P22 viram Issues quando decididas.
+P21, P22 e P23 foram decididas no ADR-0007: Issues #368 (esqueci a senha), #370 (missões) e #371/#372 (conquistas).
 
 ## 3. Alternativas consideradas
 

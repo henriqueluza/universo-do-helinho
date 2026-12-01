@@ -3,7 +3,7 @@
 Documento de referência para a integração entre o jogo (Unity) e a API.
 
 > **Versão de 30/11/2026** (documento do desenvolvedor Unity "Rotas API - Helinho_301126"). Substitui a versão anterior deste arquivo.
-> As decisões do backend que fecham as lacunas abaixo estão em [`propostas-contrato-api.md`](propostas-contrato-api.md) (P1–P22). Onde os dois divergirem, vale o arquivo de propostas. A mudança de contrato desta versão está registrada no [ADR-0006](../architecture/ADR-0006-contrato-api-v301126.md).
+> As decisões do backend que fecham as lacunas abaixo estão em [`propostas-contrato-api.md`](propostas-contrato-api.md) (P1–P23). Onde os dois divergirem, vale o arquivo de propostas. A mudança de contrato desta versão está registrada no [ADR-0006](../architecture/ADR-0006-contrato-api-v301126.md).
 
 * **Cliente:** Unity 6000.6.0f1, Android (iOS depois), HTTP via UnityWebRequest.
 * **Serialização:** JsonUtility, o serializador nativo da Unity. Sem bibliotecas externas. Isso impõe as regras de formato da seção 1, que valem para todas as rotas.
@@ -108,6 +108,18 @@ Resposta:
 * **O jogo não guarda a sessão entre aberturas.** O login é pedido toda vez que o app abre, e o token vive só na memória. Foi decisão do jogo, pensando em tablet compartilhado de escola. O token só precisa valer o tempo de uma sessão de uso.
 
 Sem perfil junto, de propósito: o perfil é consultado de novo na tela de Perfil, e duas fontes para o mesmo dado divergem com o tempo.
+
+#### POST /forgot-password
+
+Rota nova, decidida pelo backend em 01/12/2026 (P23, ADR-0007) para a tela "Esqueci a senha" do jogo, que hoje não dispara nada. Também não leva `Authorization`.
+
+Corpo enviado pelo jogo:
+
+```json
+{ "username": "joao.silva" }
+```
+
+Resposta: **sempre 204 sem corpo**, exista a conta ou não. Se o aluno existe, está aprovado e tem e-mail do responsável, o responsável recebe o link para definir uma senha nova. O jogo mostra sempre a mesma mensagem, algo como "se a conta existir, o responsável vai receber um e-mail". Muitas tentativas seguidas respondem 429, que o jogo trata como falha genérica.
 
 ---
 
@@ -245,7 +257,7 @@ Responde:
 * Concluídas e total saem da **contagem da lista**, não vêm como campo.
 * `quiz_type` vazio significa missão genérica, sem personagem atrás. Como a **regra 1.4** impede distinguir ausente de vazio, mande string vazia `""` em vez de `null`. (O exemplo original trazia `null`; está corrigido acima para `""`, conforme P6.)
 * A lista é de **tamanho variável**. A interface atual assume três cartões; adaptar com "Ver mais" ou paginação é trabalho reconhecido do lado do jogo.
-* **O que o jogo faz hoje:** preenche os três cartões desenhados e registra aviso no log quando vem número diferente, em vez de descartar em silêncio. Se forem sempre três por dia, o desenvolvedor do jogo trava a expectativa; se puder variar, o layout ganha lista rolável e isso é trabalho a orçar. Resposta do backend: P21.
+* **O que o jogo faz hoje:** preenche os três cartões desenhados e registra aviso no log quando vem número diferente, em vez de descartar em silêncio. Resposta do backend (P21): **são no máximo três por dia**; o jogo pode travar a expectativa em três.
 
 #### GET /quests/daily-bonus
 
@@ -297,7 +309,7 @@ Paginável. São 182 conquistas no catálogo.
 }
 ```
 
-**A tela de conquistas do Perfil está desligada no jogo** até fechar a lacuna 5.6 (identificador de arte e paginação). Ver P22.
+**Lacuna 5.6 fechada pelo backend (P22):** as conquistas são as seis com arte no jogo, o `id` é o identificador de arte e `visual` repete o `id`. A página 1 traz as seis, então o Perfil não precisa de navegação entre páginas.
 
 #### GET /user/inventory
 
@@ -454,5 +466,7 @@ Sem isso, se o backend guardar um item por `type`, a criança salva cordão e ó
 Dependem de resposta do cliente, não do backend nem do jogo.
 
 * **As regras de autenticação.** Como a criança entra, se existe API de login da FUNDHAS, quem troca senha esquecida, se mantém logado no aparelho, como funciona aparelho compartilhado e o que a LGPD exige para dado de criança. O jogo já faz login de verdade pelo `POST /login` com usuário e senha, e já decidiu não manter a sessão no aparelho (ver 3.1). O que continua sem resposta é se usuário e senha são mesmo o jeito certo para esse público, e quem troca a senha esquecida: a tela de Esqueci a senha existe, mas ainda não dispara nada.
+
+**Resposta do backend (ADR-0007 §3, 01/12/2026):** usuário (ou matrícula) e senha continuam sendo o caminho; não há login da FUNDHAS para integrar. Quem define e troca a senha é o responsável, pelo link no e-mail dele, pedido pelo jogo em `POST /forgot-password` (P23) ou enviado pela unidade no painel. A sessão não fica no aparelho. A política de senha passa a ser a da ASVS 5.0 (mínimo 8, sem regra de composição, sem senhas comuns). O consentimento do responsável é colhido pela FUNDHAS na matrícula e marcado no painel, com quem e quando.
 
 É a única. O tipo de quiz da Lia e o nome do lugar dela, que estavam aqui, foram definidos em 23/10/2026: `diversidade` e "Vilarejo da Diversidade".
