@@ -83,24 +83,33 @@ public static class AnswerQuiz
                 : new AnswerResult(AnswerStatus.QuestionNotCurrent);
         }
 
-        var chosen = question.Options.FirstOrDefault(o => string.Equals(o.Key, optionId?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (chosen is null)
+        // P18: option_id ausente, vazio ou só espaços = tempo esgotado (erro sem alternativa, sem XP, sem missão).
+        var timedOut = string.IsNullOrWhiteSpace(optionId);
+        var chosen = timedOut
+            ? null
+            : question.Options.FirstOrDefault(o => string.Equals(o.Key, optionId!.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (!timedOut && chosen is null)
         {
             return new AnswerResult(AnswerStatus.InvalidOption);
         }
 
-        var isCorrect = chosen.IsCorrect;
+        var isCorrect = chosen?.IsCorrect ?? false;
         var xpGained = isCorrect ? XpPerCorrect : 0;
         var streak = isCorrect ? await PriorStreakAsync(db, studentId, now, cancellationToken) + 1 : 0;
         var hasNext = answeredCount + 1 < session.Total;
 
-        db.QuizAnswers.Add(new QuizAnswer(session.Id, qid, chosen.Key, isCorrect, xpGained, now));
+        db.QuizAnswers.Add(chosen is null
+            ? QuizAnswer.TimedOut(session.Id, qid, now)
+            : new QuizAnswer(session.Id, qid, chosen.Key, isCorrect, xpGained, now));
         if (!hasNext)
         {
             session.Complete(now);
         }
 
-        await AdvanceQuestsAsync(db, studentId, question.QuizType, now, cancellationToken);
+        if (!timedOut)
+        {
+            await AdvanceQuestsAsync(db, studentId, question.QuizType, now, cancellationToken);
+        }
 
         int xp;
         try

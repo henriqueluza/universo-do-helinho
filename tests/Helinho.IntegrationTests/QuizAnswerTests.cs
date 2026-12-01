@@ -158,12 +158,11 @@ public class QuizAnswerTests(PostgresFixture postgres)
         var unknown = await PostAsync(client, Guid.NewGuid().ToString(), "b");
         var badFormat = await PostAsync(client, "q-1", "b");
         var badOption = await PostAsync(client, current, "z");
-        var noOption = await PostAsync(client, current, null);
 
         Assert.All([notCurrent, unknown, badFormat], r => Assert.Equal(HttpStatusCode.Conflict, r.Status));
         Assert.All([notCurrent, unknown, badFormat], r => Assert.Equal("question_not_current", r.Body.GetProperty("error").GetString()));
-        Assert.All([badOption, noOption], r => Assert.Equal(HttpStatusCode.BadRequest, r.Status));
-        Assert.All([badOption, noOption], r => Assert.Equal("invalid_option", r.Body.GetProperty("error").GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, badOption.Status);
+        Assert.Equal("invalid_option", badOption.Body.GetProperty("error").GetString());
         Assert.Empty(JsonUtilityContract.Verify(notCurrent.Json));
         Assert.Equal(0, await XpAsync(web, ana));
     }
@@ -226,6 +225,63 @@ public class QuizAnswerTests(PostgresFixture postgres)
         Assert.Equal(2, rows.Single(r => r.QuestId == generic).Current);
         Assert.Equal(1, rows.Single(r => r.QuestId == cultural).Current); // meta 1: não passa dela
         Assert.DoesNotContain(rows, r => r.QuestId == esportivo);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task Tempo_esgotado_responde_erro_sem_xp_zera_sequencia_e_nao_soma_missao(string? option)
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        var web = factory.WithTestSessions();
+        var ana = await SeedStudentAsync(web);
+        await AddQuestionsAsync(web, QuizType.Cultural, 4);
+        var (generic, _, _) = await AddQuestsAsync(web);
+        using var client = web.CreateStudentClient(ana);
+        await AnswerCurrentAsync(client, "cultural", "b");
+        var qid = await CurrentIdAsync(client, "cultural");
+
+        var timeout = await PostAsync(client, qid, option);
+        var again = await PostAsync(client, qid, "a"); // o reenvio devolve o primeiro resultado
+
+        Assert.Equal(HttpStatusCode.OK, timeout.Status);
+        Assert.Empty(JsonUtilityContract.Verify(timeout.Json));
+        Assert.False(timeout.Body.GetProperty("is_correct").GetBoolean());
+        Assert.Equal(0, timeout.Body.GetProperty("xp_gained").GetInt32());
+        Assert.Equal(0, timeout.Body.GetProperty("streak_count").GetInt32());
+        Assert.Equal("b", timeout.Body.GetProperty("correct_option_id").GetString());
+        Assert.Equal("B", timeout.Body.GetProperty("correct_answer_text").GetString());
+        Assert.Equal("Explicação.", timeout.Body.GetProperty("explanation").GetString());
+        Assert.Equal(timeout.Json, again.Json);
+        Assert.Equal(10, await XpAsync(web, ana));
+        await using var scope = web.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = await db.QuizAnswers.SingleAsync(a => a.QuestionId == Guid.Parse(qid), Ct);
+        Assert.Null(saved.OptionKey);
+        Assert.False(saved.IsCorrect);
+        Assert.Equal(1, (await db.QuestProgress.SingleAsync(p => p.StudentId == ana && p.QuestId == generic, Ct)).Current);
+    }
+
+    [Fact]
+    public async Task Tempo_esgotado_na_ultima_pergunta_encerra_a_sessao()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        var web = factory.WithTestSessions();
+        var ana = await SeedStudentAsync(web);
+        await AddQuestionsAsync(web, QuizType.Esportivo, 2);
+        using var client = web.CreateStudentClient(ana);
+        Posted last;
+        do
+        {
+            last = await PostAsync(client, await CurrentIdAsync(client, "esportivo"), "");
+        }
+        while (last.Body.GetProperty("has_next").GetBoolean());
+
+        await using var scope = web.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.All(await db.QuizSessions.Where(s => s.StudentId == ana).ToListAsync(Ct), s => Assert.NotNull(s.CompletedAt));
+        Assert.Equal(0, await XpAsync(web, ana));
     }
 
     [Fact]
