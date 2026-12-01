@@ -27,17 +27,6 @@ public class DashboardEngagementTests(PostgresFixture postgres) : IAsyncLifetime
     private readonly Unit _unitB = new("Unidade B");
     private readonly List<string> _sql = [];
 
-    private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public Guid? UserId => null;
-        public Guid? UnitId => unitId;
-        public bool IsInRole(string r) => r == role;
-    }
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
-    }
 
     public async ValueTask InitializeAsync()
     {
@@ -194,7 +183,7 @@ public class DashboardEngagementTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var user = new FakeUser(role, unitId);
         await using var db = NewContext(user);
-        return await GetDashboardEngagement.HandleAsync(db, user, new FixedClock(), query, TestContext.Current.CancellationToken);
+        return await GetDashboardEngagement.HandleAsync(db, user, new FixedClock(Now), query, TestContext.Current.CancellationToken);
     }
 
     private static DateTimeOffset At(int month, int day, int hour, int minute = 0) =>

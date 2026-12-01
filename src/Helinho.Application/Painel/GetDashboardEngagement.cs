@@ -28,7 +28,7 @@ public sealed record DashboardEngagement(
 /// <item>Tempo médio: sessões concluídas no período (pelo dia de <c>CompletedAt</c>), em minutos inteiros.</item>
 /// <item>Sessões por aluno: sessões iniciadas no período ÷ alunos que iniciaram sessão. O valor é inteiro e a variação
 /// tem uma casa (como na preview); a série diária tem uma casa.</item>
-/// <item>Sem jogar: alunos do escopo sem resposta nos <see cref="InactiveAfterDays"/> dias civis que terminam no dia de
+/// <item>Sem jogar: alunos do escopo sem resposta nos <see cref="DashboardRules.InactiveAfterDays"/> dias civis que terminam no dia de
 /// referência; o valor anterior é a mesma contagem na véspera do período e a variação é absoluta.</item>
 /// <item>Missões concluídas: progressos com <c>Current &gt;= Target</c> em dias do período.</item>
 /// </list>
@@ -39,10 +39,6 @@ public static class GetDashboardEngagement
     /// durou mais que isto também não (foi abandonada e retomada depois; a "duração" seria de horas ou dias).</summary>
     public const int MaxSessionMinutes = 60;
 
-    /// <summary>PROPOSTA (limiar da preview): dias sem responder para o aluno contar como "sem jogar". Quem nunca
-    /// respondeu também conta, mesmo recém-cadastrado (o aluno não tem data de cadastro).</summary>
-    public const int InactiveAfterDays = 7;
-
     public const int SparkDays = 7;
     public const string NoCompletedSessions = "sem sessões concluídas no período";
     public const string NoSessions = "sem sessões no período";
@@ -50,16 +46,11 @@ public static class GetDashboardEngagement
     public static async Task<DashboardEngagement> HandleAsync(
         IAppDbContext db, ICurrentUser user, IClock clock, DashboardQuery query, CancellationToken cancellationToken)
     {
-        var days = GetDashboard.NormalizeDays(query.Days);
-        var today = DateOnly.FromDateTime(BrasiliaTime.ToLocal(clock.UtcNow));
-        var from = today.AddDays(1 - days);
-        var previousFrom = from.AddDays(-days);
-        var (start, previousStart, end) =
-            (GetDashboardTrends.StartOf(from), GetDashboardTrends.StartOf(previousFrom), GetDashboardTrends.StartOf(today.AddDays(1)));
+        var (_, today, from, previousFrom, start, previousStart, end) = DashboardPeriod.Of(clock.UtcNow, query.Days);
         var students = GetDashboard.ScopedStudents(db, user, query, today);
         var sparkDays = Enumerable.Range(0, SparkDays).Select(i => today.AddDays(i + 1 - SparkDays)).ToArray();
         DateOnly[] referenceDays = [from.AddDays(-1), .. sparkDays]; // a véspera do período é sempre o dia mais antigo
-        var oldestAnswer = GetDashboardTrends.StartOf(referenceDays[0].AddDays(1 - InactiveAfterDays));
+        var oldestAnswer = DashboardPeriod.StartOf(referenceDays[0].AddDays(1 - DashboardRules.InactiveAfterDays));
         var maxDuration = TimeSpan.FromMinutes(MaxSessionMinutes);
 
         var sessions = from qs in db.QuizSessions
@@ -89,12 +80,10 @@ public static class GetDashboardEngagement
                                  group p by p.Day into g
                                  select new { Day = g.Key, Completed = g.Count() }).ToListAsync(cancellationToken);
         var scoped = await students.CountAsync(cancellationToken);
-        var playedByDay = await (from a in db.QuizAnswers
-                                 where a.AnsweredAt >= oldestAnswer && a.AnsweredAt < end
-                                 join qs in db.QuizSessions on a.SessionId equals qs.Id
-                                 join s in students on qs.StudentId equals s.Id
+        var playedByDay = await (from a in DashboardRules.AnswersBetween(db, oldestAnswer, end)
+                                 join s in students on a.StudentId equals s.Id
                                  let day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(a.AnsweredAt.UtcDateTime, GetDashboardTrends.TimeZoneId))
-                                 from reference in referenceDays.Where(r => day <= r && day > r.AddDays(-InactiveAfterDays))
+                                 from reference in referenceDays.Where(r => day <= r && day > r.AddDays(-DashboardRules.InactiveAfterDays))
                                  group s.Id by reference into g
                                  select new { Day = g.Key, Students = g.Distinct().Count() }).ToListAsync(cancellationToken);
 

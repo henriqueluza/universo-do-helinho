@@ -6,7 +6,7 @@
     <div class="panel-head"><div><h2 id="t-dificeis">Questões que mais confundem</h2><p>Menor taxa de acerto nos últimos @Model.Dias dias</p></div><a class="more" href="@Url.Page("/Questoes/Index")">Todas as questões<svg class="icon" aria-hidden="true"><use href="#i-go" /></svg></a></div>
     @if (Model.Rankings.ConfusingQuestions.Count == 0)
     {
-        <p class="foot-note">Nenhuma questão com @GetDashboardRankings.MinAnswers respostas ou mais no período.</p>
+        <p class="foot-note">Nenhuma questão com @DashboardRules.MinAnswers respostas ou mais no período.</p>
     }
     else
     {

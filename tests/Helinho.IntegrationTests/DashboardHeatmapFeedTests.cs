@@ -27,13 +27,6 @@ public class DashboardHeatmapFeedTests(PostgresFixture postgres) : IAsyncLifetim
     private readonly Unit _unitB = new("Unidade B");
     private readonly List<string> _sql = [];
 
-    private sealed record FakeUser(string Role, Guid? UnitId) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public Guid? UserId => null;
-        public bool IsInRole(string role) => role == Role;
-    }
-    private sealed record FixedClock(DateTimeOffset UtcNow) : IClock;
 
     public async ValueTask InitializeAsync()
     {

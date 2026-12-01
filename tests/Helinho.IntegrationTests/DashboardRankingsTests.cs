@@ -40,17 +40,6 @@ public class DashboardRankingsTests(PostgresFixture postgres) : IAsyncLifetime
     private readonly Question[] _rounded = [NewQuestion(QuizType.Cultural, AgeBand.Age13To14, "Taxa exata menor?"), NewQuestion(QuizType.Cultural, AgeBand.Age13To14, "Mais respostas?")];
     private readonly List<string> _sql = [];
 
-    private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public Guid? UserId => null;
-        public Guid? UnitId => unitId;
-        public bool IsInRole(string r) => r == role;
-    }
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     public async ValueTask InitializeAsync()
     {
