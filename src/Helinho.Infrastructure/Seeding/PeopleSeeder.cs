@@ -11,11 +11,13 @@ namespace Helinho.Infrastructure.Seeding;
 /// <summary>
 /// Seed sintético de pessoas: 2 unidades, 1 master, 2 administradores e 10 alunos. Idempotente.
 /// Tudo fictício: nomes inventados, CPF/RG marcados como fictícios, e-mails em helinho.example.
-/// A senha vem de HELINHO_SEED_PASSWORD; nunca é escrita em código ou log.
+/// A senha vem de HELINHO_SEED_PASSWORD; nunca é escrita em código ou log. Com HELINHO_SEED_STUDENT_PASSWORD
+/// definida, os alunos usam essa outra senha (a credencial entregue ao jogo não abre o painel); sem ela, usam a mesma.
 /// </summary>
 public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration configuration) : ISeeder
 {
     public const string PasswordVariable = "HELINHO_SEED_PASSWORD";
+    public const string StudentPasswordVariable = "HELINHO_SEED_STUDENT_PASSWORD";
     public const string NorthUnitName = "Unidade Norte (fictícia)";
     public const string SouthUnitName = "Unidade Sul (fictícia)";
 
@@ -38,6 +40,12 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
                 $"Defina a variável de ambiente {PasswordVariable} para executar o seed (a senha não fica no código).");
         }
 
+        var studentPassword = configuration[StudentPasswordVariable];
+        if (string.IsNullOrWhiteSpace(studentPassword))
+        {
+            studentPassword = password;
+        }
+
         var north = await EnsureUnitAsync(NorthUnitName, cancellationToken);
         var south = await EnsureUnitAsync(SouthUnitName, cancellationToken);
 
@@ -54,7 +62,7 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
         for (var n = 1; n <= Ages.Length; n++)
         {
             var unit = n % 2 == 1 ? north : south;
-            await EnsureStudentAsync(n, unit, today, password, cancellationToken);
+            await EnsureStudentAsync(n, unit, today, studentPassword, cancellationToken);
         }
     }
 
