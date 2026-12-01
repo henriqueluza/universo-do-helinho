@@ -23,6 +23,7 @@ module "ambiente" {
   postgres_imagem        = var.postgres_imagem
   seed_enabled           = each.value.seed_enabled
   seed_password          = each.value.seed_enabled ? var.seed_password : null
+  seed_student_password  = each.value.seed_enabled ? var.seed_student_password : null
   variaveis_web = merge(var.variaveis_web, {
     Ai__Provider = coalesce(var.variaveis_web.Ai__Provider, lookup(local.ai_provider_padrao, each.key, "Off"))
   })

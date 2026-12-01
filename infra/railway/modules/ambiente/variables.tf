@@ -28,3 +28,13 @@ variable "seed_password" {
     error_message = "O seed só pode ser ligado em homologacao e exige seed_password."
   }
 }
+
+variable "seed_student_password" {
+  type      = string
+  sensitive = true
+
+  validation {
+    condition     = !var.seed_enabled || var.seed_student_password != null
+    error_message = "O seed exige seed_student_password."
+  }
+}
