@@ -11,7 +11,7 @@ Decisão de 01/12/2026, delegada pelo Henrique (ADR-0007), sobre a Issue #41:
 
 - **Quem publica em produção é uma pessoa, no painel da Railway**, com **Deploy Latest Commit** ou **Redeploy**. O serviço de produção fica com `auto_deploy = false`, e o watch pattern que nunca casa impede publicação por merge (ADR-0002 §7.5).
 - **Não existe `deploy-production.yml`.** Um workflow que publicasse precisaria de um token da Railway guardado no GitHub, e o ADR-0002 mantém o CI sem token (§10 e §13: "o CI não autentica na Railway"). O disparo manual humano que a #41 pede é o clique no painel.
-- O CI continua barrando o que chega à `main` (`validate`, `security`, `deploy-staging`), e a homologação recebe cada merge primeiro (auto-deploy com Wait for CI). Produção publica um commit que já passou pela homologação.
+- A homologação recebe cada merge primeiro (auto-deploy com Wait for CI). **Depois da #225**, o Wait for CI espera build e testes (`validate`) antes de publicar a homologação. Só então "passou pela homologação" significa "passou por build, testes e deploy"; até lá, garante só o deploy.
 
 ## Antes do primeiro deploy de produção
 
@@ -29,14 +29,15 @@ Pré-requisitos, todos em Issues próprias:
 
 1. Confira que o commit a publicar está **ativo e saudável na homologação**: painel → `helinho-homologacao` → `helinho-web` → **Deployments**; `curl` em `/health/ready` da homologação responde 200.
 2. Confira as migrações novas desde o último deploy de produção (lista abaixo, "Migração compatível").
-3. Painel → projeto de produção → `helinho-web` → `Cmd+K` → **Deploy Latest Commit**, ou **Deployments** → deploy da homologação → **Redeploy** no serviço de produção.
-4. Acompanhe: build → pre-deploy `migrate` → healthcheck `/health/ready` → ativo (mesma sequência do `railway-runbook.md` 8.1).
+3. Anote o SHA do commit ativo na homologação (aparece no deploy, em **Deployments**) e confira que ele é o último commit da `main` no GitHub. **Deploy Latest Commit** publica o último da `main`; se a `main` andou depois, espere a homologação publicar o commit novo e volte ao passo 1.
+4. Painel → projeto de produção → `helinho-web` → `Cmd+K` → **Deploy Latest Commit**. Confira que o SHA do deploy de produção é o anotado. **Redeploy** só repete deploys do próprio projeto de produção: cada ambiente é um projeto da Railway (ADR-0002 §5.2), com variáveis próprias. Produção não tem `HELINHO_SEED_PASSWORD` nem seed.
+5. Acompanhe: build → pre-deploy `migrate` → healthcheck `/health/ready` → ativo (mesma sequência do `railway-runbook.md` 8.1).
 
 **✔ Confira:** `/health/ready` de produção responde 200, o login no painel funciona e o `POST /api/login` do jogo responde (passos 6.4 a 6.6 do `railway-runbook.md`, com a URL de produção).
 
 ## Voltar atrás (rollback)
 
-O mesmo do `railway-runbook.md` [8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior), no projeto de produção:
+O mesmo do `railway-runbook.md` [8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior), no projeto de produção. O aviso de lá sobre o auto-deploy publicar sem testar não se aplica: em produção `auto_deploy = false`.
 
 1. `helinho-web` → **Deployments** → deploy anterior que estava bom → três pontos → **Rollback** → confirme.
 2. **✔ Confira:** o deploy escolhido volta a ser o ativo e `/health/ready` responde 200.
@@ -50,7 +51,7 @@ Antes do primeiro deploy de produção, ensaie uma vez:
 1. Faça merge de um PR inofensivo (por exemplo, só documentação) e espere o deploy novo ficar ativo na homologação.
 2. Faça o **Rollback** para o deploy anterior, como acima.
 3. Confira `/health/ready` 200 e o login no painel.
-4. Publique de novo o deploy mais recente (**Redeploy**).
+4. Publique de novo o deploy mais recente da homologação (**Redeploy** dele, no projeto da homologação).
 5. Anote a data e o resultado na lista "Antes do primeiro deploy de produção".
 
 ## Migração compatível (expand/contract)
@@ -60,6 +61,6 @@ O pre-deploy `migrate` roda **antes** do healthcheck, e o rollback não desfaz o
 - **Expandir primeiro:** coluna nova anulável ou com padrão, tabela nova, índice novo. A versão anterior ignora o que não conhece.
 - **Contrair depois, em deploy separado:** apagar coluna, renomear, tornar obrigatória. Só depois que nenhuma versão no ar (nem a do rollback) usa o que vai sumir.
 - **Renomear** é expandir (coluna nova + cópia), trocar o código, e contrair num deploy seguinte.
-- **Índice único em tabela com dado** (como a #274): rode antes a consulta de duplicatas; a migração falha se houver duplicata e não apaga nada.
+- **Índice único em tabela com dado** (por exemplo, e-mail único das contas, Issue #274): rode antes a consulta de duplicatas; a migração falha se houver duplicata e não apaga nada.
 
 Na dúvida, revise o `Up` da migração no PR procurando `DropColumn`, `RenameColumn`, `AlterColumn` para `nullable: false` e `DropTable`. Qualquer um deles pede o deploy em duas etapas.
