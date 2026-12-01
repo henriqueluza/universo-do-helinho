@@ -20,6 +20,7 @@ public static class IdentityExtensions
         services.AddScoped<CriarAdministradorHandler>();
         services.AddScoped<ConviteAbertoHandler>();
         services.AddScoped<ListarAdministradoresHandler>();
+        services.AddScoped<FirstMasterAccount>();
         return services;
     }
 }

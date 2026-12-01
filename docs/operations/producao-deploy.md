@@ -20,7 +20,7 @@ Pré-requisitos, todos em Issues próprias:
 - [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele.
 - [ ] `auto_deploy` por ambiente, com produção desligada (#326).
 - [ ] Estado remoto do Terraform, com lock e criptografia (#317).
-- [ ] Primeiro master criado sem o seed (#222).
+- [ ] Primeiro master criado sem o seed (#222). Comando `create-master` pronto em código; a execução fica para o primeiro deploy (seção "Criar o primeiro master").
 - [ ] `validate` no commit que chega à `main` (#225).
 - [ ] Contrato de tratamento de dados com a FUNDHAS antes do primeiro dado real (ADR-0007 §6).
 - [ ] **Rollback ensaiado na homologação** (seção "Ensaio", abaixo), com a data anotada aqui.
@@ -34,6 +34,30 @@ Pré-requisitos, todos em Issues próprias:
 5. Acompanhe: build → pre-deploy `migrate` → healthcheck `/health/ready` → ativo (mesma sequência do `railway-runbook.md` 8.1).
 
 **✔ Confira:** `/health/ready` de produção responde 200, o login no painel funciona e o `POST /api/login` do jogo responde (passos 6.4 a 6.6 do `railway-runbook.md`, com a URL de produção).
+
+## Criar o primeiro master
+
+Para o primeiro deploy de produção, **depois do `migrate`** e antes de entregar o painel a alguém (Issue #222). Em produção o seed é proibido; o comando `create-master` cria só o que falta: os papéis Master, Admin e Student e, se não existir nenhum master, o master (login = o e-mail, já confirmado).
+
+> **Não executado.** Confira a sintaxe do Railway CLI na hora (`railway ssh`, vínculo com o projeto e o serviço).
+
+1. Gere a senha no gerenciador de senhas (política padrão do Identity: 6+ caracteres, minúscula, maiúscula, dígito e símbolo).
+2. Entre no container: `railway ssh`, no projeto de produção, serviço `helinho-web`.
+3. Leia e-mail e senha sem eco e sem histórico. O `/bin/sh` da imagem não tem `read -s`:
+   ```sh
+   stty -echo; read HELINHO_MASTER_PASSWORD; stty echo
+   read HELINHO_MASTER_EMAIL
+   export HELINHO_MASTER_EMAIL HELINHO_MASTER_PASSWORD
+   ```
+4. Rode, em `/app`: `dotnet Helinho.Web.dll create-master`.
+5. Limpe: `unset HELINHO_MASTER_EMAIL HELINHO_MASTER_PASSWORD` e saia.
+
+**✔ Confira:** a saída traz "Primeiro master criado" e o login no painel funciona com o e-mail informado.
+
+- **Não** coloque as variáveis no Terraform nem no painel da Railway: ficariam guardadas. A senha nunca vai para saída nem log.
+- Rodar de novo devolve 0 e não troca a senha. Variável ausente, e-mail inválido ou senha fora da política devolve código 1 e não grava nada.
+- Depois, se quiser, troque a senha pelo "esqueci a senha" do painel.
+- **Avaliação do convite (ADR-0003):** mantida a senha por variável. O convite sem senha depende do Brevo e do trabalhador da fila já configurados em produção e de um link com URL pública. Pode virar Issue própria depois.
 
 ## Voltar atrás (rollback)
 

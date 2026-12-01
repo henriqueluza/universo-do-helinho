@@ -5,7 +5,7 @@ namespace Helinho.Web.Composition;
 public static class SeedCommand
 {
     /// <summary>
-    /// `dotnet run --project src/Helinho.Web -- migrate|seed`: executa o comando de banco e encerra.
+    /// `dotnet run --project src/Helinho.Web -- migrate|seed|create-master`: executa o comando de banco e encerra.
     /// O código de saída vai em <see cref="Environment.ExitCode"/> (o Program.cs só faz <c>return</c>).
     /// </summary>
     public static async Task<bool> TryRunSeedCommandAsync(this WebApplication app, string[] args)
@@ -27,6 +27,11 @@ public static class SeedCommand
     public static async Task<int?> RunDatabaseCommandAsync(
         IServiceProvider services, string[] args, TextWriter error, CancellationToken cancellationToken)
     {
+        if (args.Contains(CreateMasterCommand.Name, StringComparer.Ordinal))
+        {
+            return await CreateMasterCommand.RunAsync(services, error, cancellationToken);
+        }
+
         var migrate = args.Contains("migrate", StringComparer.Ordinal);
         if (!migrate && !args.Contains("seed", StringComparer.Ordinal))
         {

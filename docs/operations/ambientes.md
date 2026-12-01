@@ -101,7 +101,7 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
 
 - ~~Issue #225~~ (`validate` no commit que chega à `main`): **feita em 01/12/2026**; falta só conferir no primeiro merge real ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)).
-- **Issue #222:** primeiro master sem o seed. Em produção o seed é proibido, então é preciso outro jeito de criar o primeiro master.
+- **Issue #222:** primeiro master sem o seed. Em produção o seed é proibido, então é preciso outro jeito de criar o primeiro master. Resolvido em código pelo comando `create-master` ([runbook](producao-deploy.md#criar-o-primeiro-master)).
 - **D1 do ADR-0002:** hoje aceita na opção A (só homologação). Ligar a produção é decisão nova do Henrique.
 - **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).
 
