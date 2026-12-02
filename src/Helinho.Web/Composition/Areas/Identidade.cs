@@ -21,11 +21,12 @@ public static class IdentidadeArea
     public const string DefinirSenhaPath = "/conta/definir-senha";
 
     /// <summary>Página do tema que o 429 das duas páginas anônimas recebe (re-execução; o status 429 é preservado).</summary>
+    public const string RecuperarSenhaPath = "/recuperar-senha";
     public const string LimiteExcedidoPath = "/conta/limite-excedido";
 
     /// <summary>Só as páginas anônimas de senha têm página própria de 429; <c>/api</c> segue sem corpo (contrato do jogo).</summary>
     private static bool UsaPaginaDeLimite(PathString path) =>
-        path.StartsWithSegments(DefinirSenhaPath) || path.StartsWithSegments("/recuperar-senha");
+        path.StartsWithSegments(DefinirSenhaPath) || path.StartsWithSegments(RecuperarSenhaPath);
 
     public static IServiceCollection AddIdentidade(this IServiceCollection services)
     {
@@ -82,7 +83,7 @@ public static class IdentidadeArea
     {
         app.UseWhen(
             context => UsaPaginaDeLimite(context.Request.Path),
-            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath));
+            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath, "?c={0}"));
         // A re-execução mantém o método original: um POST caía no antiforgery da página (400). Na página de limite vira GET.
         app.Use((context, next) =>
         {

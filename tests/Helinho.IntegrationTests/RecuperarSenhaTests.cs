@@ -189,6 +189,7 @@ public class RecuperarSenhaTests(PostgresFixture postgres, RecuperarSenhaTests.H
         Assert.True(excedente.Headers.Contains("Retry-After"));
         var corpo = await excedente.Content.ReadAsStringAsync(Ct);
         Assert.Contains("<h1 class=\"page-title\">Muitas tentativas</h1>", corpo);
+        Assert.Contains("Aguarde alguns minutos", corpo);
         Assert.Contains("href=\"/css/theme.css", corpo);
         Assert.DoesNotContain(admin.Email!, corpo);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await PostAsync(client, "ninguem@example.com", ClienteA)).StatusCode);
