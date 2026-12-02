@@ -29,6 +29,12 @@ public sealed partial class AnthropicQuestionDraftGenerator(
 
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(30);
 
+    private static readonly string[] SpendLimitMessages =
+    [
+        "usage limits",
+        "credit balance is too low",
+    ];
+
     /// <summary>Teto de saída: uma base mais uma parcela por questão pedida, para o lote não sair cortado.</summary>
     private const int BaseMaxTokens = 1024;
     private const int MaxTokensPerQuestion = 800;
@@ -170,12 +176,6 @@ public sealed partial class AnthropicQuestionDraftGenerator(
     private static bool IsConsoleSpendLimit(Exception failure) =>
         failure is Anthropic4xxException { StatusCode: HttpStatusCode.BadRequest } and AnthropicServiceException { ApiMessage: { } message }
         && SpendLimitMessages.Any(text => message.Contains(text, StringComparison.OrdinalIgnoreCase));
-
-    private static readonly string[] SpendLimitMessages =
-    [
-        "usage limits",
-        "credit balance is too low",
-    ];
 
     private static QuestionDraftFailure Reason(Exception failure, bool deadlineReached) => failure switch
     {
