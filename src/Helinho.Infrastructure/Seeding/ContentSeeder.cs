@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Helinho.Infrastructure.Seeding;
 
 /// <summary>
-/// Seed sintético de conteúdo: questões (<see cref="QuestionBank"/>), 1 evento ativo e 1 encerrado, 3 missões diárias e 10 conquistas.
+/// Seed sintético de conteúdo: questões (<see cref="QuestionBank"/>), 1 evento ativo e 1 encerrado, 3 missões diárias e as 6 conquistas oficiais (P22).
 /// Idempotente (chave natural por item) e com datas relativas ao dia da execução (<see cref="IClock"/>).
 /// O bônus diário não tem entidade (contrato congelado) e não é semeado: a Issue #30 define seus valores.
 /// </summary>
@@ -15,14 +15,6 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
 {
     public const string ActiveEventTitle = "Semana da Floresta (fictícia)";
     public const string EndedEventTitle = "Copa da Escola (fictícia)";
-
-    public static readonly IReadOnlyList<(string Code, string Title)> Badges =
-    [
-        ("primeiro-passo", "Primeiro Passo"), ("curioso", "Curioso"), ("guardiao-vila", "Guardião da Vila"),
-        ("craque", "Craque da Turma"), ("artista", "Pequeno Artista"), ("amigo-de-todos", "Amigo de Todos"),
-        ("sequencia-3", "Três Dias Seguidos"), ("sequencia-7", "Semana Completa"),
-        ("explorador", "Explorador de Quizzes"), ("mestre-do-saber", "Mestre do Saber"),
-    ];
 
     public int Order => 20;
 
@@ -97,11 +89,8 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
 
     private async Task SeedBadgesAsync(CancellationToken ct)
     {
-        var codes = (await db.Badges.Select(b => b.Code).ToListAsync(ct)).ToHashSet();
-        foreach (var (code, title) in Badges.Where(b => !codes.Contains(b.Code)))
-        {
-            db.Badges.Add(new Badge(code, title, $"badge-{code}"));
-        }
+        await BadgeCatalogSeeder.EnsureAsync(db, ct);
+        await BadgeCatalogSeeder.RemoveOutsideCatalogAsync(db, ct);
     }
 
     private async Task SeedCuriositiesAsync(CancellationToken ct)
