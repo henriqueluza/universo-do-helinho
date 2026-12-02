@@ -24,7 +24,7 @@ public class StudentApprovalAccessTests(PostgresFixture postgres) : IAsyncLifeti
     private sealed record Admin(Guid? UnitId) : ICurrentUser
     {
         public bool IsAuthenticated => true;
-        public Guid? UserId => null;
+        public Guid? UserId { get; } = Guid.NewGuid();
         public bool IsInRole(string role) => role == RoleNames.Admin;
     }
 
@@ -68,7 +68,7 @@ public class StudentApprovalAccessTests(PostgresFixture postgres) : IAsyncLifeti
     private async Task<SaveStudentResult> UpdateAsync(Guid studentId, bool approved)
     {
         await using var db = NewContext();
-        return Assert.IsType<SaveStudentResult>(await SaveStudent.UpdateAsync(db, _clock, Requests(db), studentId, Form(approved), Ct));
+        return Assert.IsType<SaveStudentResult>(await SaveStudent.UpdateAsync(db, new Admin(_unit.Id), _clock, Requests(db), studentId, Form(approved), Ct));
     }
 
     /// <summary>Os pedidos de acesso do aluno e a aprovação gravada.</summary>

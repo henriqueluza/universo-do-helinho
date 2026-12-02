@@ -82,7 +82,7 @@ public class ApiForgotPasswordTests(PostgresFixture postgres) : IAsyncLifetime
             student.SetGuardianEmail(guardianEmail);
         }
 
-        student.SetGuardianApproval(approved);
+        student.SetGuardianApproval(approved, Guid.NewGuid(), DateTimeOffset.UtcNow);
         db.Students.Add(student);
         await db.SaveChangesAsync(Ct);
         return new Account($"M{tag}", user.UserName, user.Email, user.Id, student.Id);

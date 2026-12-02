@@ -42,7 +42,29 @@ public class DomainTests
         student.ApproveByGuardian();
         Assert.True(student.GuardianApproved);
         Assert.Equal(AgeBand.Age8To10, student.AgeBandAt(Today));
+        Assert.Equal<(Guid?, DateTimeOffset?)>((null, null), (student.GuardianApprovedBy, student.GuardianApprovedAt));
     }
+
+    [Fact]
+    public void Marcar_aprovacao_grava_quem_e_quando_manter_preserva_e_desmarcar_limpa()
+    {
+        var student = NewStudent(new DateOnly(2016, 1, 1));
+        var admin = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 2, 10, 30, 0, TimeSpan.FromHours(-3));
+
+        student.SetGuardianApproval(true, admin, at);
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((true, admin, at.ToUniversalTime()), (student.GuardianApproved, student.GuardianApprovedBy, student.GuardianApprovedAt));
+
+        student.SetGuardianApproval(true, Guid.NewGuid(), at.AddDays(1));
+        Assert.Equal<(Guid?, DateTimeOffset?)>((admin, at.ToUniversalTime()), (student.GuardianApprovedBy, student.GuardianApprovedAt));
+
+        student.SetGuardianApproval(false, admin, at);
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((false, null, null), (student.GuardianApproved, student.GuardianApprovedBy, student.GuardianApprovedAt));
+    }
+
+    [Fact]
+    public void Marcar_aprovacao_exige_o_administrador() =>
+        Assert.Throws<DomainException>(() => NewStudent(new DateOnly(2016, 1, 1)).SetGuardianApproval(true, Guid.Empty, DateTimeOffset.UtcNow));
 
     [Fact]
     public void Questao_tem_quatro_alternativas_com_chaves_a_a_d_e_uma_correta()

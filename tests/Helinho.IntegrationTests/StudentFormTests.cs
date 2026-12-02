@@ -31,7 +31,7 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
     {
         public bool IsAuthenticated => true;
 
-        public Guid? UserId => null;
+        public Guid? UserId { get; } = Guid.NewGuid();
 
         public Guid? UnitId => unitId;
 
@@ -138,7 +138,7 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
 
         var invalid = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Cpf = "123.456.789-00", Rg = secretRg }, ct);
         var created = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Rg = secretRg }, ct);
-        var edited = await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), created.StudentId!.Value, Valid(approved: true) with { Rg = secretRg }, ct);
+        var edited = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId!.Value, Valid(approved: true) with { Rg = secretRg }, ct);
 
         Assert.False(invalid.Succeeded);
         Assert.True(created.Succeeded);
@@ -206,11 +206,12 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Edicao_carrega_e_troca_o_email_e_aluno_anterior_ao_campo_abre_sem_ele()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = NewContext(new FakeUser(RoleNames.Admin, _unitB.Id));
+        var user = new FakeUser(RoleNames.Admin, _unitB.Id);
+        await using var db = NewContext(user);
 
         var legacy = await SaveStudent.LoadAsync(db, _studentB, ct); // o Caio foi criado sem e-mail do responsável
-        var missing = await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), _studentB, Valid() with { GuardianEmail = null }, ct);
-        var saved = await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), _studentB, Valid() with { GuardianEmail = "novo.responsavel@example.org" }, ct);
+        var missing = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), _studentB, Valid() with { GuardianEmail = null }, ct);
+        var saved = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), _studentB, Valid() with { GuardianEmail = "novo.responsavel@example.org" }, ct);
 
         Assert.Null(legacy!.GuardianEmail);
         Assert.Equal(["GuardianEmail"], missing!.Errors.Keys);
@@ -241,25 +242,51 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
         await using var db = NewContext(user);
         var created = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid(), ct);
 
-        var edited = await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), created.StudentId!.Value,
+        var edited = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId!.Value,
             Valid(approved: true) with { FullName = "Ana Souza Lima", ClassName = "5A" }, ct);
 
         Assert.True(edited!.Succeeded);
         await using var read = NewContext(user);
         var form = await SaveStudent.LoadAsync(read, created.StudentId.Value, ct);
         Assert.Equal(("Ana Souza Lima", "5A", true), (form!.FullName, form.ClassName, form.GuardianApproved));
-        var invalid = await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), created.StudentId.Value, Valid() with { Cpf = "000" }, ct);
+        var invalid = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId.Value, Valid() with { Cpf = "000" }, ct);
         Assert.Equal(["Cpf"], invalid!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Marcar_a_aprovacao_na_edicao_grava_o_administrador_e_a_hora_e_desmarcar_limpa()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new FakeUser(RoleNames.Admin, _unitA.Id);
+        await using var db = NewContext(user);
+        var id = (await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid(), ct)).StudentId!.Value;
+
+        async Task<(bool, Guid?, DateTimeOffset?)> ReadAsync()
+        {
+            await using var read = NewContext(user);
+            return await read.Students.Where(s => s.Id == id)
+                .Select(s => new ValueTuple<bool, Guid?, DateTimeOffset?>(s.GuardianApproved, s.GuardianApprovedBy, s.GuardianApprovedAt)).SingleAsync(ct);
+        }
+
+        var pending = await ReadAsync();
+        await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), id, Valid(approved: true), ct);
+        var approved = await ReadAsync();
+        await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), id, Valid(approved: false), ct);
+
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((false, null, null), pending);
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((true, user.UserId, Now), approved);
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((false, null, null), await ReadAsync());
     }
 
     [Fact]
     public async Task Admin_nao_carrega_nem_edita_aluno_de_outra_unidade()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = NewContext(new FakeUser(RoleNames.Admin, _unitA.Id));
+        var user = new FakeUser(RoleNames.Admin, _unitA.Id);
+        await using var db = NewContext(user);
 
         Assert.Null(await SaveStudent.LoadAsync(db, _studentB, ct));
-        Assert.Null(await SaveStudent.UpdateAsync(db, new FixedClock(), Requests(db), _studentB, Valid(), ct));
+        Assert.Null(await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), _studentB, Valid(), ct));
     }
 
     [Fact]

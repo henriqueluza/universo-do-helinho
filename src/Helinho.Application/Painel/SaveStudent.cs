@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Administradores;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,12 @@ public sealed record SaveStudentResult(Guid? StudentId, IReadOnlyDictionary<stri
     public bool GuardianEmailChanged { get; init; }
 }
 
+/// <summary>
+/// Registro da aprovação do responsável para a ficha (LGPD, ADR-0007). <see cref="ApprovedAt"/> nulo = aprovado antes do registro;
+/// <see cref="AdminName"/> nulo com data = a conta do administrador não existe mais.
+/// </summary>
+public sealed record GuardianApprovalRecord(string? AdminName, DateTimeOffset? ApprovedAt);
+
 /// <summary>Cadastro e edição de aluno pelo administrador, sempre na unidade dele (filtro global de <c>Student</c>).</summary>
 public static class SaveStudent
 {
@@ -32,6 +39,26 @@ public static class SaveStudent
         await db.Students.Where(s => s.Id == id)
             .Select(s => new StudentForm(s.FullName, s.Rg, s.Cpf, s.Address, s.BirthDate, s.GuardianName, s.GuardianEmail, s.ClassName, s.GuardianApproved))
             .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>Quem marcou a aprovação e quando; <c>null</c> se o aluno não está aprovado ou não existe na unidade do usuário.</summary>
+    public static async Task<GuardianApprovalRecord?> ApprovalAsync(
+        IAppDbContext db, IAdminAccountGateway admins, Guid id, CancellationToken cancellationToken)
+    {
+        var approval = await db.Students.Where(s => s.Id == id && s.GuardianApproved)
+            .Select(s => new { s.GuardianApprovedBy, s.GuardianApprovedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (approval is null)
+        {
+            return null;
+        }
+
+        if (approval is not { GuardianApprovedBy: { } adminId, GuardianApprovedAt: { } at })
+        {
+            return new GuardianApprovalRecord(null, null);
+        }
+
+        return new GuardianApprovalRecord((await admins.FindAdminAsync(adminId, cancellationToken))?.UserName, at);
+    }
 
     public static async Task<string?> UnitNameAsync(IAppDbContext db, ICurrentUser user, CancellationToken cancellationToken) =>
         user.UnitId is { } unitId
@@ -61,7 +88,7 @@ public static class SaveStudent
             userId, unitId, enrollment, form.FullName!, form.Rg!, Cpf.Format(form.Cpf), form.Address!,
             form.BirthDate!.Value, form.GuardianName!, form.ClassName!, Today(clock));
         student.SetGuardianEmail(form.GuardianEmail);
-        student.SetGuardianApproval(form.GuardianApproved);
+        student.SetGuardianApproval(form.GuardianApproved, user.UserId.GetValueOrDefault(), clock.UtcNow);
         db.Students.Add(student);
         // Conta recém-criada não tem senha: já aprovado, o acesso sai na mesma gravação (§5.5).
         var queued = student.GuardianApproved && await access.StageAsync(student.Id, cancellationToken) == StudentAccessRequest.Queued;
@@ -70,7 +97,8 @@ public static class SaveStudent
     }
 
     public static async Task<SaveStudentResult?> UpdateAsync(
-        IAppDbContext db, IClock clock, StudentAccessRequests access, Guid id, StudentForm form, CancellationToken cancellationToken)
+        IAppDbContext db, ICurrentUser user, IClock clock, StudentAccessRequests access, Guid id, StudentForm form,
+        CancellationToken cancellationToken)
     {
         // Uma gravação por vez no mesmo aluno: o formulário enviado duas vezes não dispara o gatilho da aprovação duas vezes.
         await using var transaction = await db.BeginLockedTransactionAsync($"student:{id}", cancellationToken);
@@ -98,7 +126,7 @@ public static class SaveStudent
         }
 
         var approvedNow = !student.GuardianApproved && form.GuardianApproved;
-        student.SetGuardianApproval(form.GuardianApproved);
+        student.SetGuardianApproval(form.GuardianApproved, user.UserId.GetValueOrDefault(), clock.UtcNow);
         var queued = approvedNow && await access.StageOnApprovalAsync(student.Id, student.UserId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

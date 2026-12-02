@@ -54,15 +54,43 @@ public class Student
 
     public bool GuardianApproved { get; private set; }
 
+    /// <summary>Quando o administrador marcou a aprovação (prova da LGPD, ADR-0007). Nulo enquanto pendente ou se a aprovação é anterior ao registro.</summary>
+    public DateTimeOffset? GuardianApprovedAt { get; private set; }
+
+    /// <summary>Usuário administrador que marcou a aprovação. Mesma regra de nulo de <see cref="GuardianApprovedAt"/>.</summary>
+    public Guid? GuardianApprovedBy { get; private set; }
+
     public string Avatar { get; private set; } = "";
 
     public int Xp { get; private set; }
 
     public AgeBand AgeBandAt(DateOnly today) => AgeBands.FromBirthDate(BirthDate, today);
 
+    /// <summary>Aprovação sem autor (seed e dados anteriores ao registro): a tela mostra "Aprovado antes do registro".</summary>
     public void ApproveByGuardian() => GuardianApproved = true;
 
-    public void SetGuardianApproval(bool approved) => GuardianApproved = approved;
+    /// <summary>
+    /// Marcar grava quem e quando; manter marcada preserva o registro original; desmarcar limpa os dois.
+    /// </summary>
+    public void SetGuardianApproval(bool approved, Guid adminUserId, DateTimeOffset now)
+    {
+        if (!approved)
+        {
+            GuardianApproved = false;
+            GuardianApprovedAt = null;
+            GuardianApprovedBy = null;
+            return;
+        }
+
+        if (GuardianApproved)
+        {
+            return;
+        }
+
+        GuardianApprovedBy = Guard.Required(adminUserId, "Administrador");
+        GuardianApprovedAt = now.ToUniversalTime();
+        GuardianApproved = true;
+    }
 
     /// <summary>Edição cadastral: a unidade, a matrícula e a credencial não mudam por aqui.</summary>
     public void UpdateRegistration(
