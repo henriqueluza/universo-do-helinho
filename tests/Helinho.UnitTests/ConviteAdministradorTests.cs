@@ -23,6 +23,15 @@ public class ConviteAdministradorTests
     }
 
     [Fact]
+    public void Retorno_do_provedor_no_convite_enviado_vira_nao_entregue_e_nao_muda_conta_com_senha()
+    {
+        var devolvido = new InviteJob(false, Now.AddHours(-1), Undelivered: true);
+
+        Assert.Equal(AdminSituacao.NaoEntregue, ConviteAdministrador.Situacao(Conta(), devolvido, Now));
+        Assert.Equal(AdminSituacao.Ativo, ConviteAdministrador.Situacao(Conta(comSenha: true), devolvido, Now));
+    }
+
+    [Fact]
     public void Sem_registro_na_fila_e_expirado_com_senha_e_ativo_e_o_bloqueio_vigente_vence_qualquer_convite()
     {
         var enviado = new InviteJob(false, Now.AddHours(-1));

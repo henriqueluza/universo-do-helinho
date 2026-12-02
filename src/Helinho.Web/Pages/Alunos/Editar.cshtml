@@ -11,6 +11,7 @@
         DeliveryStatus.Queued => ("tag-draft", $"Na fila desde {ultimo}"),
         DeliveryStatus.Sent => ("tag-ok", $"Enviado em {ultimo}"),
         DeliveryStatus.Failed => ("tag-bad", $"Envio falhou em {ultimo}"),
+        DeliveryStatus.Undelivered => ("tag-bad", "E-mail não entregue"),
         DeliveryStatus.Cancelled => ("tag-neutral", $"Envio cancelado em {ultimo}"),
         _ => ("tag-neutral", "Nenhum envio ainda"),
     };
@@ -42,6 +43,10 @@
     @if (acesso.CanSend && acesso.History.LastStatus == DeliveryStatus.Failed)
     {
         <div class="note" id="acesso-falhou"><svg aria-hidden="true"><use href="#i-alert"/></svg><span>O último envio não chegou a sair. Confira o e-mail do responsável e envie de novo.</span></div>
+    }
+    @if (acesso.History.LastStatus == DeliveryStatus.Undelivered)
+    {
+        <div class="note" id="acesso-nao-entregue"><svg aria-hidden="true"><use href="#i-alert"/></svg><span>O e-mail não foi entregue. Confira o e-mail do responsável: pode estar digitado errado. Depois de corrigir, envie de novo.</span></div>
     }
     @if (falta is null)
     {
