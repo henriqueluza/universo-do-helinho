@@ -18,6 +18,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 | `modules/ambiente/` | Os recursos de um ambiente: projeto, `Postgres`, `helinho-web`, variáveis e domínio |
 | `tests/validacoes.tftest.hcl` | `terraform test` das validações, com providers simulados |
 | `tests/provedores.tftest.hcl` | `terraform test` dos provedores de e-mail e de IA (Fake, Brevo, Off, Anthropic) |
+| `tests/auto_deploy.tftest.hcl` | `terraform test` da trava que mantém `producao` sem auto-deploy |
 | `tests/sensiveis.tftest.hcl` | `terraform test` do `nonsensitive()` de `local.nomes_web`: as saídas trazem só os nomes das variáveis, nenhum segredo |
 | `terraform.tfvars.example` | Modelo de `terraform.tfvars` (o arquivo real é ignorado pelo git) |
 | `.terraform.lock.hcl` | Hashes dos providers para `linux_amd64`, `darwin_arm64` e `darwin_amd64`; fica versionado |
@@ -48,6 +49,8 @@ terraform -chdir=infra/railway validate
 terraform -chdir=infra/railway test
 ```
 
+O lockfile cobre `linux_amd64`, `darwin_arm64` e `darwin_amd64`. Num contêiner Linux em Mac com Apple Silicon (`linux_arm64`), o `init -lockfile=readonly` falha: rode o contêiner com `--platform linux/amd64`.
+
 O `terraform test` roda os arquivos de `tests/` com os dois providers simulados (`mock_provider`): só planeja em memória, sem token e sem falar com a Railway. É ele que exercita as validações de `variables.tf`, o caso com produção ligada e os provedores de e-mail e de IA. Chaves e segredos dos testes são sintéticos.
 
 O CI (`.github/workflows/infra.yml`, primeiro parágrafo) roda também o `terraform test`, desde a #318. Ele não roda scanner de configuração (`trivy`/`checkov`), porque os dois não têm regras conhecidas para o provider da Railway. A exceção está no ADR-0002 §13 (Issue #328) e é revista quando o Terraform declarar recurso de nuvem coberto por eles. O bucket do estado remoto (#317, ADR-0008) não conta: é criado à mão, fora do Terraform.
@@ -72,7 +75,7 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `repositorio` | não | não | `terraform.tfvars` | este repositório |
 | `branch` | não | não | `terraform.tfvars` | `main` |
 | `auto_deploy` | não | não | `terraform.tfvars` | `false` |
-| `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` |
+| `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` (não mude com o banco criado, ver abaixo) |
 | `serverless` | não | não | `terraform.tfvars` | `false` |
 | `postgres_imagem` | não | não | `terraform.tfvars` | minor + digest (valor completo em `variables.tf`) |
 | `variaveis_web` | não | não | `terraform.tfvars` | tabela abaixo |
@@ -81,6 +84,8 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `ai_api_key` | só com provedor de IA efetivo `Anthropic`; só é enviada ao ambiente com esse provedor | sim | `TF_VAR_ai_api_key`; console da Anthropic | vazio |
 
 A senha do banco não é variável: o Terraform gera.
+
+Mudar `regiao` com o banco já criado é aplicado no lugar e reimplanta o `Postgres`; o efeito sobre o volume não foi verificado. Não mude sem backup.
 
 ### E-mail e IA em `variaveis_web`
 
@@ -121,7 +126,7 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `Brevo__WebhookSecret` | não enviada enquanto vazia | `brevo_webhook_secret` |
 | `Brevo__ApiKey`, `Ai__ApiKey` | só com `Email__Provider = "Brevo"` e só com o provedor de IA efetivo `Anthropic`, respectivamente; nunca vazias | `brevo_api_key`, `ai_api_key`. Exportada com outro provedor, a chave fica no shell e não vai à Railway (Issue #350) |
 
-`variaveis_web` é um objeto fechado: só aceita as chaves declaradas em `variables.tf`. Variável nova entra por PR. De propósito, **não** são definidas `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nem `AllowedHosts` (o healthcheck da Railway chega com `Host: healthcheck.railway.app`).
+`variaveis_web` é um objeto fechado: só as chaves declaradas em `variables.tf` chegam à Railway. Chave fora da lista não dá erro: o Terraform a descarta em silêncio, inclusive um nome com erro de digitação (`{ AllowedHosts = "*" }` planeja sem erro e não chega ao serviço), então confira no `plan` os nomes enviados. Variável nova entra por PR. De propósito, **não** são definidas `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nem `AllowedHosts` (o healthcheck da Railway chega com `Host: healthcheck.railway.app`).
 
 O provider marca todo valor de variável como sensível: o `plan` mostra os nomes e esconde os valores, inclusive os que não são segredo.
 
@@ -259,13 +264,19 @@ Acrescentar o domínio a um ambiente que já existe muda `railway_variable_colle
 
 O provider não tem atributo para ligar ou desligar o auto-deploy. Com `auto_deploy = false` (padrão), o serviço web recebe o watch pattern `/.auto-deploy-desligado`, que nenhum arquivo do repositório casa: a Railway ignora os pushes e a publicação é manual, pelo painel (`Cmd+K` → **Deploy Latest Commit**). Não crie arquivo com esse nome na raiz do repositório.
 
-Com `auto_deploy = true` a lista fica vazia e todo push em `main` implanta. Ative também **Wait for CI** nas configurações do serviço, que o provider não alcança.
+Com `auto_deploy = true` a lista fica vazia e todo push em `main` implanta, menos em `producao` (seção Produção, abaixo). Ative também **Wait for CI** nas configurações do serviço, que o provider não alcança: com ele a Railway só publica depois de `validate` e `security` verdes no commit (o `validate.yml` roda também em push na `main`, Issue #225; passo a passo no runbook, 5.8). Não é uma barreira contra o código ruim que já entrou: quem segura isso antes do merge é a proteção da `main` (ADR-0002 §7.5).
+
+A homologação roda com `auto_deploy = true` no `terraform.tfvars` (ADR-0002 §7.5, decisão D3). O padrão da variável continua `false`.
 
 ## Produção
 
 `producao` existe no código e nasce desligada: o padrão de `ambientes` só tem `homologacao`. Declarar a chave `producao`, no estado de produção, cria outro projeto Railway (`helinho-producao`) com o mesmo módulo. Produção é um estado à parte: `ambientes` só com `producao`, `estado/producao.s3.tfbackend` e a chave do bucket de produção (ADR-0008); o `plan` recusa os dois ambientes no mesmo estado. Antes disso o ADR-0002 §5.2 exige ADR próprio para dado real, resposta sobre região e fornecedores e teto de gasto. O seed é recusado em produção.
 
+`auto_deploy` é uma variável única do root, e o `true` que a homologação usa não vale para a produção: em `producao` o Terraform nunca liga o auto-deploy, qualquer que seja o valor da variável (`main.tf`), e a publicação é manual. A trava só cobre o que o Terraform controla: o que for ligado à mão no painel da Railway fica fora dela. Ligar auto-deploy em produção exige ADR e mudança de código (ADR-0002 §7.5 e §12, D1, item 6). O caso está em `tests/auto_deploy.tftest.hcl`.
+
 Provedores em produção: a IA nasce em `Off` e só liga com `ambientes.producao.ai_provider = "Anthropic"` (o `Anthropic` de `variaveis_web` é recusado ali). **O e-mail nasce em `Fake` e o Terraform não barra isso:** com `Fake`, convite e redefinição de senha não chegam a ninguém (ADR-0003 §7). Ligue a Brevo antes de abrir a produção a usuários.
+
+Antes de produção, com dado real: o `migrate` do pre-deploy usa a mesma connection string do serviço, com `Command Timeout=30`. Uma migração com um comando acima de 30 s falha, mesmo com os 300 s do pre-deploy. Não pesa com dado sintético; ajuste o timeout ou divida a migração.
 
 ## Limitações do provider comunitário e contornos
 

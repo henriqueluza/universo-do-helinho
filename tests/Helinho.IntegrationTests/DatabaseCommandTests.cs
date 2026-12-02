@@ -39,6 +39,19 @@ public class DatabaseCommandTests(PostgresFixture postgres)
         ];
     }
 
+    /// <summary>Issue #228/#336: o Program.cs sai antes de <c>app.RunAsync()</c> quando o comando é de banco, então o trabalhador da fila não sobe.</summary>
+    [Theory]
+    [InlineData("migrate")]
+    [InlineData("seed")]
+    public async Task Comando_de_banco_devolve_codigo_de_saida_e_por_isso_o_host_nao_chega_a_rodar_o_trabalhador(string command)
+    {
+        await using var root = new HelinhoWebFactory(postgres);
+        var services = Host(root, "Production");
+
+        Assert.NotNull(await RunAsync(services, command)); // não nulo: TryRunSeedCommandAsync devolve true e o Program faz return
+        Assert.Null(await RunAsync(services, "serve")); // sem comando: segue para app.RunAsync()
+    }
+
     [Fact]
     public async Task Migrate_com_a_flag_desligada_por_padrao_aplica_as_migracoes_e_nao_semeia()
     {
