@@ -24,3 +24,8 @@ output "dns_dominio_proprio" {
     { tipo = "TXT", nome = d.verification_host_label, zona = d.zone, valor = d.verification_record_value },
   ]])
 }
+
+# Só para o `terraform test`: o recurso do módulo filho não é endereçável em `assert` no root.
+output "watch_patterns" {
+  value = railway_service.web.watch_patterns
+}

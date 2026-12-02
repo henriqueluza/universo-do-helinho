@@ -463,6 +463,30 @@ public sealed class JobProcessorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Limpeza_recusa_lote_zero_ou_negativo_e_retencao_negativa()
+    {
+        var processor = _services.GetRequiredService<IJobProcessor>();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => processor.PurgeFinishedAsync(TimeSpan.FromDays(30), 0, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => processor.PurgeFinishedAsync(TimeSpan.FromDays(30), -1, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => processor.PurgeFinishedAsync(TimeSpan.FromDays(-1), 10, Ct));
+    }
+
+    [Fact]
+    public async Task Limpeza_nao_apaga_o_que_terminou_exatamente_no_corte_nem_o_que_nao_tem_FinishedAt()
+    {
+        var ids = await EnqueueAsync(Request(), Request(), Request());
+        await SqlAsync($"""UPDATE "QueueJobs" SET "Status" = 'Succeeded', "FinishedAt" = {Now.AddDays(-30)} WHERE "Id" = {ids[0]}""");
+        await SqlAsync($"""UPDATE "QueueJobs" SET "Status" = 'Failed', "FinishedAt" = NULL WHERE "Id" = {ids[1]}""");
+        await SqlAsync($"""UPDATE "QueueJobs" SET "Status" = 'Cancelled', "FinishedAt" = {Now.AddDays(-30).AddTicks(-1)} WHERE "Id" = {ids[2]}""");
+
+        var deleted = await _services.GetRequiredService<IJobProcessor>().PurgeFinishedAsync(TimeSpan.FromDays(30), 10, Ct);
+
+        Assert.Equal(1, deleted);
+        Assert.Equal(ids[..2].Order(), (await RowsAsync()).Keys.Order()); // no corte e sem FinishedAt ficam
+    }
+
+    [Fact]
     public async Task Host_de_teste_sobe_com_o_trabalhador_desligado_e_o_processador_real()
     {
         await using var factory = new HelinhoWebFactory(_postgres);

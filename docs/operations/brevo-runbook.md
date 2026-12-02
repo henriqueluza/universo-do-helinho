@@ -813,7 +813,7 @@ Use **um e-mail seu**, de uma caixa que você abre. É o único dado real em hom
 | Log com 402, 403, `not_enough_credits` ou `account_under_validation` | Cota do dia esgotada, ou conta em validação | [1.1](#11-entrar-na-conta-da-contratante) e [1.2](#12-plano-e-limite-diário) |
 | Log com "Access denied for resource" | A chave restrita não tem permissão de envio | [4.2](#42-criar-a-chave), item 5 |
 | Erro 400 e o trabalho falha na hora | Remetente diferente do cadastrado, ou domínio não autenticado | Compare `Brevo__SenderEmail` com o Passo 3, letra por letra |
-| A situação vira "Não entregue" | A caixa de destino recusou | **Transactional → Logs** mostra o motivo |
+| A situação vira "E-mail não entregue" (lista de administradores e ficha do aluno) | A caixa de destino recusou; o `Feedback` de devolução do provedor também dispara o selo | **Transactional → Logs** mostra o motivo |
 | Chega no spam | DKIM ou DMARC falhando | [2.4](#24-conferir-a-propagação-com-dig) e [2.5](#25-concluir-a-autenticação) |
 | Depois do redirecionamento, a página abre no host errado | `App__PublicBaseUrl` errada | [5.1](#51-editar-o-terraformtfvars) |
 | A página diz "link inválido" no primeiro clique, e a URL na barra de endereço está cortada ou diferente | O redirecionador da Brevo alterou o link | É um dos gatilhos do plano B da D17 (código digitado): registre no ADR-0003 §8.4 e não ligue em produção |
