@@ -311,10 +311,15 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, Guid.NewGuid().ToString()); // id sem conta: administrador removido
         var studentId = await CreateAsync(client, "Teo Removido Sintético", "removido.responsavel@example.org");
 
+        await using (var scope = factory.Services.CreateAsyncScope()) // instante fixo: 15:00 UTC = 12:00 em Brasília (UTC-3)
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Students.IgnoreQueryFilters().Where(s => s.Id == studentId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.GuardianApprovedAt, new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero)), Ct);
+        }
+
         var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/Alunos/Editar/{studentId}", Ct));
 
-        var at = (await ApprovalAsync(studentId)).At!.Value;
-        Assert.Contains($">Aprovado por administrador removido em {Helinho.Web.Pages.Alunos.EditarModel.When(at)}<", page, StringComparison.Ordinal);
+        Assert.Contains(">Aprovado por administrador removido em 12/12/2026 às 12:00<", page, StringComparison.Ordinal);
     }
 
     private async Task<(Guid? By, DateTimeOffset? At)> ApprovalAsync(Guid studentId)
