@@ -47,11 +47,11 @@ public class RecuperarSenhaTests(PostgresFixture postgres, RecuperarSenhaTests.H
         return await acao(scope.ServiceProvider);
     }
 
-    private Task<AppUser> CriarContaAsync(string papel, string? email = null) => ComAsync(async services =>
+    private Task<AppUser> CriarContaAsync(string papel) => ComAsync(async services =>
     {
         var users = services.GetRequiredService<UserManager<AppUser>>();
         var nome = $"r{Guid.NewGuid():N}"[..12];
-        var user = new AppUser { UserName = nome, Email = email ?? $"{nome}@example.com" };
+        var user = new AppUser { UserName = nome, Email = $"{nome}@example.com" };
         Assert.True((await users.CreateAsync(user, "Senha-Sintetica-1")).Succeeded);
         Assert.True((await users.AddToRoleAsync(user, papel)).Succeeded);
         return user;
@@ -97,13 +97,12 @@ public class RecuperarSenhaTests(PostgresFixture postgres, RecuperarSenhaTests.H
     {
         var admin = await CriarContaAsync(RoleNames.Admin);
         var aluno = await CriarContaAsync(RoleNames.Student);
-        var repetidas = new[] { await CriarContaAsync(RoleNames.Admin, "repetido@example.com"), await CriarContaAsync(RoleNames.Master, "repetido@example.com") };
         var noLimite = await CriarContaAsync(RoleNames.Admin);
         Assert.Equal("1,2,3", await PedirAsync(noLimite, 3));
         using var client = (await shared.GetAsync(postgres)).CreateAnonymousClient();
 
         var respostas = new List<string>();
-        foreach (var email in new[] { admin.Email!.ToUpperInvariant(), "ninguem@example.com", aluno.Email!, "repetido@example.com", noLimite.Email! })
+        foreach (var email in new[] { admin.Email!.ToUpperInvariant(), "ninguem@example.com", aluno.Email!, noLimite.Email! })
         {
             using var resposta = await PostAsync(client, email);
             var cabecalhos = resposta.Headers.Concat(resposta.Content.Headers).Where(h => h.Key != "Date")
@@ -118,8 +117,7 @@ public class RecuperarSenhaTests(PostgresFixture postgres, RecuperarSenhaTests.H
         Assert.Equal((EmailJobTypes.PasswordReset, QueueJobStatus.Pending), (trabalho.Type, trabalho.Status));
         Assert.Equal(TimeSpan.FromMinutes(30), trabalho.ExpiresAt - trabalho.CreatedAt);
         Assert.Empty(await TrabalhosAsync(aluno.Id));
-        Assert.Empty(await TrabalhosAsync(repetidas[0].Id));
-        Assert.Empty(await TrabalhosAsync(repetidas[1].Id));
+        // E-mail repetido: o banco recusa desde a #274; a defesa em código está em EmailRepetidoTests, num banco anterior ao índice.
         Assert.Equal(3, (await TrabalhosAsync(noLimite.Id)).Count);
     }
 

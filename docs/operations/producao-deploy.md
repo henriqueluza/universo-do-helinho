@@ -85,6 +85,6 @@ O pre-deploy `migrate` roda **antes** do healthcheck, e o rollback não desfaz o
 - **Expandir primeiro:** coluna nova anulável ou com padrão, tabela nova, índice novo. A versão anterior ignora o que não conhece.
 - **Contrair depois, em deploy separado:** apagar coluna, renomear, tornar obrigatória. Só depois que nenhuma versão no ar (nem a do rollback) usa o que vai sumir.
 - **Renomear** é expandir (coluna nova + cópia), trocar o código, e contrair num deploy seguinte.
-- **Índice único em tabela com dado** (por exemplo, e-mail único das contas, Issue #274): rode antes a consulta de duplicatas; a migração falha se houver duplicata e não apaga nada.
+- **Índice único em tabela com dado** (por exemplo, e-mail único das contas, Issue #274): rode antes a consulta de duplicatas de `email-unico.md`; a migração falha se houver duplicata e não apaga nada.
 
 Na dúvida, revise o `Up` da migração no PR procurando `DropColumn`, `RenameColumn`, `AlterColumn` para `nullable: false` e `DropTable`. Qualquer um deles pede o deploy em duas etapas.

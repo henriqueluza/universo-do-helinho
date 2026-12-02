@@ -2,9 +2,11 @@ using Helinho.Application.Administradores;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
+using Helinho.Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Helinho.Infrastructure.Identidade;
 
@@ -48,7 +50,21 @@ public sealed class AdminAccountGateway(AppDbContext db, UserManager<AppUser> us
     public async Task<IReadOnlyList<string>> CreateAdminAsync(NewAdminAccount account, CancellationToken cancellationToken)
     {
         var user = new AppUser { Id = account.Id, UserName = account.UserName.Trim(), Email = account.Email.Trim(), UnitId = account.UnitId };
-        var result = await users.CreateAsync(user); // sem senha: quem define é o convidado, pelo link (ADR-0003 §11.2)
+        IdentityResult result;
+        try
+        {
+            result = await users.CreateAsync(user); // sem senha: quem define é o convidado, pelo link (ADR-0003 §11.2)
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: AppUserConfiguration.EmailIndex,
+        })
+        {
+            // #274: conta gravada por outro caminho (script, seed) depois da checagem. O banco recusou; vira a mensagem do campo.
+            db.ChangeTracker.Clear();
+            return [users.ErrorDescriber.DuplicateEmail(user.Email).Code];
+        }
+
         if (result.Succeeded)
         {
             result = await users.AddToRoleAsync(user, RoleNames.Admin);
