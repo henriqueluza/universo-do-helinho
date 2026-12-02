@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Ai;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.Web.Composition;
@@ -88,6 +89,9 @@ public sealed partial class JobWorker(
         {
             var deleted = await processor.PurgeFinishedAsync(TimeSpan.FromDays(settings.RetentionDays), PurgeBatchSize, stoppingToken);
             Purged(deleted);
+            await using var scope = scopes.CreateAsyncScope(); // retenção da IA (ADR-0004 D7): mesma cadência diária da limpeza
+            var ai = await AiRetention.PurgeAsync(scope.ServiceProvider.GetRequiredService<IAppDbContext>(), time.GetUtcNow(), stoppingToken);
+            AiPurged(ai.Suggestions, ai.Subjects);
             return PurgeInterval;
         }
 
@@ -134,6 +138,9 @@ public sealed partial class JobWorker(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Fila: limpeza apagou {Deleted} linha(s) em estado final.")]
     private partial void Purged(int deleted);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fila: retenção da IA apagou o texto de {Suggestions} sugestão(ões) e {Subjects} assunto(s).")]
+    private partial void AiPurged(int suggestions, int subjects);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Fila: o laço {Loop} falhou com {ExceptionType}; segue depois da espera.")]
     private partial void LoopFailed(string loop, string exceptionType);

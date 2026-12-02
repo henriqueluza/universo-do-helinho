@@ -15,11 +15,12 @@ public sealed class AdminInviteJobs(AppDbContext db) : IAdminInviteJobs
         var jobs = await db.QueueJobs.AsNoTracking()
             .Where(j => j.Type == EmailJobTypes.AdminInvite && ids.Contains(j.SubjectId) && j.Status != QueueJobStatus.Cancelled)
             .OrderBy(j => j.CreatedAt)
-            .Select(j => new { j.SubjectId, j.Status, j.FinishedAt })
+            .Select(j => new { j.SubjectId, j.Status, j.FinishedAt, j.Feedback })
             .ToListAsync(cancellationToken);
         return jobs.GroupBy(j => j.SubjectId.GetValueOrDefault()).Select(g => (g.Key, Last: g.Last())).ToDictionary(
             g => g.Key,
-            g => new InviteJob(g.Last.Status == QueueJobStatus.Failed, g.Last.Status == QueueJobStatus.Succeeded ? g.Last.FinishedAt : null));
+            g => new InviteJob(g.Last.Status == QueueJobStatus.Failed, g.Last.Status == QueueJobStatus.Succeeded ? g.Last.FinishedAt : null,
+                g.Last.Status == QueueJobStatus.Succeeded && g.Last.Feedback != null));
     }
 
     public Task<int> CountSinceAsync(Guid accountId, DateTimeOffset since, CancellationToken cancellationToken) =>
