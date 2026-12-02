@@ -608,6 +608,7 @@ O pre-deploy roda `tini -- dotnet Helinho.Web.dll migrate` em um contêiner sepa
 **Se der errado:**
 
 - `Defina a variável de ambiente HELINHO_SEED_PASSWORD…` → a variável não chegou ao serviço; confira a aba **Variables** e o `terraform plan`.
+- `A senha de HELINHO_SEED_PASSWORD está fora da política: de 8 a 64 caracteres.` (ou a de `HELINHO_SEED_STUDENT_PASSWORD`) → a senha do seed foi recusada pela política de senha; as senhas de 16 caracteres ou mais deste runbook já cumprem.
 - Erro de conexão com o banco (`Failed to connect`, `password authentication failed`) → veja se o `Postgres` está com deploy verde e se `ConnectionStrings__Default` existe no web. A senha é resolvida pela Railway por referência; não a digite no painel.
 
 ### 6.4 `/health/ready`
