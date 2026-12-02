@@ -1,0 +1,99 @@
+@page
+@using Helinho.Domain
+@using Helinho.Web.Painel
+@model Helinho.Web.Pages.Curiosidades.IndexModel
+@{
+    ViewData["Title"] = "Curiosidades";
+}
+<div class="page-head">
+    <p class="sub">Toda vez que o aluno abre as curiosidades, o jogo sorteia uma deste banco. Só as ativas entram no sorteio.</p>
+    <div class="page-actions">
+        <a class="btn btn-primary" asp-page="Editar"><svg aria-hidden="true"><use href="#i-plus" /></svg>Nova curiosidade</a>
+    </div>
+</div>
+@if (Model.Aviso is not null)
+{
+    <div class="note ok" role="status"><svg aria-hidden="true"><use href="#i-ok" /></svg><span>@Model.Aviso</span></div>
+}
+<form method="get" class="filters-bar" aria-label="Filtros de curiosidades">
+    <div class="field">
+        <label for="tipo">Tipo de quiz</label>
+        <select id="tipo" name="tipo" class="select">
+            <option value="">Todos</option>
+            @foreach (var t in Enum.GetValues<QuizType>())
+            {
+                <option value="@t" selected="@(t == Model.Tipo)">@TemaQuiz.Of(t).Nome</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn">Aplicar</button>
+    @if (Model.Tipo is not null)
+    {
+        <a class="link" asp-page="Index">Limpar filtros</a>
+    }
+</form>
+@if (Model.Items.Count == 0)
+{
+    <section class="panel panel-pad" id="curiosidades-vazio" aria-label="Banco de curiosidades">
+        <div class="empty">
+            <img src="~/img/cara-helinho.webp" alt="" width="117" height="120" />
+            @if (Model.Tipo is not null)
+            {
+                <b>Nenhuma curiosidade encontrada.</b>
+                <p>Ajuste o filtro para ver outras curiosidades.</p>
+                <a class="btn" asp-page="Index">Limpar filtros</a>
+            }
+            else
+            {
+                <b>Nenhuma curiosidade cadastrada.</b>
+                <p>Crie a primeira. Ela entra no sorteio do jogo assim que for salva.</p>
+                <a class="btn" asp-page="Editar"><svg aria-hidden="true"><use href="#i-plus" /></svg>Nova curiosidade</a>
+            }
+        </div>
+    </section>
+}
+else
+{
+    <section class="panel panel-pad" aria-label="Banco de curiosidades">
+        <div class="table-wrap">
+            <table class="table" id="curiosidades">
+                <caption class="visually-hidden">Curiosidades cadastradas</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Curiosidade</th>
+                        <th scope="col">Tipo de quiz</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="actions">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Items)
+                    {
+                        <tr>
+                            <th scope="row"><div class="clip" title="@c.Text">@c.Text</div><small>@c.Code</small></th>
+                            <td><partial name="_TemaQuiz" model="c.QuizType" /></td>
+                            <td>
+                                @if (c.IsActive)
+                                {
+                                    <span class="tag tag-ok">Ativa</span>
+                                }
+                                else
+                                {
+                                    <span class="tag tag-draft">Inativa</span>
+                                }
+                            </td>
+                            <td class="actions">
+                                <div class="row-actions">
+                                    <a class="link-btn" asp-page="Editar" asp-route-id="@c.Id">Editar<span class="visually-hidden"> curiosidade @c.Code</span></a>
+                                    <form method="post" asp-page-handler="Ativar" asp-route-id="@c.Id" asp-route-ativa="@(!c.IsActive)" asp-route-tipo="@Model.Tipo">
+                                        <button class="btn btn-sm" type="submit">@(c.IsActive ? "Desativar" : "Ativar")<span class="visually-hidden"> curiosidade @c.Code</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
