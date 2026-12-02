@@ -4,6 +4,7 @@ using Helinho.Application.Identidade;
 using Helinho.Infrastructure.DependencyInjection;
 using Helinho.Infrastructure.Persistence;
 using Helinho.Web.Panel;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -82,6 +83,17 @@ public static class IdentidadeArea
         app.UseWhen(
             context => UsaPaginaDeLimite(context.Request.Path),
             branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath));
+        // A re-execução mantém o método original: um POST caía no antiforgery da página (400). Na página de limite vira GET.
+        app.Use((context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments(LimiteExcedidoPath)
+                && context.Features.Get<IStatusCodeReExecuteFeature>() is not null)
+            {
+                context.Request.Method = HttpMethods.Get;
+            }
+
+            return next(context);
+        });
         app.UseRouting();
         return app;
     }
