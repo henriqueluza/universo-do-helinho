@@ -64,6 +64,31 @@ public class DatabaseCommandTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Migrate_em_producao_sem_seed_cria_as_seis_conquistas_e_e_idempotente_sem_apagar_nada()
+    {
+        await using var root = new HelinhoWebFactory(postgres);
+        var services = Host(root, "Production", seedEnabled: "false");
+        Assert.Equal(0, await RunAsync(services, "migrate"));
+        Guid strayId;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(Helinho.Domain.BadgeCatalog.All.Select(b => b.Code).Order(), await db.Badges.Select(b => b.Code).OrderBy(c => c).ToListAsync(Ct));
+            var stray = new Helinho.Domain.Entities.Badge("selo-manual", "Selo manual", "x"); // selo fora do catálogo: produção não apaga
+            db.Badges.Add(stray);
+            await db.SaveChangesAsync(Ct);
+            strayId = stray.Id;
+        }
+
+        Assert.Equal(0, await RunAsync(services, "migrate")); // segunda execução
+
+        await using var check = services.CreateAsyncScope();
+        var badges = await check.ServiceProvider.GetRequiredService<AppDbContext>().Badges.ToListAsync(Ct);
+        Assert.Equal(Helinho.Domain.BadgeCatalog.All.Count + 1, badges.Count);
+        Assert.Contains(badges, b => b.Id == strayId);
+    }
+
+    [Fact]
     public async Task Migrate_com_a_flag_ligada_semeia_e_e_idempotente()
     {
         await using var root = new HelinhoWebFactory(postgres);

@@ -11,6 +11,7 @@ public sealed class DatabaseCommands(AppDbContext db, DatabaseSeeder seeder, IOp
     public async Task MigrateAsync(CancellationToken cancellationToken)
     {
         await db.Database.MigrateAsync(cancellationToken);
+        await BadgeCatalogSeeder.EnsureAsync(db, cancellationToken); // conteúdo oficial (P22): vale também em produção
         await TrySeedAsync(cancellationToken);
     }
 

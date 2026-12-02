@@ -10,8 +10,8 @@ public enum BadgesStatus { Ok, InvalidPage, Forbidden }
 public sealed record BadgesResult(BadgesStatus Status, BadgesResponse? Badges = null);
 
 /// <summary>
-/// Caso de uso do GET /user/badges?page=N (P11). Tamanho de página fixo no servidor (24: 182 conquistas = 8 páginas, como no contrato).
-/// Página ausente = 1; menor que 1, não numérica ou fora de int é inválida (400); além do fim devolve lista vazia. Regras de desbloqueio estão fora de escopo.
+/// Caso de uso do GET /user/badges?page=N (P11). Tamanho de página fixo no servidor (24: as seis conquistas cabem na página 1).
+/// Página ausente = 1; menor que 1, não numérica ou fora de int é inválida (400); além do fim devolve lista vazia. Devolve as seis conquistas oficiais (P22); o desbloqueio está em <see cref="BadgeRules"/>.
 /// </summary>
 public static class GetUserBadges
 {

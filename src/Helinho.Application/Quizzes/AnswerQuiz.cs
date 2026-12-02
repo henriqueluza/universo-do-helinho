@@ -111,6 +111,10 @@ public static class AnswerQuiz
             await AdvanceQuestsAsync(db, studentId, question.QuizType, isCorrect, now, cancellationToken);
         }
 
+        // P22: conquistas na mesma gravação da resposta. O XP novo (nível 10) é o do aluno mais o ganho desta resposta.
+        await BadgeRules.UnlockAsync(
+            db, new BadgeContext(studentId, question.QuizType, isCorrect, timedOut, !hasNext, student.Xp + xpGained, now), cancellationToken);
+
         int xp;
         try
         {
