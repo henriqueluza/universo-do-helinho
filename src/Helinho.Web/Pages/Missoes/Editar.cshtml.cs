@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Helinho.Application.Abstractions;
 using Helinho.Application.Painel;
 using Helinho.Domain;
+using Helinho.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -26,7 +27,16 @@ public sealed class EditarModel(IAppDbContext db) : PageModel
 
         /// <summary>Vazio = missão genérica (sem tipo de quiz).</summary>
         public QuizType? QuizType { get; set; }
+
+        public QuestKind Kind { get; set; }
     }
+
+    public static string KindLabel(QuestKind kind) => kind switch
+    {
+        QuestKind.Correct => "Acertar N perguntas",
+        QuestKind.Streak => "Acertar N seguidas",
+        _ => "Responder N perguntas",
+    };
 
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -36,7 +46,7 @@ public sealed class EditarModel(IAppDbContext db) : PageModel
             return NotFound();
         }
 
-        Input = new InputModel { Title = quest.Title, Target = quest.Target, RewardXp = quest.RewardXp, QuizType = quest.QuizType };
+        Input = new InputModel { Title = quest.Title, Target = quest.Target, RewardXp = quest.RewardXp, QuizType = quest.QuizType, Kind = quest.Kind };
         return Page();
     }
 
@@ -49,7 +59,7 @@ public sealed class EditarModel(IAppDbContext db) : PageModel
 
         try
         {
-            if (!await ManageDailyQuests.UpdateAsync(db, id, Input.Title, Input.Target, Input.RewardXp, Input.QuizType, cancellationToken))
+            if (!await ManageDailyQuests.UpdateAsync(db, id, Input.Title, Input.Target, Input.RewardXp, Input.QuizType, Input.Kind, cancellationToken))
             {
                 return NotFound();
             }

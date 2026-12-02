@@ -80,7 +80,7 @@ public class AiGenerationJob
     public AgeBand AgeBand { get; private set; }
     public int RequestedCount { get; private set; }
 
-    /// <summary>Texto livre de quem pediu, já saneado. Hoje sem prazo de guarda (pendência IA-2); <see cref="EraseSubject"/> é o ponto de corte.</summary>
+    /// <summary>Texto livre de quem pediu, já saneado. Apagado 30 dias depois do pedido (pendência IA-2) por <c>AiRetention</c>, via <see cref="EraseSubject"/>.</summary>
     public string? Subject { get; private set; }
     public Guid RequestedByUserId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }

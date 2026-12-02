@@ -31,6 +31,10 @@ export ASPNETCORE_ENVIRONMENT="${ASPNETCORE_ENVIRONMENT:-Development}"
 export ASPNETCORE_URLS="${ASPNETCORE_URLS:-http://localhost:5018}"
 # O seed sintético é opt-in (padrão desligado, para produção); a demonstração local o liga.
 export Seed__Enabled=true
+# IA no modo Fake (ADR-0004): sugestões fictícias, sem chave e sem chamada externa.
+# O atraso de 1,5 s exercita o estado "gerando"; ambos podem ser trocados por quem chama o script.
+export Ai__Provider="${Ai__Provider:-Fake}"
+export Ai__Fake__DelayMilliseconds="${Ai__Fake__DelayMilliseconds:-1500}"
 
 # Senha do seed: HELINHO_SEED_PASSWORD (se definida) vale e é gravada; senão reaproveita o arquivo; senão é gerada.
 seed_pass_file="$state_dir/seed-password"
@@ -58,6 +62,12 @@ echo
 echo "==> Sistema em: $base_url"
 echo "    Painel: $base_url/"
 echo "    Scalar: $base_url/scalar/v1"
+if [[ "$Ai__Provider" == "Fake" ]]; then
+  echo "    IA (modo de demonstração, sugestões fictícias): entre como administrador e siga:"
+  echo "      1. Pedir:    $base_url/Questoes/Ia  -> tema, faixa etária, quantidade -> 'Gerar sugestões'"
+  echo "      2. Processar: o trabalhador da fila gera os rascunhos (~${Ai__Fake__DelayMilliseconds} ms); a página do pedido atualiza"
+  echo "      3. Revisar:  edite ou aprove cada sugestão; só a aprovada chega ao jogo"
+fi
 echo "    Senha dos usuários do seed: $HELINHO_SEED_PASSWORD  ($seed_password_source)"
 echo "    Ctrl+C para parar (o banco continua: 'docker compose down' para desligar)."
 echo
