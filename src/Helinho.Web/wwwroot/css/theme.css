@@ -281,6 +281,7 @@
   .select-lg { width: 100%; height: var(--h-control-lg); background-position: right 14px center; }
   .textarea { height: auto; min-height: 112px; padding: 12px 14px; line-height: 1.5; resize: vertical; }
   .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; }
+  .field .check { font-weight: 700; } /* checkbox com <small> de ajuda: mantém o peso de .check, não o 800 de .field label */
   .check input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--action); }
   .count-hint { justify-self: end; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 800; }
 

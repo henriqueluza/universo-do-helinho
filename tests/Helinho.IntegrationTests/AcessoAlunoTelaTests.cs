@@ -283,7 +283,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         var studentId = await CreateAsync(client, "Lia Registro Sintética", "registro.responsavel@example.org");
         var url = $"/Alunos/Editar/{studentId}";
 
-        var approved = await client.GetStringAsync(url, Ct);
+        var approved = WebUtility.HtmlDecode(await client.GetStringAsync(url, Ct)); // o Razor codifica o "à" de "às"
         var legacy = await client.GetStringAsync($"/Alunos/Editar/{shared.WithPassword}", Ct); // aluno do seed, aprovado antes do registro
         var pending = await client.GetStringAsync($"/Alunos/Editar/{shared.Pending}", Ct);
         var record = await ApprovalAsync(studentId);
@@ -301,6 +301,20 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
 
         Assert.Equal<(Guid?, DateTimeOffset?)>((null, null), await ApprovalAsync(studentId));
         Assert.DoesNotContain("Input_GuardianApproved-registro", await client.GetStringAsync(url, Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ficha_aprovada_por_conta_que_nao_existe_mais_mostra_administrador_removido()
+    {
+        var factory = await shared.GetAsync(postgres);
+        using var client = factory.CreateClientAs(RoleNames.Admin, shared.UnitId);
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, Guid.NewGuid().ToString()); // id sem conta: administrador removido
+        var studentId = await CreateAsync(client, "Teo Removido Sintético", "removido.responsavel@example.org");
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/Alunos/Editar/{studentId}", Ct));
+
+        var at = (await ApprovalAsync(studentId)).At!.Value;
+        Assert.Contains($">Aprovado por administrador removido em {Helinho.Web.Pages.Alunos.EditarModel.When(at)}<", page, StringComparison.Ordinal);
     }
 
     private async Task<(Guid? By, DateTimeOffset? At)> ApprovalAsync(Guid studentId)
