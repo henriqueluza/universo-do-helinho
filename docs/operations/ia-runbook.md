@@ -71,7 +71,7 @@ Faça **antes da primeira chamada** (ADR-0004 §14).
 
 1. Abra `https://platform.claude.com/settings/spend-limits` (endereço do ADR-0004 §6.1, F8). **Confira:** o caminho pode ter mudado.
 2. Defina o limite mensal da organização. Sugestão do ADR: **US$ 10 por mês**. Defina também o do workspace, se usar um.
-3. Quando o limite é atingido, o provedor recusa as chamadas: o adaptador devolve o motivo `Misconfigured` (veja [a tabela do passo 4](#43-o-que-cada-motivo-de-falha-significa)). **Esse limite é o único teto firme de custo**: a cota do sistema pode ser ultrapassada em um pedido por concorrência (ADR-0004 §13).
+3. Quando o limite é atingido, o provedor recusa as chamadas: o adaptador devolve o motivo `ProviderUnavailable` (veja [a tabela do passo 4](#43-o-que-cada-motivo-de-falha-significa)). **Esse limite é o único teto firme de custo**: a cota do sistema pode ser ultrapassada em um pedido por concorrência (ADR-0004 §13).
 4. Todo ambiente começa numa camada de uso do provedor com teto próprio (a Start tem US$ 500 por mês, segundo o ADR; **confira** a camada da conta). O seu limite deve ficar bem abaixo.
 
 ### 2.3 Identificador do modelo
@@ -139,10 +139,10 @@ O adaptador classifica toda falha num motivo fechado (`QuestionDraftFailure`, j�
 |---|---|---|
 | `Timeout` | Passou `Ai__TimeoutSeconds` (90 s) contando tentativas e esperas | Pedir de novo. Se for constante com 20 questões, pedir menos por vez; só depois pensar em subir o prazo (máximo 300) |
 | `RateLimited` | O provedor respondeu 429 de limite de taxa e as 2 repetições não resolveram | Esperar alguns minutos e pedir de novo. Se repetir, ver a camada de uso da conta no console |
-| `ProviderUnavailable` | 5xx ou 529 do provedor, erro de conexão, ou 429 de **teto de gasto da camada** (sem `retry-after`) | Ver a página de status do provedor (**Confira** o endereço). Se o teto de gasto da camada estourou, ver o console |
+| `ProviderUnavailable` | 5xx ou 529 do provedor, erro de conexão, 429 de **teto de gasto da camada** (sem `retry-after`), 402 (**conta sem crédito**) ou 400 de **limite de gasto do console** | Ver a página de status do provedor (**Confira** o endereço). Se for 5xx, esperar. Se o log não mostrar queda do provedor, ver **uso e faturamento** no console: limite atingido ou crédito esgotado se resolve subindo o limite (com aval de quem paga) ou esperando o mês virar |
 | `Refused` | O modelo recusou (`stop_reason = refusal`). A chamada é cobrada. Repetir a mesma requisição costuma recusar de novo | Tentar outro assunto. Recusa frequente sem assunto estranho: avisar o desenvolvedor |
 | `InvalidOutput` | Saída cortada (`max_tokens`), fora do formato ou fora das regras | Pedir de novo; se for frequente, avisar o desenvolvedor (ajuste de prompt ou de tamanho) |
-| `Misconfigured` | 401, 403, 404 e **qualquer outro 4xx (400, 402, 413, 422)**: chave inválida, revogada ou sem permissão, modelo inexistente ou aposentado, **conta sem crédito (402)** e **limite de gasto do console atingido (400)** | Ver [diagnóstico](#diagnóstico-de-misconfigured). Pedir de novo **não adianta** |
+| `Misconfigured` | 401, 403, 404 e **qualquer outro 4xx (400 sem limite de gasto, 413, 422)**: chave inválida, revogada ou sem permissão, modelo inexistente ou aposentado, pedido malformado | Ver [diagnóstico](#diagnóstico-de-misconfigured). Pedir de novo **não adianta** |
 | `Disabled` | `Ai__Provider` é `Off` ou vazio | É o esperado com a IA desligada; as telas devem dar 404 (quando existirem) |
 
 A tela mostra mensagens amigáveis por motivo (ADR-0004 §15). O motivo exato só está no log e na linha da fila.
@@ -151,9 +151,9 @@ A tela mostra mensagens amigáveis por motivo (ADR-0004 §15). O motivo exato s�
 
 O motivo é o mesmo para causas diferentes e o log só traz o `request-id`. Percorra na ordem:
 
-1. **Console da Anthropic → uso e faturamento:** limite de gasto atingido ou crédito esgotado? Se sim, suba o limite (com aval de quem paga) ou espere o mês virar.
-2. **A chave** ainda existe e está ativa no console? Se foi revogada, [troque](#62-trocar-ou-revogar-a-chave).
-3. **O modelo** em `Ai__Model` ainda existe? Compare com a página de modelos ([2.3](#23-identificador-do-modelo)). Modelo aposentado dá 404.
+1. **A chave** ainda existe e está ativa no console? Se foi revogada, [troque](#62-trocar-ou-revogar-a-chave).
+2. **O modelo** em `Ai__Model` ainda existe? Compare com a página de modelos ([2.3](#23-identificador-do-modelo)). Modelo aposentado dá 404.
+3. **Console → uso e faturamento:** se o provedor mudou o texto do erro de limite de gasto, ele volta a cair aqui (ver "Diferenças", item 1). Limite atingido ou crédito esgotado? Suba o limite (com aval de quem paga) ou espere o mês virar.
 4. Nada disso: guarde o `request-id` do log e abra um chamado no suporte da Anthropic.
 
 ### 4.4 O que olhar no log
@@ -231,7 +231,7 @@ O runbook descreve o que **vale hoje**. Para não prometer o que o código não 
 | Adaptador da Anthropic, repetição e registro na porta (#249, #251, #250; PRs #284, #296 e #302) | **Na `main`**; **nunca falaram com a API real** | A primeira chamada real é o teste de fumaça deste runbook, quando a UI existir |
 | Variáveis `Ai__*` no Terraform (Issue #229, PR #344) | **Na `main`** | — |
 | `Ai__Provider=Off` sem chave no Terraform (Issue #182, PR #344) | **Na `main`** | — |
-| Ajuste do limite de gasto para `ProviderUnavailable` (Issue #256) | **Em entrega** | Vale o que diz a seção "Diferenças", item 1 |
+| Ajuste do limite de gasto para `ProviderUnavailable` (Issue #256) | **Neste PR** | O 400 do console é reconhecido pelo texto da mensagem (item 1 de "Diferenças") |
 | **Migração** (`AiGenerationJobs`, `AiQuestionSuggestions`, proveniência em `Question`) e regras do domínio (Issues #257 e #263) | **Na `main`** (PR #345) | — |
 | **Casos de uso** (`RequestAiDrafts`, tratador na fila, aprovar, descartar, editar, "Sugerir") | **Na `main`:** pedir em lote, tratador na fila e leitura do pedido (Issues #258, #259 e #275; PR #349). **Em entrega:** revisão e sugestão avulsa (Issues #260 e #261; PR #351 aberto) e as Issues #287, #295, #298, #299 e #301 | Sem tela, nada chama os casos de uso: as cotas da seção 5 só passam a valer quando a tela pedir |
 | **Fila** (`QueueJobs`) e trabalhador (ADR-0003, #223 e #228) | **Na `main`:** tabela, porta, contratos, processador e limites (#304, #310, #311, #314, #316, #321, #325) e o `BackgroundService` (Issue #228, PR #331) | — |
@@ -244,7 +244,7 @@ O runbook descreve o que **vale hoje**. Para não prometer o que o código não 
 
 O runbook segue o **código** onde ele difere do ADR, e diz isso aqui.
 
-1. **Limite de gasto próprio do console (HTTP 400) e falta de crédito (402).** O ADR-0004 §6.2 manda o limite de gasto virar `ProviderUnavailable`. No código, só o 429 de teto de gasto da camada vira `ProviderUnavailable`; o 400 do limite próprio e o 402 caem em `Misconfigured` (qualquer 4xx fora de 401/403/404/429). O diagnóstico da seção 4.3 cobre isso. O ajuste está na Issue #256; quando ela entrar, a tabela da seção 4.3 muda.
+1. **Limitação conhecida: o 400 do limite de gasto é reconhecido por texto.** O código segue o ADR-0004 §6.2: o limite de gasto próprio do console (HTTP 400) e a falta de crédito (402) viram `ProviderUnavailable`. O 402 é reconhecido pelo status. O 400 vem como `invalid_request_error`, sem código estável: o adaptador casa o texto da mensagem ("usage limits", "credit balance is too low") num único ponto do código (`IsConsoleSpendLimit`). Se o provedor mudar o texto, esse 400 volta a `Misconfigured`: o passo 3 do [diagnóstico](#diagnóstico-de-misconfigured) cobre isso, e o teste de unidade avisa o desenvolvedor.
 2. **Faixas de cota.** O código só exige cotas maiores que zero. O Terraform é mais estrito (`Ai__DailyQuotaPerAdmin` de 1 a 10000 e `Ai__DailyGlobalLimit` de 1 a 100000). O Terraform manda no ambiente; as duas coisas não conflitam.
 3. **Atraso do fake.** O ADR sugere 1500 ms na demonstração; o código padrão é 0 (o ADR e o handoff da #232 dizem que quem liga é o ambiente ou `scripts/demo.sh`). `Ai:Fake:DelayMilliseconds` não está no Terraform.
 4. **`Timeout` no fake.** Não lança `Timeout`: espera até o prazo de quem chamou. Só importa para quem testa localmente.

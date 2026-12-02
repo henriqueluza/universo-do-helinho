@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
@@ -27,6 +28,12 @@ public sealed partial class AnthropicQuestionDraftGenerator(
     public const int MaxRepeats = 2;
 
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(30);
+
+    private static readonly string[] SpendLimitMessages =
+    [
+        "usage limits",
+        "credit balance is too low",
+    ];
 
     /// <summary>Teto de saída: uma base mais uma parcela por questão pedida, para o lote não sair cortado.</summary>
     private const int BaseMaxTokens = 1024;
@@ -157,12 +164,25 @@ public sealed partial class AnthropicQuestionDraftGenerator(
     private static bool IsSpendLimit(Exception failure) =>
         failure is AnthropicServiceException { ErrorCode: { } code } && code.Contains("spend_limit", StringComparison.Ordinal);
 
+    /// <summary>402: conta sem crédito. É saldo, não configuração (ADR-0004 §6.2).</summary>
+    private static bool IsOutOfCredit(Exception failure) =>
+        failure is Anthropic4xxException { StatusCode: HttpStatusCode.PaymentRequired };
+
+    /// <summary>
+    /// 400 do limite de gasto definido no console (ou de crédito baixo). O provedor não dá tipo nem código estáveis para ele
+    /// (vem como <c>invalid_request_error</c>), então o casamento é pelo texto da mensagem, só aqui. Se o texto mudar, o 400
+    /// volta a ser <c>Misconfigured</c> (o diagnóstico do runbook cobre).
+    /// </summary>
+    private static bool IsConsoleSpendLimit(Exception failure) =>
+        failure is Anthropic4xxException { StatusCode: HttpStatusCode.BadRequest } and AnthropicServiceException { ApiMessage: { } message }
+        && SpendLimitMessages.Any(text => message.Contains(text, StringComparison.OrdinalIgnoreCase));
+
     private static QuestionDraftFailure Reason(Exception failure, bool deadlineReached) => failure switch
     {
         OperationCanceledException or TimeoutException => QuestionDraftFailure.Timeout,
         _ when deadlineReached => QuestionDraftFailure.Timeout,
         AnthropicUnauthorizedException or AnthropicForbiddenException or AnthropicNotFoundException => QuestionDraftFailure.Misconfigured,
-        _ when IsSpendLimit(failure) => QuestionDraftFailure.ProviderUnavailable,
+        _ when IsSpendLimit(failure) || IsOutOfCredit(failure) || IsConsoleSpendLimit(failure) => QuestionDraftFailure.ProviderUnavailable,
         AnthropicRateLimitException => QuestionDraftFailure.RateLimited,
         // 408 e 409 são passageiros (o SDK os repetiria): indisponibilidade, não configuração errada.
         AnthropicRequestTimeoutException or AnthropicConflictException => QuestionDraftFailure.ProviderUnavailable,

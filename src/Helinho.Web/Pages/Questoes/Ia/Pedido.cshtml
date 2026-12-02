@@ -12,7 +12,8 @@
 @section Head {
     @if (Model.AutoRefresh)
     {
-        <meta http-equiv="refresh" content="@IaTexto.PollSeconds" />
+        @* Sem JavaScript a página se recarrega; com JavaScript, ia-status.js faz o acompanhamento (ADR-0004 §15). *@
+        <noscript><meta http-equiv="refresh" content="@IaTexto.PollSeconds" /></noscript>
     }
 }
 <div class="stack">
@@ -41,7 +42,8 @@
 
     @if (Model.InProgress)
     {
-        <section class="panel panel-pad" id="ia-gerando" aria-labelledby="t-gerando">
+        <section class="panel panel-pad" id="ia-gerando" aria-labelledby="t-gerando"
+                 data-status-url="@Url.Page("Pedido", "Status", new { jobId = job.Id })" data-poll-left="@(Model.AutoRefresh ? Model.PollSecondsLeft : 0)">
             <div class="empty" role="status" aria-live="polite">
                 <b id="t-gerando">@(job.Status == AiJobStatus.Pending ? "Na fila para gerar" : "Gerando as sugestões")</b>
                 @if (Model.Slow)
@@ -108,3 +110,9 @@
         </section>
     }
 </div>
+@section Scripts {
+    @if (Model.AutoRefresh)
+    {
+        <script src="~/js/ia-status.js" asp-append-version="true" defer></script>
+    }
+}
