@@ -7,6 +7,9 @@ public enum DeliveryStatus
     Sent,
     Failed,
     Cancelled,
+
+    /// <summary>Enviado, mas o provedor avisou depois que não foi entregue (ADR-0003 §12): em geral, e-mail digitado errado.</summary>
+    Undelivered,
 }
 
 /// <summary>Pedidos de acesso de um aluno: quantos contam para o limite e a situação do mais recente (com a data dele).</summary>

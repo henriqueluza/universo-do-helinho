@@ -50,6 +50,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         internal Guid Pending { get; private set; }
         internal Guid NoEmail { get; private set; }
         internal Guid Limited { get; private set; }
+        internal Guid Bounced { get; private set; }
 
         internal async Task<HelinhoWebFactory> GetAsync(PostgresFixture postgres)
         {
@@ -69,6 +70,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
             Pending = Add(db, "TELA-02", "tela02.responsavel@example.org", approved: false);
             NoEmail = Add(db, "TELA-03", null, approved: true);
             Limited = Add(db, "TELA-04", "tela04.responsavel@example.org", approved: true);
+            Bounced = Add(db, "TELA-06", "tela06.responsavel@example.org", approved: true);
             NeverSent = Add(db, "TELA-05", "tela05.responsavel@example.org", approved: true);
             await db.SaveChangesAsync(Ct);
             return _factory = factory;
@@ -206,6 +208,37 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
             Assert.Equal(status == "Failed", html.Contains("id=\"acesso-falhou\"", StringComparison.Ordinal));
             Assert.Contains(">Enviar acesso</button>", html, StringComparison.Ordinal); // dá para enviar de novo
         }
+    }
+
+    [Fact]
+    public async Task Retorno_do_provedor_mostra_email_nao_entregue_so_do_trabalho_mais_recente_e_so_na_unidade()
+    {
+        using var client = await AdminAsync();
+        using var other = await AdminAsync(shared.OtherUnitId);
+        var url = $"/Alunos/Editar/{shared.Bounced}";
+        await PostAsync(client, shared.Bounced, url);
+        await JobsAsync(shared.Bounced, setStatus: "Succeeded");
+        await using (var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+                $"""UPDATE "QueueJobs" SET "Feedback" = 'invalid_email', "FeedbackAt" = now(), "CreatedAt" = now() - interval '3 hours', "IdempotencyKey" = 'antigo' WHERE "SubjectId" = {shared.Bounced}""", Ct);
+        }
+
+        var html = await client.GetStringAsync(url, Ct);
+
+        Assert.Matches("<span class=\"tag tag-bad\" id=\"acesso-situacao\">E-mail n&#xE3;o entregue</span>", html);
+        Assert.Contains("id=\"acesso-nao-entregue\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("invalid_email", html, StringComparison.Ordinal);
+        var aviso = Regex.Match(html, "id=\"acesso-nao-entregue\".*?</div>", RegexOptions.Singleline).Value;
+        Assert.Contains("Confira o e-mail do respons", aviso, StringComparison.Ordinal);
+        Assert.DoesNotContain("tela06", aviso, StringComparison.Ordinal); // o aviso não repete o endereço (o campo do formulário continua mostrando)
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url, Ct)).StatusCode);
+
+        // Reenvio: o trabalho novo, ainda na fila, passa a valer.
+        await PostAsync(client, shared.Bounced, url);
+        var resent = await client.GetStringAsync(url, Ct);
+        Assert.DoesNotContain("id=\"acesso-nao-entregue\"", resent, StringComparison.Ordinal);
+        Assert.Contains("tag-draft", resent, StringComparison.Ordinal);
     }
 
     private static Dictionary<string, string> Fields(string fullName, string guardianEmail) => new()
