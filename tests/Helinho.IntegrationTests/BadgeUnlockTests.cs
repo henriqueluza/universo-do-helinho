@@ -76,6 +76,46 @@ public class BadgeUnlockTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Curioso_do_mes_nao_desbloqueia_com_so_quatro_tipos_contando_a_resposta_atual()
+    {
+        await using var game = await StartAsync(QuizType.Cultural);
+        await game.PriorAsync(QuizType.Ambiental, 1, correct: true);
+        await game.PriorAsync(QuizType.Conhecimento, 1, correct: true);
+        await game.PriorAsync(QuizType.Esportivo, 1, correct: true);
+
+        await game.AnswerAsync("cultural", "b");
+
+        Assert.DoesNotContain(BadgeCatalog.CurioDoMes, await game.CodesAsync());
+    }
+
+    [Fact]
+    public async Task Leitor_da_lia_desbloqueia_quando_a_ultima_pergunta_da_sessao_de_diversidade_esgota_o_tempo()
+    {
+        await using var game = await StartAsync(QuizType.Diversidade, questions: 2);
+
+        await game.AnswerAsync("diversidade", "b");
+        var last = await game.AnswerAsync("diversidade", ""); // tempo esgotado
+
+        Assert.False(last.GetProperty("has_next").GetBoolean());
+        Assert.Contains(BadgeCatalog.LeitorDaLia, await game.CodesAsync());
+    }
+
+    [Fact]
+    public async Task Limpeza_do_seed_remove_selo_fora_do_catalogo_e_as_conquistas_ligadas_e_preserva_os_oficiais()
+    {
+        await using var game = await StartAsync(QuizType.Cultural);
+        await game.AnswerAsync("cultural", "b"); // desbloqueia visitou-o-atelie (oficial)
+        var stray = await game.AddStrayBadgeAsync();
+
+        await game.CleanupAsync();
+
+        Assert.False(await game.BadgeExistsAsync(stray));
+        Assert.False(await game.StudentBadgeExistsAsync(stray));
+        Assert.Equal([BadgeCatalog.VisitouOAtelie], await game.CodesAsync());
+        Assert.Equal(BadgeCatalog.All.Count, await game.BadgeCountAsync());
+    }
+
+    [Fact]
     public async Task Leitor_da_lia_so_ao_concluir_a_sessao_de_diversidade()
     {
         await using var game = await StartAsync(QuizType.Diversidade, questions: 3);
@@ -213,6 +253,42 @@ public class BadgeUnlockTests(PostgresFixture postgres)
             }
 
             await db.SaveChangesAsync(Ct);
+        }
+
+        public async Task<Guid> AddStrayBadgeAsync()
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var badge = new Badge("selo-fora-do-catalogo", "Selo antigo", "x");
+            db.Badges.Add(badge);
+            db.StudentBadges.Add(new StudentBadge(studentId, badge.Id, DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync(Ct);
+            return badge.Id;
+        }
+
+        public async Task CleanupAsync()
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await BadgeCatalogSeeder.RemoveOutsideCatalogAsync(db, Ct);
+        }
+
+        public async Task<bool> BadgeExistsAsync(Guid id)
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Badges.AnyAsync(b => b.Id == id, Ct);
+        }
+
+        public async Task<bool> StudentBadgeExistsAsync(Guid badgeId)
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().StudentBadges.AnyAsync(sb => sb.BadgeId == badgeId, Ct);
+        }
+
+        public async Task<int> BadgeCountAsync()
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Badges.CountAsync(Ct);
         }
 
         public async Task SetXpAsync(int xp)
