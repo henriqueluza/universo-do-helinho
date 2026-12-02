@@ -230,6 +230,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         Assert.Contains("id=\"acesso-nao-entregue\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("invalid_email", html, StringComparison.Ordinal);
         var aviso = Regex.Match(html, "id=\"acesso-nao-entregue\".*?</div>", RegexOptions.Singleline).Value;
+        Assert.Contains("Confira o e-mail do respons", aviso, StringComparison.Ordinal);
         Assert.DoesNotContain("tela06", aviso, StringComparison.Ordinal); // o aviso não repete o endereço (o campo do formulário continua mostrando)
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url, Ct)).StatusCode);
 
