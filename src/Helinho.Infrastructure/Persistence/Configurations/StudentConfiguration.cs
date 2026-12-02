@@ -23,6 +23,7 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         b.Property(x => x.PreviousGuardianEmail).HasMaxLength(Helinho.Domain.EmailAddress.MaxLength);
         b.Property(x => x.ClassName).HasMaxLength(60);
         b.Property(x => x.Avatar).HasMaxLength(60);
+        // GuardianApprovedBy/At por convenção, sem chave estrangeira para AspNetUsers: o id do administrador é a prova da aprovação (ADR-0007).
         b.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AppUser>().WithOne().HasForeignKey<Student>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
     }

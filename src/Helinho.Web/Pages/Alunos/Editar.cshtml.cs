@@ -33,7 +33,7 @@ public sealed class EditarModel(
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var result = await SaveStudent.UpdateAsync(db, clock, requests, Id, Input.ToForm(), cancellationToken);
+        var result = await SaveStudent.UpdateAsync(db, user, clock, requests, Id, Input.ToForm(), cancellationToken);
         if (result is null)
         {
             return NotFound();

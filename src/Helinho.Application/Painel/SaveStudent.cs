@@ -61,7 +61,7 @@ public static class SaveStudent
             userId, unitId, enrollment, form.FullName!, form.Rg!, Cpf.Format(form.Cpf), form.Address!,
             form.BirthDate!.Value, form.GuardianName!, form.ClassName!, Today(clock));
         student.SetGuardianEmail(form.GuardianEmail);
-        student.SetGuardianApproval(form.GuardianApproved);
+        student.SetGuardianApproval(form.GuardianApproved, user.UserId.GetValueOrDefault(), clock.UtcNow);
         db.Students.Add(student);
         // Conta recém-criada não tem senha: já aprovado, o acesso sai na mesma gravação (§5.5).
         var queued = student.GuardianApproved && await access.StageAsync(student.Id, cancellationToken) == StudentAccessRequest.Queued;
@@ -70,7 +70,8 @@ public static class SaveStudent
     }
 
     public static async Task<SaveStudentResult?> UpdateAsync(
-        IAppDbContext db, IClock clock, StudentAccessRequests access, Guid id, StudentForm form, CancellationToken cancellationToken)
+        IAppDbContext db, ICurrentUser user, IClock clock, StudentAccessRequests access, Guid id, StudentForm form,
+        CancellationToken cancellationToken)
     {
         // Uma gravação por vez no mesmo aluno: o formulário enviado duas vezes não dispara o gatilho da aprovação duas vezes.
         await using var transaction = await db.BeginLockedTransactionAsync($"student:{id}", cancellationToken);
@@ -98,7 +99,7 @@ public static class SaveStudent
         }
 
         var approvedNow = !student.GuardianApproved && form.GuardianApproved;
-        student.SetGuardianApproval(form.GuardianApproved);
+        student.SetGuardianApproval(form.GuardianApproved, user.UserId.GetValueOrDefault(), clock.UtcNow);
         var queued = approvedNow && await access.StageOnApprovalAsync(student.Id, student.UserId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

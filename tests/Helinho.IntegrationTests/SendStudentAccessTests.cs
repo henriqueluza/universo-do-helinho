@@ -80,7 +80,7 @@ public class SendStudentAccessTests(PostgresFixture postgres) : IAsyncLifetime
             student.SetGuardianEmail(guardianEmail);
         }
 
-        student.SetGuardianApproval(approved);
+        student.SetGuardianApproval(approved, Guid.NewGuid(), DateTimeOffset.UtcNow);
         db.Students.Add(student);
         return student.Id;
     }
@@ -196,7 +196,7 @@ public class SendStudentAccessTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task<Guid> ApproveAsync(Guid studentId)
     {
         await using var db = NewContext(AdminA);
-        (await db.Students.SingleAsync(s => s.Id == studentId, Ct)).SetGuardianApproval(true);
+        (await db.Students.SingleAsync(s => s.Id == studentId, Ct)).SetGuardianApproval(true, Guid.NewGuid(), DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(Ct);
         return studentId;
     }

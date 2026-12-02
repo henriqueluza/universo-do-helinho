@@ -636,6 +636,12 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                     b.Property<bool>("GuardianApproved")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("GuardianApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GuardianApprovedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("GuardianEmail")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");

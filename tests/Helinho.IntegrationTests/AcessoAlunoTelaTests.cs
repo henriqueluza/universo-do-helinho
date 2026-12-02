@@ -95,7 +95,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
                 student.SetGuardianEmail(guardianEmail);
             }
 
-            student.SetGuardianApproval(approved);
+            student.SetGuardianApproval(approved, Guid.NewGuid(), DateTimeOffset.UtcNow);
             db.Students.Add(student);
             return student.Id;
         }

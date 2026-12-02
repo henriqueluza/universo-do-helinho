@@ -70,6 +70,9 @@ public class ContratoV301126SchemaTests(PostgresFixture postgres)
         await migrator.MigrateAsync(cancellationToken: Ct);
 
         Assert.Equal(["", ""], await db.InventoryItems.Select(i => i.Slot).ToListAsync(Ct));
+        // Aprovado antes do registro (#425): quem e quando ficam nulos.
+        Assert.Equal<(bool, Guid?, DateTimeOffset?)>((true, null, null), await db.Students.IgnoreQueryFilters().Where(s => s.Id == studentId)
+            .Select(s => new ValueTuple<bool, Guid?, DateTimeOffset?>(s.GuardianApproved, s.GuardianApprovedBy, s.GuardianApprovedAt)).SingleAsync(Ct));
         db.InventoryItems.AddRange(
             new InventoryItem(studentId, "acess-03", "Óculos redondos", "acessorio", "olhos"),
             new InventoryItem(studentId, "acess-04", "Cordão", "acessorio", "pescoco"));
@@ -84,12 +87,16 @@ public class ContratoV301126SchemaTests(PostgresFixture postgres)
         var unit = new Unit("Unidade Sintética");
         var user = new AppUser { UserName = "aluno-sintetico", UnitId = unit.Id };
         db.AddRange(unit, user); // o Add gera o Id do usuário
-        var student = new Student(
-            user.Id, unit.Id, "P-0001", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
-            new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
-        db.Add(student);
         await db.SaveChangesAsync(Ct);
-        return student.Id;
+        // SQL com as colunas da época: o modelo atual tem colunas de migrações posteriores (#425). Aluno já aprovado.
+        var studentId = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Students" ("Id", "UserId", "UnitId", "Enrollment", "FullName", "Rg", "Cpf", "Address", "BirthDate",
+              "GuardianName", "ClassName", "GuardianApproved", "Avatar", "Xp")
+            VALUES ({studentId}, {user.Id}, {unit.Id}, 'P-0001', 'Aluno Fictício', '00.000.000-0', '000.000.000-00', 'Rua Sintética, 1',
+              {new DateOnly(2016, 1, 1)}, 'Responsável Fictício', '5A', TRUE, '', 0)
+            """, Ct);
+        return studentId;
     }
 
     [Fact]

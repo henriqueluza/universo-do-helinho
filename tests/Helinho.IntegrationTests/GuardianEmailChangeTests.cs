@@ -29,7 +29,7 @@ public class GuardianEmailChangeTests(PostgresFixture postgres) : IAsyncLifetime
     private sealed record Admin(Guid? UnitId) : ICurrentUser
     {
         public bool IsAuthenticated => true;
-        public Guid? UserId => null;
+        public Guid? UserId { get; } = Guid.NewGuid();
         public bool IsInRole(string role) => role == RoleNames.Admin;
     }
 
@@ -78,7 +78,7 @@ public class GuardianEmailChangeTests(PostgresFixture postgres) : IAsyncLifetime
     {
         _clock.UtcNow = _clock.UtcNow.AddMinutes(5);
         await using var db = NewContext();
-        return Assert.IsType<SaveStudentResult>(await SaveStudent.UpdateAsync(db, _clock, Requests(db), studentId, Form(guardianEmail), Ct));
+        return Assert.IsType<SaveStudentResult>(await SaveStudent.UpdateAsync(db, new Admin(_unit.Id), _clock, Requests(db), studentId, Form(guardianEmail), Ct));
     }
 
     private async Task<Snapshot> ReadAsync(Guid studentId)
