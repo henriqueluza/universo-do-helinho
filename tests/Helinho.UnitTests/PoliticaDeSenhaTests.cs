@@ -27,6 +27,8 @@ public class PoliticaDeSenhaTests
     [InlineData("password")]
     [InlineData("PassWord")] // sem diferenciar maiúsculas
     [InlineData("12345678")]
+    [InlineData("123456789")] // do topo da fonte, com 8 ou mais caracteres
+    [InlineData("iloveyou")]
     [InlineData(" baseball ")] // sem os espaços das pontas
     public void Senha_comum_e_recusada(string senha) =>
         Assert.Equal([PoliticaDeSenha.TooCommon], PoliticaDeSenhaValidator.Recusas(senha, []));
