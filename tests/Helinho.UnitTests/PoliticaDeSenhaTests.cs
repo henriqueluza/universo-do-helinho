@@ -1,61 +1,38 @@
 using Helinho.Application.Identidade;
 using Helinho.Infrastructure.Identidade;
+using Helinho.Infrastructure.Persistence;
 using Helinho.Infrastructure.Seeding;
 using Microsoft.Extensions.Configuration;
 
 namespace Helinho.UnitTests;
 
-/// <summary>Política de senha (#369, ADR-0007 §3, ASVS 5.0 6.2). Só senhas sintéticas.</summary>
+/// <summary>Política de senha (#369, ADR-0007 §3, ASVS 5.0 6.2.1 e 6.2.5). Só senhas sintéticas.</summary>
 public class PoliticaDeSenhaTests
 {
     [Theory]
-    [InlineData("cavalo bateria grampo")] // frase sem maiúscula, dígito nem símbolo
-    [InlineData("abcdefgh-sintetica")]
-    [InlineData("ÁrvoreÚmida")]
-    public void Senha_sem_composicao_e_aceita(string senha) =>
-        Assert.Empty(PoliticaDeSenhaValidator.Recusas(senha, ["aluno01", "aluno01@helinho.example", "2026001"]));
+    [InlineData("cavalo bateria grampo", true)] // frase sem maiúscula, dígito nem símbolo
+    [InlineData("abcdefgh", true)]
+    [InlineData("abcdefg", false)]
+    [InlineData("Ab1!xy", false)] // aceita pela política antiga
+    public void Minimo_e_8_sem_regra_de_composicao(string senha, bool dentro) =>
+        Assert.Equal(dentro, PoliticaDeSenhaValidator.DentroDaPolitica(senha));
 
     [Fact]
-    public void Maximo_e_64_caracteres()
+    public async Task Maximo_e_64_caracteres()
     {
-        Assert.Empty(PoliticaDeSenhaValidator.Recusas(new string('k', PoliticaDeSenha.MaxLength), []));
-        Assert.Equal([PoliticaDeSenha.TooLong], PoliticaDeSenhaValidator.Recusas(new string('k', PoliticaDeSenha.MaxLength + 1), []));
-    }
+        var validator = new PoliticaDeSenhaValidator();
 
-    [Theory]
-    [InlineData("password")]
-    [InlineData("PassWord")] // sem diferenciar maiúsculas
-    [InlineData("12345678")]
-    [InlineData(" baseball ")]
-    public void Senha_comum_e_recusada(string senha) =>
-        Assert.Equal([PoliticaDeSenha.TooCommon], PoliticaDeSenhaValidator.Recusas(senha, []));
+        var no64 = await validator.ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength));
+        var no65 = await validator.ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength + 1));
 
-    [Theory]
-    [InlineData("Aluno.Ficticio")] // usuário
-    [InlineData("20269999")] // matrícula
-    [InlineData("RESPONSAVEL@example.org ")] // e-mail
-    public void Senha_igual_a_dado_da_conta_e_recusada(string senha) =>
-        Assert.Equal(
-            [PoliticaDeSenha.SameAsAccount],
-            PoliticaDeSenhaValidator.Recusas(senha, ["aluno.ficticio", null, "20269999", "responsavel@example.org"]));
-
-    [Fact]
-    public void Lista_embutida_tem_a_fonte_citada_e_mais_de_mil_senhas_todas_recusadas()
-    {
-        using var stream = typeof(PoliticaDeSenhaValidator).Assembly.GetManifestResourceStream("senhas-comuns.txt");
-        Assert.NotNull(stream);
-        var linhas = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Contains(linhas, l => l.StartsWith('#') && l.Contains("SecLists", StringComparison.Ordinal));
-        var senhas = linhas.Where(l => !l.StartsWith('#')).SelectMany(l => l.Split(' ')).ToList();
-
-        Assert.True(senhas.Count >= 1000, $"A lista tem {senhas.Count} senhas.");
-        Assert.All(senhas, s => Assert.Contains(PoliticaDeSenha.TooCommon, PoliticaDeSenhaValidator.Recusas(s, [])));
+        Assert.True(no64.Succeeded);
+        Assert.Equal(PoliticaDeSenha.TooLong, Assert.Single(no65.Errors).Code);
+        Assert.False(PoliticaDeSenhaValidator.DentroDaPolitica(new string('k', PoliticaDeSenha.MaxLength + 1)));
     }
 
     [Theory]
     [InlineData(PeopleSeeder.PasswordVariable, "curta1", "")]
-    [InlineData(PeopleSeeder.PasswordVariable, "password1", "")]
-    [InlineData(PeopleSeeder.StudentPasswordVariable, "Seed-Sintetica-Longa-1", "football")]
+    [InlineData(PeopleSeeder.StudentPasswordVariable, "Seed-Sintetica-Longa-1", "curta2")]
     public async Task Seed_recusa_senha_fora_da_politica_antes_de_gravar(string variavel, string senha, string senhaAluno)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -69,5 +46,6 @@ public class PoliticaDeSenhaTests
 
         Assert.Contains(variavel, erro.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(senha, erro.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(senhaAluno is "" ? senha : senhaAluno, erro.Message, StringComparison.Ordinal);
     }
 }

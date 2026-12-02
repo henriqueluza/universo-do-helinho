@@ -20,7 +20,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Email\Templates\*" />
-    <EmbeddedResource Include="Identidade\Recursos\senhas-comuns.txt" LogicalName="senhas-comuns.txt" />
   </ItemGroup>
 
 </Project>

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Helinho.Application.Identidade;
-using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -188,44 +187,19 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, SenhaNova)).Response.StatusCode);
     }
 
-    /// <summary>#369: aluno sem senha, com matrícula e e-mail do responsável próprios, e o link de convite dele.</summary>
-    private async Task<(string Matricula, string Link)> AlunoComLinkAsync()
-    {
-        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var tag = Guid.NewGuid().ToString("N")[..10];
-        var user = new AppUser { UserName = $"a{tag}" };
-        Assert.True((await users.CreateAsync(user)).Succeeded);
-        var unit = new Unit($"Unidade {tag}");
-        db.Units.Add(unit);
-        var student = new Student(user.Id, unit.Id, $"MAT{tag}", "Aluno Sintético", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
-            new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 10));
-        student.SetGuardianEmail($"r{tag}@example.org");
-        db.Students.Add(student);
-        await db.SaveChangesAsync(Ct);
-        var token = await users.GenerateUserTokenAsync(user, LinkDeAcesso.ProvedorConvite, LinkDeAcesso.Finalidade);
-        return ($"MAT{tag}", LinkDeAcesso.Montar(user.Id, token));
-    }
-
     [Fact]
-    public async Task Politica_da_asvs_recusa_senha_comum_ou_igual_a_conta_em_portugues_e_aceita_frase_sem_composicao()
+    public async Task Politica_da_asvs_aceita_frase_sem_composicao_e_recusa_acima_de_64_em_portugues()
     {
-        var (matricula, link) = await AlunoComLinkAsync();
+        var (_, link, _) = await ContaComLinkAsync();
         using var client = await ClienteAsync("203.0.113.18");
         var (_, formulario) = await AbrirAsync(client, link);
-        var emailDoResponsavel = $"r{matricula[3..]}@example.org";
 
-        var comum = (await EnviarAsync(client, formulario, "Password1")).Html;
-        var igualAMatricula = (await EnviarAsync(client, formulario, matricula.ToLowerInvariant())).Html;
-        var igualAoEmail = (await EnviarAsync(client, formulario, emailDoResponsavel.ToUpperInvariant())).Html;
-        var longa = (await EnviarAsync(client, formulario, new string('k', 65))).Html;
+        var (_, longa) = await EnviarAsync(client, formulario, new string('k', 65));
+        var (_, curta) = await EnviarAsync(client, formulario, "Ab1!xyz");
 
         Assert.Contains("De 8 a 64 caracteres, sem exigência de número ou símbolo", formulario);
-        Assert.Contains("<a href=\"#Input_Password\">Esta senha é muito comum e fácil de adivinhar. Escolha outra.</a>", comum);
-        Assert.All(new[] { igualAMatricula, igualAoEmail }, html => Assert.Contains(
-            "<a href=\"#Input_Password\">A senha não pode ser igual ao usuário, à matrícula ou ao e-mail da conta.</a>", html));
         Assert.Contains("<a href=\"#Input_Password\">A senha pode ter até 64 caracteres.</a>", longa);
+        Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 8 caracteres.</a>", curta);
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
     }
 
