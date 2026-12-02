@@ -23,6 +23,9 @@ public sealed class PedidoModel(GetAiDraftJob getJob, ReviewAiDrafts review, ICl
     /// <summary>Recarrega sozinha por 2 minutos; depois disso fica só o link "Atualizar".</summary>
     public bool AutoRefresh => InProgress && clock.UtcNow - Job.CreatedAt < IaTexto.PollFor;
 
+    /// <summary>Segundos que ainda faltam dos 2 minutos de acompanhamento, contados do pedido (o JavaScript usa para parar).</summary>
+    public int PollSecondsLeft => (int)Math.Max(0, (IaTexto.PollFor - (clock.UtcNow - Job.CreatedAt)).TotalSeconds);
+
     public bool Slow => InProgress && !AutoRefresh;
 
     /// <summary>Resultado da última decisão (aprovar, descartar ou editar), mostrado uma vez depois do redirecionamento.</summary>
@@ -34,6 +37,27 @@ public sealed class PedidoModel(GetAiDraftJob getJob, ReviewAiDrafts review, ICl
     public string? NoticeKind { get; set; }
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => LoadAsync(ct);
+
+    /// <summary>Acompanhamento com JavaScript (ADR-0004 §15): só estado e contadores, sem texto gerado.</summary>
+    public async Task<IActionResult> OnGetStatusAsync(CancellationToken ct)
+    {
+        var result = await LoadAsync(ct);
+        if (result is not PageResult)
+        {
+            return result;
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return new JsonResult(new
+        {
+            status = Job.Status.ToString(),
+            final = !InProgress,
+            generated = Job.GeneratedCount,
+            valid = Job.ValidCount,
+            invalid = Job.InvalidCount,
+            duplicate = Job.DuplicateCount,
+        });
+    }
 
     public async Task<IActionResult> OnPostAprovarAsync(Guid id, CancellationToken ct) =>
         await OutsideThisRequestAsync(id, ct) ?? Decided(await review.ApproveAsync(id, ct), "Sugestão aprovada. A questão já pode chegar ao jogo.");
