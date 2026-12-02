@@ -28,7 +28,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 |---|---|
 | `railway_project.this` | Projeto `helinho-<ambiente>`, privado, sem PR deploys, com o ambiente padrão renomeado para `<ambiente>` |
 | `random_password.postgres` | Senha do banco (32 letras e dígitos), gerada no `apply`; fica só no estado e na Railway |
-| `railway_service.postgres` | Serviço `Postgres`, imagem `postgres:17.<minor>`, volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
+| `railway_service.postgres` | Serviço `Postgres`, imagem `postgres:17.<minor>` fixada por digest, volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
 | `railway_variable_collection.postgres` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` |
 | `railway_service.web` | Serviço `helinho-web`: repositório GitHub, branch `main`, Dockerfile da raiz; pre-deploy `tini -- dotnet Helinho.Web.dll migrate` (300 s); healthcheck `/health/ready` (120 s); restart `ON_FAILURE` com 5 tentativas |
 | `railway_service_domain.web` | Domínio `<subdomínio>.up.railway.app` apontando para a porta 8080 |
@@ -73,7 +73,7 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `auto_deploy` | não | não | `terraform.tfvars` | `false` |
 | `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` |
 | `serverless` | não | não | `terraform.tfvars` | `false` |
-| `postgres_imagem` | não | não | `terraform.tfvars` | `postgres:17.12` |
+| `postgres_imagem` | não | não | `terraform.tfvars` | minor + digest (valor completo em `variables.tf`) |
 | `variaveis_web` | não | não | `terraform.tfvars` | tabela abaixo |
 | `brevo_api_key` | só com `Email__Provider = "Brevo"` | sim | `TF_VAR_brevo_api_key`; painel da Brevo | vazio |
 | `brevo_webhook_secret` | não; preenchido, exige 32 caracteres ou mais | sim | `TF_VAR_brevo_webhook_secret`; você gera | vazio (webhook desligado) |
@@ -139,11 +139,21 @@ O `plan` falha, antes de falar com a Railway, quando:
 - `Ai__Provider` é `Anthropic` e falta `ai_api_key` ou `Ai__Model`, ou o modelo contém `latest` (em qualquer caixa e posição);
 - `Email__DailyLimit`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` ou `Ai__DailyGlobalLimit` não é inteiro ou está fora da faixa;
 - uma chave ou segredo tem espaço, quebra de linha ou caractere fora do ASCII visível (erro comum ao colar);
-- `postgres_imagem` não é `postgres:17` ou `postgres:17.<minor>`.
+- `postgres_imagem` não é `postgres:17.<minor>@sha256:<64 hex>` (outra major, ou tag sem digest).
 
 As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`EmailOptions`, PR #211): sem elas o erro só apareceria como deploy derrubado. `Off` e `Fake` nunca exigem chave.
 
 `null` explícito vale o padrão da variável (`nullable = false`) e passa pelas mesmas validações. Só `workspace_id`, `seed_password` e `seed_student_password` aceitam `null`, que neles quer dizer "não definido".
+
+### Atualizar a imagem do PostgreSQL
+
+A imagem é fixada por tag **e** digest: uma tag pode ser republicada e apontar para outra imagem sem mudança no repositório. O digest é o da lista de manifestos (multi-arquitetura), não o de uma plataforma; o provider `railway` 0.6.3 só exige texto não vazio em `source_image` e repassa a referência à API da Railway, que aceita `imagem:tag@sha256:…`.
+
+1. Escolha a minor nova em <https://hub.docker.com/_/postgres> (só 17.x; outra major é Issue própria).
+2. Pegue o digest: `docker buildx imagetools inspect postgres:17.<minor>` e copie a linha `Digest:` do topo (a da lista, não a de `linux/amd64`).
+3. Troque tag e digest **juntos** em `postgres_imagem` (padrão em `variables.tf` e exemplo em `terraform.tfvars.example`).
+
+Trocar a imagem reimplanta o serviço `Postgres`: faça `plan` e confira antes de aplicar. Só o Henrique roda `plan` e `apply`. O primeiro `apply` com digest também confirma que a Railway aceitou a referência.
 
 ## Saídas
 
@@ -258,7 +268,7 @@ Provider `terraform-community-providers/railway` 0.6.3, conferido no código da 
 
 | # | Limitação | Contorno |
 |---|---|---|
-| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço de imagem `postgres:17.<minor>` com volume, declarado aqui |
+| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço de imagem `postgres:17.<minor>:…` com volume, declarado aqui |
 | L2 | Não tem atributo de auto-deploy; conectar o repositório cria o gatilho da branch | Watch pattern que nunca casa (seção acima). Plano B: botão **Disable** de auto-deploy no painel |
 | L3 | `railway_service` não tem `environment_id`: configuração e volume são lidos e gravados só no ambiente padrão do projeto | Um projeto por ambiente, com o ambiente padrão renomeado. `railway_environment` não é usado |
 | L4 | Criar ou mudar `railway_variable_collection`, ou mudar o `railway_service`, **reimplanta** o serviço | Todo `apply` com mudança é um deploy; rode em horário combinado |

@@ -273,3 +273,66 @@ run "nulo_explicito_vale_o_padrao" {
     error_message = "`null` explícito deve cair no padrão, não em erro nem em valor vazio."
   }
 }
+
+run "aceita_imagem_postgres_com_digest" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.13@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  assert {
+    condition     = keys(output.ambientes) == ["homologacao"]
+    error_message = "Imagem com minor 17 e digest de 64 hex deve ser aceita."
+  }
+}
+
+run "recusa_imagem_postgres_sem_digest" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_de_outra_major" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:16.4@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_digest_curto" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12@sha256:000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_digest_maiusculo" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12@sha256:ABCDEF0000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_sem_minor" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
