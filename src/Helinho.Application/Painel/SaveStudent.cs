@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Administradores;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,12 @@ public sealed record SaveStudentResult(Guid? StudentId, IReadOnlyDictionary<stri
     public bool GuardianEmailChanged { get; init; }
 }
 
+/// <summary>
+/// Registro da aprovação do responsável para a ficha (LGPD, ADR-0007). <see cref="ApprovedAt"/> nulo = aprovado antes do registro;
+/// <see cref="AdminName"/> nulo com data = a conta do administrador não existe mais.
+/// </summary>
+public sealed record GuardianApprovalRecord(string? AdminName, DateTimeOffset? ApprovedAt);
+
 /// <summary>Cadastro e edição de aluno pelo administrador, sempre na unidade dele (filtro global de <c>Student</c>).</summary>
 public static class SaveStudent
 {
@@ -32,6 +39,26 @@ public static class SaveStudent
         await db.Students.Where(s => s.Id == id)
             .Select(s => new StudentForm(s.FullName, s.Rg, s.Cpf, s.Address, s.BirthDate, s.GuardianName, s.GuardianEmail, s.ClassName, s.GuardianApproved))
             .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>Quem marcou a aprovação e quando; <c>null</c> se o aluno não está aprovado ou não existe na unidade do usuário.</summary>
+    public static async Task<GuardianApprovalRecord?> ApprovalAsync(
+        IAppDbContext db, IAdminAccountGateway admins, Guid id, CancellationToken cancellationToken)
+    {
+        var approval = await db.Students.Where(s => s.Id == id && s.GuardianApproved)
+            .Select(s => new { s.GuardianApprovedBy, s.GuardianApprovedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (approval is null)
+        {
+            return null;
+        }
+
+        if (approval is not { GuardianApprovedBy: { } adminId, GuardianApprovedAt: { } at })
+        {
+            return new GuardianApprovalRecord(null, null);
+        }
+
+        return new GuardianApprovalRecord((await admins.FindAdminAsync(adminId, cancellationToken))?.UserName, at);
+    }
 
     public static async Task<string?> UnitNameAsync(IAppDbContext db, ICurrentUser user, CancellationToken cancellationToken) =>
         user.UnitId is { } unitId
