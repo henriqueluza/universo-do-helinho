@@ -306,8 +306,8 @@ const calmo = () => reduz.matches;
   const dica = maker.querySelector('[data-ready-hint]');
   const temas = maker.querySelectorAll('.theme-pick input[data-k]');
   const campos = maker.querySelectorAll('[data-bind]');
-  // O textarea guarda \n, mas o envio vira \r\n e o servidor corta e valida contando assim.
-  const comoEnviado = (s) => s.replace(/\r?\n/g, '\r\n');
+  // O envio manda \r\n, mas o servidor normaliza para \n (Issue #218) e conta a quebra como 1, como o maxlength.
+  const comoEnviado = (s) => s.replace(/\r\n/g, '\n');
   const valor = (chave) => comoEnviado([...campos].find((c) => c.dataset.bind === chave)?.value.trim() ?? '');
   const show = (k, v) => maker.querySelectorAll(`[data-show="${k}"]`).forEach((el) => {
     const max = Number(el.dataset.max);
