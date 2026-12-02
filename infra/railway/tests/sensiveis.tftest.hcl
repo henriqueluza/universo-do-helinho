@@ -4,17 +4,10 @@ mock_provider "railway" {
   # Ids e domínio gerados já no `plan`: as saídas ficam conhecidas e podem ser varridas.
   override_during = plan
   mock_resource "railway_project" {
-    defaults = {
-      id                  = "00000000-0000-4000-8000-000000000001"
-      default_environment = { id = "00000000-0000-4000-8000-000000000002", name = "homologacao" }
-    }
+    defaults = { id = "00000000-0000-4000-8000-000000000001", default_environment = { id = "00000000-0000-4000-8000-000000000002" } }
   }
-  mock_resource "railway_service" {
-    defaults = { id = "00000000-0000-4000-8000-000000000003" }
-  }
-  mock_resource "railway_service_domain" {
-    defaults = { domain = "helinho-homologacao.up.railway.app" }
-  }
+  mock_resource "railway_service" { defaults = { id = "00000000-0000-4000-8000-000000000003" } }
+  mock_resource "railway_service_domain" { defaults = { domain = "helinho-homologacao.up.railway.app" } }
 }
 mock_provider "random" {}
 
