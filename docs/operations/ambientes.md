@@ -30,7 +30,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` com volume `postgres-dados`) |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`) |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
