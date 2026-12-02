@@ -155,6 +155,43 @@ public class DashboardHeatmapFeedTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.All(r.Events, e => Assert.DoesNotContain(' ', e.FirstName));
     }
 
+    /// <summary>
+    /// #203 (B1): o primeiro nome é cortado no banco e o sobrenome não pode vazar com nenhum separador Unicode
+    /// (o domínio só apara as pontas). Cada nome fica na sua unidade para o limite de 5 itens não esconder casos.
+    /// </summary>
+    [Theory]
+    [InlineData("Dara")]
+    [InlineData("Dara\u00A0Souza")]
+    [InlineData("Dara\nSouza")]
+    [InlineData("Dara  Souza")]
+    [InlineData("Dara\u3000Souza")]
+    [InlineData("Dara\u2003Souza")]
+    [InlineData("Dara\u202FSouza")]
+    [InlineData("Dara\u000BSouza")]
+    [InlineData("Dara\u000CSouza")]
+    [InlineData("Dara\u2028Souza")]
+    public async Task Feed_corta_o_primeiro_nome_em_qualquer_separador_Unicode(string fullName)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var unit = new Unit($"Unidade {Guid.NewGuid():N}");
+        await using (var db = NewContext(new FakeUser(RoleNames.Master, null)))
+        {
+            var user = new AppUser { UserName = $"sep{Guid.NewGuid():N}", Email = $"sep{Guid.NewGuid():N}@exemplo.test" };
+            db.Users.Add(user);
+            db.Units.Add(unit);
+            var student = NewStudent(user.Id, unit.Id, fullName, new DateOnly(2019, 3, 1));
+            var badge = new Badge($"sep-{Guid.NewGuid():N}", "Selo", "");
+            db.Students.Add(student);
+            db.Badges.Add(badge);
+            db.StudentBadges.Add(new StudentBadge(student.Id, badge.Id, At(10, 19)));
+            await db.SaveChangesAsync(ct);
+        }
+
+        var feed = await FeedAsync(RoleNames.Master, null, Week with { UnitId = unit.Id });
+
+        Assert.Equal(["Dara"], feed.Events.Select(e => e.FirstName));
+    }
+
     /// <summary>T1 do ADR-0001: contexto aberto como Master (filtro global sem restringir); só o escopo de Application separa as unidades.</summary>
     [Fact]
     public async Task Escopo_de_unidade_em_Application_vale_sem_o_filtro_global()

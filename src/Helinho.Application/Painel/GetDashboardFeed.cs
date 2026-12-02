@@ -45,9 +45,10 @@ public static class GetDashboardFeed
         var since = now.AddHours(-WindowHours);
         var students = from s in GetDashboard.ScopedStudents(db, user, query, DateOnly.FromDateTime(BrasiliaTime.ToLocal(now)))
                        join u in db.Units on s.UnitId equals u.Id
-                       // PROPOSTA (a validar com a contratante): primeiro nome = até o primeiro espaço, tab, quebra de linha ou espaço
-                       // não separável (o domínio já apara as pontas).
-                       let name = s.FullName.Replace("\t", " ").Replace("\r", " ").Replace("\n", " ").Replace("\u00A0", " ")
+                       // PROPOSTA (a validar com a contratante): primeiro nome = até o primeiro separador. Os separadores são a
+                       // lista Unicode White_Space (a mesma de char.IsWhiteSpace), trocada por espaço no banco: o Npgsql não traduz
+                       // um laço nem Regex.Match, então a lista é explícita. O domínio só apara as pontas do nome.
+                       let name = s.FullName.Replace("\t", " ").Replace("\n", " ").Replace("\u000B", " ").Replace("\u000C", " ").Replace("\r", " ").Replace("\u0085", " ").Replace("\u00A0", " ").Replace("\u1680", " ").Replace("\u2000", " ").Replace("\u2001", " ").Replace("\u2002", " ").Replace("\u2003", " ").Replace("\u2004", " ").Replace("\u2005", " ").Replace("\u2006", " ").Replace("\u2007", " ").Replace("\u2008", " ").Replace("\u2009", " ").Replace("\u200A", " ").Replace("\u2028", " ").Replace("\u2029", " ").Replace("\u202F", " ").Replace("\u205F", " ").Replace("\u3000", " ")
 #pragma warning disable CA1847, CA1866 // o Npgsql não traduz as sobrecargas de char (InvalidCastException no GET do Painel)
                        let firstName = name.Contains(" ") ? name.Substring(0, name.IndexOf(" ")) : name
 #pragma warning restore CA1847, CA1866
