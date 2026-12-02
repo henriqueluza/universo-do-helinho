@@ -216,7 +216,9 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         user.PasswordHash = users.PasswordHasher.HashPassword(user, Antiga); // como uma senha gravada antes do #369
         Assert.True((await users.UpdateAsync(user)).Succeeded);
 
-        Assert.False((await users.AddPasswordAsync(new AppUser { UserName = $"{nome}x" }, Antiga)).Succeeded);
+        var curta = await users.CreateAsync(new AppUser { UserName = $"{nome}x" }, "abcdefg");
+        Assert.Equal(["PasswordTooShort"], curta.Errors.Select(e => e.Code));
+        Assert.True((await users.CreateAsync(new AppUser { UserName = $"{nome}y" }, "abcdefgh")).Succeeded);
         Assert.True(await users.CheckPasswordAsync(user, Antiga));
     }
 
