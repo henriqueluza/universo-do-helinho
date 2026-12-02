@@ -82,6 +82,35 @@ public class PainelQuestoesTests(PostgresFixture postgres)
         Assert.Contains("Nenhuma questão cadastrada.", WebUtility.HtmlDecode(await client.GetStringAsync("/Questoes", Ct)));
     }
 
+    // Issue #218: o envio do navegador troca a quebra por \r\n; o limite conta a quebra como 1, como o maxlength.
+    [Fact]
+    public async Task Texto_no_limite_do_maxlength_com_quebra_de_linha_nao_e_recusado()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var client = factory.CreateClientAs(RoleNames.Master);
+        var form = Form(new string('a', 496) + "\r\n" + "bbb", FourOptions, "1");
+        form["Input.Explanation"] = new string('e', 999) + "\r\n" + new string('f', 0);
+
+        var response = await PostAsync(client, "/Questoes/Editar", "/Questoes/Editar", form);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Questions.SingleAsync(Ct);
+        Assert.Equal(new string('a', 496) + "\nbbb", saved.Statement);
+    }
+
+    [Fact]
+    public async Task Texto_acima_do_limite_contando_a_quebra_como_um_continua_recusado()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var client = factory.CreateClientAs(RoleNames.Master);
+
+        var response = await PostAsync(client, "/Questoes/Editar", "/Questoes/Editar", Form(new string('a', 497) + "\r\nbbb", FourOptions, "1"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("O enunciado deve ter até 500 caracteres.", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(Ct)), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Cria_questao_como_rascunho_com_quatro_alternativas_e_uma_correta()
     {
