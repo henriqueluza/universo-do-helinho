@@ -37,6 +37,19 @@ public abstract record JobResult
     {
     }
 
+    /// <summary>
+    /// Todo record não selado tem construtor de cópia <c>protected</c> (o C# não deixa torná-lo privado); a guarda recusa
+    /// em tempo de execução quem não é uma das quatro formas aninhadas (ADR-0003 §6.6).
+    /// </summary>
+    protected JobResult(JobResult original)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        if (GetType().DeclaringType != typeof(JobResult))
+        {
+            throw new InvalidOperationException("JobResult só tem as quatro formas do ADR-0003 §6.6.");
+        }
+    }
+
     public sealed record Succeeded(string? ExternalId = null) : JobResult;
 
     /// <summary>Erro transitório: nova tentativa dentro da política, não antes de <paramref name="NotBefore"/>.</summary>
