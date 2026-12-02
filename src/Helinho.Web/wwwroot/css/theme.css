@@ -234,7 +234,7 @@
   /* barra */
   .meter { height: 12px; border-radius: var(--r-pill); background: oklch(from var(--q, var(--action)) l c h / .18); overflow: hidden; }
   .meter-inline { display: inline-block; width: 120px; vertical-align: middle; }
-  .meter > i { display: block; height: 100%; border-radius: inherit; background: var(--q, var(--action)); box-shadow: inset 0 -3px 0 oklch(0 0 0 / .12); }
+  .meter > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--q, var(--action)); box-shadow: inset 0 -3px 0 oklch(0 0 0 / .12); }
 
   .page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--sp-4); }
   .page-head .sub { color: var(--ink-2); font-weight: 600; margin-top: 6px; max-width: 62ch; }
@@ -817,7 +817,7 @@
   .rank li:nth-child(4) { --k: 3; }
   .rank li:nth-child(5) { --k: 4; }
   .week li { height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; }
-  .week .bar { align-self: end; width: 24px; height: calc(var(--v) * 100%); min-height: 6px; border-radius: 8px 8px 4px 4px; background: oklch(from var(--ink-2) l c h / .22); }
+  .week .bar { align-self: end; width: 24px; height: calc(var(--v, 0) * 100%); min-height: 6px; border-radius: 8px 8px 4px 4px; background: oklch(from var(--ink-2) l c h / .22); }
   .week li.today .bar { background: var(--fundhas-yellow); box-shadow: 0 6px 14px -6px oklch(0.75 0.17 85 / .9); }
   .week small { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-3); }
   .week li.today small { color: var(--ink); }
@@ -964,7 +964,7 @@
   .hit { display: grid; grid-template-columns: 4ch 64px; align-items: center; gap: var(--sp-2); }
   .hit b { font-size: var(--fs-md); font-weight: 800; color: var(--bad-ink); }
   .hit-bar { height: 8px; border-radius: var(--r-pill); background: oklch(from var(--bad) l c h / .16); overflow: hidden; }
-  .hit-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--bad); transform-origin: 0 50%; }
+  .hit-bar i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); border-radius: inherit; background: var(--bad); transform-origin: 0 50%; }
   .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
   .rank li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px var(--sp-3); align-items: center; }
   .rank .pos { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: var(--neutral-bg); color: var(--neutral-ink); font-weight: 900; font-size: var(--fs-sm); }
@@ -973,14 +973,14 @@
   .rk-name small { display: block; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 700; }
   .rank b { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 800; }
   .rk-bar { grid-column: 2 / -1; height: 10px; border-radius: var(--r-pill); background: var(--neutral-bg); overflow: hidden; }
-  .rk-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--data); transform-origin: 0 50%; }
+  .rk-bar i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); border-radius: inherit; background: var(--data); transform-origin: 0 50%; }
   .heat { width: 100%; min-width: 420px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
   .heat th { color: var(--ink-3); font-size: var(--fs-xs); font-weight: 800; padding: 0 4px; }
   .heat thead th { text-align: center; }
   .heat thead td { width: 118px; }
   .heat abbr { text-decoration: none; }
   .heat tbody th { text-align: left; white-space: nowrap; color: var(--ink-2); font-size: var(--fs-sm); }
-  .heat td { height: 52px; padding: 0; border-radius: 10px; background: color-mix(in oklab, var(--data) calc(6% + var(--v) * 94%), var(--stage)); text-align: center; cursor: default; }
+  .heat td { height: 52px; padding: 0; border-radius: 10px; background: color-mix(in oklab, var(--data) calc(6% + var(--v, 0) * 94%), var(--stage)); text-align: center; cursor: default; }
   .heat thead td { background: none; height: auto; }
   /* Número da célula num rótulo --stage/--ink: contraste AA em qualquer intensidade, nos dois temas (B1 da revisão do #187). */
   .heat tbody td > span { font-size: var(--fs-xs); font-weight: 900; padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--stage); color: var(--ink); opacity: 0; }
