@@ -46,8 +46,9 @@ public sealed class SuggestSingleDraft(
         return wait < MaxWait ? wait : MaxWait;
     }
 
-    /// <exception cref="DomainException">Tipo ou faixa indefinidos.</exception>
-    public async Task<SuggestSingleDraftResult> HandleAsync(QuizType quizType, AgeBand ageBand, CancellationToken cancellationToken)
+    /// <param name="subject">Assunto opcional, com as mesmas regras do pedido em lote (<see cref="QuestionDraftRequest.SanitizeSubject"/>).</param>
+    /// <exception cref="DomainException">Tipo ou faixa indefinidos, ou assunto que não serve.</exception>
+    public async Task<SuggestSingleDraftResult> HandleAsync(QuizType quizType, AgeBand ageBand, string? subject, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         if (!settings.IsEnabled)
@@ -60,7 +61,9 @@ public sealed class SuggestSingleDraft(
             return new SuggestSingleDraftResult(SuggestSingleDraftStatus.Forbidden);
         }
 
-        var job = new AiGenerationJob(AiJobKind.Single, quizType, ageBand, 1, null, userId, clock.UtcNow);
+        // Antes de gravar o pedido: assunto recusado não gasta cota.
+        var cleanSubject = QuestionDraftRequest.SanitizeSubject(subject);
+        var job = new AiGenerationJob(AiJobKind.Single, quizType, ageBand, 1, cleanSubject, userId, clock.UtcNow);
         if (await AiQuota.CheckAsync(db, settings, userId, 1, job.CreatedAt, cancellationToken) is { } exceeded)
         {
             return new SuggestSingleDraftResult(SuggestSingleDraftStatus.QuotaExceeded, Quota: exceeded);
@@ -77,7 +80,7 @@ public sealed class SuggestSingleDraft(
         try
         {
             var questions = await QuestionDraftValidator.ListExistingStatementsAsync(db, quizType, ageBand, deadline.Token);
-            var batch = await generator.GenerateAsync(QuestionDraftRequest.Create(quizType, ageBand, 1, null, questions), deadline.Token);
+            var batch = await generator.GenerateAsync(QuestionDraftRequest.Create(quizType, ageBand, 1, cleanSubject, questions), deadline.Token);
             var stored = await QuestionDraftValidator.ListStoredSuggestionStatementsAsync(db, quizType, ageBand, deadline.Token);
             var validation = QuestionDraftValidator.Validate(batch.Drafts, questions.Concat(stored), limit: 1);
             job.Succeed(

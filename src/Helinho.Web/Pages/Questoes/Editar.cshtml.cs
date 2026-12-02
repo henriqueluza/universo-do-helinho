@@ -23,6 +23,10 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
     [BindProperty]
     public bool Substituir { get; set; }
 
+    /// <summary>Assunto opcional do "Sugerir" (ADR-0004 §15). Fica fora de <see cref="Input"/>: não faz parte da questão.</summary>
+    [BindProperty]
+    public string? Subject { get; set; }
+
     /// <summary>O "Sugerir" só existe ao criar e com a IA ligada (ADR-0004 §14).</summary>
     public bool AiEnabled => Id is null && ai.Value.IsEnabled;
 
@@ -75,6 +79,42 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
         }
 
         ModelState.Clear();
+        var wantsJson = Request.Headers.Accept.Any(a => a?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true);
+        var result = await RunSugerirAsync(ct);
+        if (result is not null)
+        {
+            return result;
+        }
+
+        return wantsJson ? SugerirJson() : Page();
+    }
+
+    /// <summary>Resposta JSON do "Sugerir" com JavaScript: o estado e, só quando preenchido, os campos. Nunca em cache.</summary>
+    private JsonResult SugerirJson()
+    {
+        Response.Headers.CacheControl = "no-store";
+        var filled = AiState == AiState.Filled;
+        return new JsonResult(new
+        {
+            state = AiState.ToString(),
+            message = AiMessage,
+            errors = ModelState.Where(e => e.Value!.Errors.Count > 0).Select(e => e.Value!.Errors[0].ErrorMessage).ToArray(),
+            aiJobId = filled ? AiJobId : null,
+            draft = filled
+                ? new
+                {
+                    statement = Input.Statement,
+                    explanation = Input.Explanation,
+                    options = new[] { Input.OptionA, Input.OptionB, Input.OptionC, Input.OptionD },
+                    correct = Input.Correct,
+                }
+                : null,
+        });
+    }
+
+    /// <returns>Um resultado que encerra a requisição (404/403), ou <c>null</c> para seguir com o estado preenchido.</returns>
+    private async Task<IActionResult?> RunSugerirAsync(CancellationToken ct)
+    {
         if (Input.QuizType is null || Input.AgeBand is null)
         {
             if (Input.QuizType is null)
@@ -87,16 +127,28 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
                 ModelState.AddModelError("Input.AgeBand", "Escolha a faixa etária para pedir a sugestão.");
             }
 
-            return Page();
+            return null;
         }
 
         if (HasText() && !Substituir)
         {
             AiState = AiState.Confirm;
-            return Page();
+            return null;
         }
 
-        var result = await suggest.HandleAsync(Input.QuizType.Value, Input.AgeBand.Value, ct);
+        SuggestSingleDraftResult result;
+        try
+        {
+            result = await suggest.HandleAsync(Input.QuizType.Value, Input.AgeBand.Value, Subject, ct);
+        }
+        catch (DomainException e)
+        {
+            // Assunto recusado (longo, com cara de contato ou documento): a mensagem não repete o que foi digitado.
+            AiState = AiState.Failed;
+            AiMessage = e.Message;
+            return null;
+        }
+
         switch (result)
         {
             case { Status: SuggestSingleDraftStatus.Disabled }:
@@ -120,7 +172,7 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
                 break;
         }
 
-        return Page();
+        return null;
     }
 
     private bool HasText() =>

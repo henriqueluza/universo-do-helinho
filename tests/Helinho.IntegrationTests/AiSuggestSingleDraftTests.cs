@@ -82,7 +82,7 @@ public class AiSuggestSingleDraftTests(PostgresFixture postgres)
         await db.SaveChangesAsync(Ct);
         var generator = new StubGenerator(Draft("  Qual é a sugestão avulsa sintética? "));
 
-        var result = await UseCase(db, generator, Ana, RoleNames.Master).HandleAsync(QuizType.Esportivo, AgeBand.Age8To10, Ct);
+        var result = await UseCase(db, generator, Ana, RoleNames.Master).HandleAsync(QuizType.Esportivo, AgeBand.Age8To10, null, Ct);
 
         await using var read = NewContext();
         var job = await read.AiGenerationJobs.AsNoTracking().SingleAsync(Ct);
@@ -105,14 +105,14 @@ public class AiSuggestSingleDraftTests(PostgresFixture postgres)
         var generator = new FakeQuestionDraftGenerator(Options.Create(new FakeAiOptions()));
         var stub = new StubGenerator(Draft("Qual é a sugestão que não deve ser pedida?"));
 
-        var off = await UseCase(db, stub, Ana, provider: AiOptions.Off).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var student = await UseCase(db, stub, Ana, RoleNames.Student).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        await Assert.ThrowsAsync<DomainException>(() => UseCase(db, stub, Ana).HandleAsync((QuizType)99, AgeBand.Age6To7, Ct));
-        var first = await UseCase(db, generator, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
+        var off = await UseCase(db, stub, Ana, provider: AiOptions.Off).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var student = await UseCase(db, stub, Ana, RoleNames.Student).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        await Assert.ThrowsAsync<DomainException>(() => UseCase(db, stub, Ana).HandleAsync((QuizType)99, AgeBand.Age6To7, null, Ct));
+        var first = await UseCase(db, generator, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
         _clock.UtcNow = T0.AddMinutes(1);
-        var second = await UseCase(db, generator, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var third = await UseCase(db, stub, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var overGlobal = await UseCase(db, stub, Bia, global: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct); // o teto de todos conta os avulsos da Ana
+        var second = await UseCase(db, generator, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var third = await UseCase(db, stub, Ana, perAdmin: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var overGlobal = await UseCase(db, stub, Bia, global: 2).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct); // o teto de todos conta os avulsos da Ana
 
         Assert.Equal(
             [SuggestSingleDraftStatus.Disabled, SuggestSingleDraftStatus.Forbidden, SuggestSingleDraftStatus.Suggested, SuggestSingleDraftStatus.Suggested, SuggestSingleDraftStatus.QuotaExceeded],
@@ -132,8 +132,8 @@ public class AiSuggestSingleDraftTests(PostgresFixture postgres)
     {
         await using var db = await MigratedAsync();
 
-        var result = await UseCase(db, new StubGenerator(failure: failure), Ana, perAdmin: 1, timeoutSeconds: failure is null ? 1 : 90).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var next = await UseCase(db, new StubGenerator(Draft("Qual é a próxima sugestão sintética?")), Ana, perAdmin: 1).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
+        var result = await UseCase(db, new StubGenerator(failure: failure), Ana, perAdmin: 1, timeoutSeconds: failure is null ? 1 : 90).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var next = await UseCase(db, new StubGenerator(Draft("Qual é a próxima sugestão sintética?")), Ana, perAdmin: 1).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
 
         await using var read = NewContext();
         var job = await read.AiGenerationJobs.AsNoTracking().SingleAsync(Ct);
@@ -155,7 +155,7 @@ public class AiSuggestSingleDraftTests(PostgresFixture postgres)
         db.Questions.Add(new Question(QuizType.Cultural, AgeBand.Age6To7, "Qual é a questão sintética já existente?", "Explicação.", [("A", true), ("B", false), ("C", false), ("D", false)]));
         await db.SaveChangesAsync(Ct);
 
-        var result = await UseCase(db, new StubGenerator(Draft(statement)), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
+        var result = await UseCase(db, new StubGenerator(Draft(statement)), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
 
         var job = await db.AiGenerationJobs.AsNoTracking().SingleAsync(Ct);
         Assert.Equal((SuggestSingleDraftStatus.Rejected, null), (result.Status, result.Draft));
@@ -166,9 +166,9 @@ public class AiSuggestSingleDraftTests(PostgresFixture postgres)
     public async Task Ao_salvar_so_o_pedido_avulso_do_mesmo_usuario_concluido_e_recente_da_origem_IA_a_questao()
     {
         await using var db = await MigratedAsync();
-        var suggested = await UseCase(db, new StubGenerator(Draft("Qual é a sugestão avulsa sintética?")), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var failed = await UseCase(db, new StubGenerator(failure: QuestionDraftFailure.Refused), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
-        var rejected = await UseCase(db, new StubGenerator(Draft("Qual é o <b>rascunho</b> sintético recusado?")), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, Ct);
+        var suggested = await UseCase(db, new StubGenerator(Draft("Qual é a sugestão avulsa sintética?")), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var failed = await UseCase(db, new StubGenerator(failure: QuestionDraftFailure.Refused), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
+        var rejected = await UseCase(db, new StubGenerator(Draft("Qual é o <b>rascunho</b> sintético recusado?")), Ana).HandleAsync(QuizType.Cultural, AgeBand.Age6To7, null, Ct);
         Assert.Equal(SuggestSingleDraftStatus.Rejected, rejected.Status); // concluído, mas sem sugestão válida
         var batch = new AiGenerationJob(AiJobKind.Batch, QuizType.Cultural, AgeBand.Age6To7, 1, null, Ana, T0);
         batch.Succeed(new AiJobUsage("Fake", "fake-v1", "gerar-questoes.v1", 1, 1, TimeSpan.Zero), new AiJobCounts(1, 1, 0, 0), T0);
