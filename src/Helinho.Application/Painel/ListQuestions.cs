@@ -48,11 +48,20 @@ public static class ListQuestions
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
         var page = Math.Clamp(query.Page, 1, totalPages);
 
+        var editedSuggestions = db.AiQuestionSuggestions.Where(s => s.Status == AiSuggestionStatus.Edited);
         var rows = await questions
             .OrderBy(q => q.QuizType).ThenBy(q => q.AgeBand).ThenBy(q => q.Statement).ThenBy(q => q.Id)
             .Skip((page - 1) * PageSize).Take(PageSize)
-            .Select(q => new { q.Id, q.Statement, q.QuizType, q.AgeBand, q.Status, q.Origin, Edited = q.AiEditedAt != null
-                    || db.AiQuestionSuggestions.Any(s => s.QuestionId == q.Id && s.Status == AiSuggestionStatus.Edited) })
+            .Select(q => new
+            {
+                q.Id,
+                q.Statement,
+                q.QuizType,
+                q.AgeBand,
+                q.Status,
+                q.Origin,
+                Edited = q.AiEditedAt != null || editedSuggestions.Any(s => s.QuestionId == q.Id),
+            })
             .ToListAsync(cancellationToken);
 
         var items = rows.Select(r => new QuestionRow(r.Id, Summarize(r.Statement), r.QuizType, r.AgeBand, r.Status, r.Origin, r.Edited)).ToList();

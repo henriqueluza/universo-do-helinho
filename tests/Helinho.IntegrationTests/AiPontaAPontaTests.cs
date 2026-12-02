@@ -175,7 +175,7 @@ public partial class AiPontaAPontaTests(PostgresFixture postgres, AiHostDeTeste 
         list = await PageAsync(admin, "/Questoes?origem=Ai");
         Assert.Equal(3, Regex.Count(list, "<span class=\"tag tag-ai\">"));
         Assert.DoesNotContain("ia-pendentes", list, StringComparison.Ordinal);
-        Assert.DoesNotContain("· editada", list, StringComparison.Ordinal); // editar na entrada não é edição posterior (ADR §9.4)
+        Assert.Equal(1, Regex.Count(list, "IA · editada")); // só a questão da sugestão editada na revisão leva a marca (decisão IA-3, ADR-0007); as aprovadas direto não
 
         // 4. o jogo (contrato inalterado) só serve as 2 aprovadas: nem a editada (rascunho) nem as descartadas
         var first = await RandomAsync(game);
