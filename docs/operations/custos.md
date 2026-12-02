@@ -80,7 +80,7 @@ Faixa: de US$ 6 a US$ 24,50 (web em 1 GB e 0,25 vCPU, banco em 0,5 GB e 0,1 vCPU
 
 - Domínio próprio e DNS (C15): o painel usará um subdomínio do domínio institucional (ADR-0002 §12, Pendências); o DNS fica para 23/11/2026.
 - Brevo (Sprint 3) e provedor de IA (Sprint 4).
-- HCP Terraform ou bucket de estado: o ADR adota estado local (D2, aceita em 22/11/2026), custo zero.
+- Estado do Terraform: Storage Bucket da Railway, um por ambiente (ADR-0008, 01/12/2026), a US$ 0,015 por GB-mês, operações e egress sem cobrança. O estado tem poucos KB: menos de US$ 0,01 por mês. O projeto do estado não tem serviço em execução.
 - Segundo ambiente por PR: PR environments ficam desligados.
 
 ## Como manter o gasto mínimo

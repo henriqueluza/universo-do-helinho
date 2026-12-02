@@ -1,6 +1,6 @@
 # Runbook — homologação na Railway com Terraform
 
-**Para quem:** Henrique, sozinho, na própria máquina (macOS). **Escrito em:** 18/11/2026. **Revisto em:** 19/11/2026, depois da leitura "no papel" (Issue #117), e em 22/11/2026 para a decisão D3 (Issue #226).
+**Para quem:** Henrique, sozinho, na própria máquina (macOS). **Escrito em:** 18/11/2026. **Revisto em:** 19/11/2026, depois da leitura "no papel" (Issue #117), em 22/11/2026 para a decisão D3 (Issue #226) e em 01/12/2026 para o estado remoto (Issue #317, ADR-0008).
 **Descreve:** o Terraform de `infra/railway/` (esqueleto no PR #100; recursos no PR #322, da Issue #107; testes no PR #323; domínio próprio no PR #330; todos já na `main`), o ADR-0002 (`docs/architecture/ADR-0002-hospedagem-railway.md`, PR #101) e o `Dockerfile` da raiz.
 
 > **Nada deste runbook foi executado.** Nenhum agente rodou `plan`, `apply`, criou conta, token ou recurso. Os passos de painel foram conferidos na documentação da Railway em 18 e 19/11/2026 (seção [Fontes](#fontes); as marcas `[F1]`, `[F2]`… apontam para ela). Onde a documentação não dá o nome do botão, o texto diz "o nome pode variar". Onde um comportamento não pôde ser confirmado, o passo traz **Confira:** com o que fazer em cada caso; o índice desses pontos está em [Fatos não confirmados](#fatos-não-confirmados-e-onde-cada-um-é-tratado).
@@ -23,8 +23,8 @@ Só dados sintéticos em homologação. Produção não é ligada por este runbo
 3. **Token:** criar um token de **workspace** em `railway.com/account/tokens` e guardar no gerenciador de senhas. → [2.5](#25-criar-o-token-de-workspace)
 4. **GitHub App:** instalar a app da Railway na conta do GitHub com acesso a `universo-do-helinho`. → [Passo 3](#passo-3--github-app-da-railway-no-repositório)
 5. **Entradas:** copiar `terraform.tfvars.example` para `terraform.tfvars` e descomentar `auto_deploy = true`; `read -rs` de `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` em um terminal só do Terraform. → [Passo 4](#passo-4--terraformtfvars-e-variáveis-de-ambiente)
-6. **Terraform:** `init` → `plan -out` (esperado: `Plan: 7 to add`, nenhum domínio nem TCP proxy no banco, nenhum segredo na tela) → conferir a proteção da `main` → `apply`. → [Passo 5](#passo-5--init-plan-e-apply)
-7. **Estado:** backup cifrado de `infra/railway/terraform.tfstate` logo depois do `apply`. → [5.7](#57-backup-cifrado-do-estado)
+6. **Terraform:** projeto `helinho-estado-homologacao` com um bucket e a chave dele no gerenciador de senhas → `init -migrate-state -backend-config=…` → `plan -out` (esperado: `Plan: 7 to add`, nenhum domínio nem TCP proxy no banco, nenhum segredo na tela) → conferir a proteção da `main` → `apply`. → [Passo 5](#passo-5--init-plan-e-apply)
+7. **Estado:** o estado fica no bucket ([8.9](#89-onde-fica-o-estado-do-terraform)); backup cifrado com `terraform state pull | age` logo depois do `apply`. → [5.7](#57-backup-cifrado-do-estado)
 8. **Wait for CI e primeiro deploy:** logo depois do `apply`, ligar **Wait for CI** no painel ([5.8](#58-ligar-wait-for-ci)). Com `auto_deploy = true` a Railway já publica sozinha; confira que o pre-deploy `migrate` rodou e o deploy ficou ativo (se não houver deploy, `Cmd+K` → **Deploy Latest Commit**). → [Passo 6](#passo-6--primeiro-deploy-e-conferências)
 9. **Conferir:** `/health/ready` responde 200, login no painel com `master@helinho.example`, `POST /api/login` com a matrícula `2026001`. → [6.4](#64-healthready)
 10. **Registrar:** preencher `docs/operations/ambientes.md` e passar a URL da API (já com `/api`) e a credencial sintética ao desenvolvedor Unity. → [Passo 7](#passo-7--url-para-o-desenvolvedor-unity-e-registro-do-ambiente)
@@ -36,6 +36,7 @@ Operação do dia a dia (publicar, rollback, backup, restore, rotação, destrui
 | Variável | Onde pegar | Onde colocar | Segredo? |
 |---|---|---|---|
 | `RAILWAY_TOKEN` | Você cria: `railway.com/account/tokens`, com o workspace da contratante selecionado ([2.5](#25-criar-o-token-de-workspace)) | Gerenciador de senhas. No uso: `read -rs` no terminal do Terraform. Nunca em arquivo, `tfvars`, CI ou chat | sim |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Aba **Credentials** do bucket do projeto `helinho-estado-homologacao` ([5.1](#51-init)). São a chave do bucket do estado, não da AWS | Gerenciador de senhas, entrada "Helinho — bucket do estado (homologação)". No uso: `read -rs` no terminal do Terraform. Nunca em arquivo, `.tfbackend`, CI ou chat. A de produção é outra entrada, de outro bucket | sim |
 | `TF_VAR_seed_password` | Você gera no gerenciador de senhas: mínimo de 16 caracteres (exigido pelo Terraform), recomendado 20 ou mais, com minúscula, maiúscula, dígito e símbolo | Gerenciador de senhas. No uso: `read -rs` no terminal do Terraform. O Terraform a grava na Railway como `HELINHO_SEED_PASSWORD` | sim |
 | `TF_VAR_seed_student_password` | Você gera no gerenciador de senhas, com a mesma regra da anterior e **diferente** dela | Gerenciador de senhas, em outra entrada. No uso: `read -rs` no terminal do Terraform. O Terraform a grava na Railway como `HELINHO_SEED_STUDENT_PASSWORD` | sim |
 | `workspace_id` | Só se o token enxergar mais de um workspace, o que acontece com token de conta. Vem de `railway whoami --json`, no terminal da CLI ([5.5](#55-se-o-apply-falhar-no-meio)) | `infra/railway/terraform.tfvars` | não |
@@ -50,7 +51,7 @@ Operação do dia a dia (publicar, rollback, backup, restore, rotação, destrui
 ## Convenções
 
 - **Dois terminais, nunca misturados.**
-  - **Terminal do Terraform:** onde `RAILWAY_TOKEN`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` estão exportados. Só roda `terraform`, `curl`, `jq` e `age`. **Nunca rode a CLI `railway` nele:** a CLI lê `RAILWAY_TOKEN` como token de **projeto**, e o seu é de workspace [F3].
+  - **Terminal do Terraform:** onde `RAILWAY_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `TF_VAR_seed_password` e `TF_VAR_seed_student_password` estão exportados. Só roda `terraform`, `curl`, `jq` e `age`. **Nunca rode a CLI `railway` nele:** a CLI lê `RAILWAY_TOKEN` como token de **projeto**, e o seu é de workspace [F3].
   - **Terminal da CLI:** aberto à parte, sem `RAILWAY_TOKEN`, autenticado com `railway login`. É usado no [Passo 8](#passo-8--operação) e, se você precisar do id do workspace, no [5.5](#55-se-o-apply-falhar-no-meio).
 - Todos os comandos partem da **raiz do repositório**.
 - `<…>` é marcador: troque pelo seu valor. Nenhum exemplo traz segredo.
@@ -264,6 +265,14 @@ read -rs RAILWAY_TOKEN && export RAILWAY_TOKEN
 ```
 
 ```sh
+read -rs AWS_ACCESS_KEY_ID && export AWS_ACCESS_KEY_ID
+```
+
+```sh
+read -rs AWS_SECRET_ACCESS_KEY && export AWS_SECRET_ACCESS_KEY
+```
+
+```sh
 read -rs TF_VAR_seed_password && export TF_VAR_seed_password
 ```
 
@@ -272,10 +281,12 @@ read -rs TF_VAR_seed_student_password && export TF_VAR_seed_student_password
 ```
 
 ```sh
-echo "token: ${#RAILWAY_TOKEN} caracteres | senha do seed: ${#TF_VAR_seed_password} caracteres | senha do aluno: ${#TF_VAR_seed_student_password} caracteres"
+echo "token: ${#RAILWAY_TOKEN} | bucket: ${#AWS_ACCESS_KEY_ID}/${#AWS_SECRET_ACCESS_KEY} | senha do seed: ${#TF_VAR_seed_password} | senha do aluno: ${#TF_VAR_seed_student_password} caracteres"
 ```
 
-**✔ Confira:** o `echo` mostra só **tamanhos**: o do token maior que zero e o das duas senhas maior ou igual a 16. Nenhum valor aparece na tela.
+**✔ Confira:** o `echo` mostra só **tamanhos**: o do token e os das duas partes da chave do bucket maiores que zero, e o das duas senhas maior ou igual a 16. Nenhum valor aparece na tela.
+
+Os dois `AWS_*` são a chave do bucket do estado de **homologação** ([5.1](#51-init)). Se o seu `~/.aws` tiver perfil configurado, rode também `unset AWS_PROFILE AWS_SESSION_TOKEN` neste terminal, para o Terraform não misturar credenciais.
 
 **Se der errado:**
 
@@ -285,26 +296,50 @@ echo "token: ${#RAILWAY_TOKEN} caracteres | senha do seed: ${#TF_VAR_seed_passwo
 Regras desse terminal: não rode `railway`, não rode `env` nem `set` (imprimem os valores), não compartilhe a tela. Ao terminar o dia:
 
 ```sh
-unset RAILWAY_TOKEN TF_VAR_seed_password TF_VAR_seed_student_password
+unset RAILWAY_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY TF_VAR_seed_password TF_VAR_seed_student_password
 ```
 
 ---
 
 ## Passo 5 — `init`, `plan` e `apply`
 
-Tudo no terminal do Terraform. O estado fica em `infra/railway/terraform.tfstate`, fora do git ([8.9](#89-onde-fica-o-estado-do-terraform)).
+Tudo no terminal do Terraform. O estado fica no bucket de homologação (ADR-0008), nunca no disco nem no git ([8.9](#89-onde-fica-o-estado-do-terraform)).
 
 ### 5.1 `init`
 
+**Antes, uma vez: o bucket do estado** (ADR-0008). Ele fica num projeto próprio, fora do Terraform, para que um `destroy` da homologação não apague o estado junto.
+
+1. No painel da Railway, no workspace da contratante: **New Project** → **Empty Project**, com o nome `helinho-estado-homologacao` (o nome do botão pode variar).
+2. Dentro dele: **Create** → **Bucket** [F23]. Região: a mais próxima de `us-east4` que o painel oferecer (não muda depois de criada [F23]).
+3. Na aba **Credentials** do bucket, copie o nome do bucket, o endpoint e o estilo de URL (virtual-hosted ou path-style). Guarde o **Access Key ID** e o **Secret Access Key** no gerenciador de senhas, na entrada "Helinho — bucket do estado (homologação)", e exporte os dois ([4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)).
+4. Crie a configuração do backend a partir do modelo e preencha `bucket`, `endpoints` e `use_path_style` com o que a aba mostrou:
+
 ```sh
-terraform -chdir=infra/railway init
+cp infra/railway/estado/homologacao.s3.tfbackend.example infra/railway/estado/homologacao.s3.tfbackend
 ```
 
-**✔ Confira:** `Terraform has been successfully initialized!`; os providers instalados são `terraform-community-providers/railway v0.6.3` e `hashicorp/random v3.9.x`; `git status --short infra/railway` continua vazio (o `.terraform.lock.hcl` não mudou).
+```sh
+git status --short infra/railway/estado
+```
+
+**✔ Confira:** o `git status` não lista o `.s3.tfbackend` (o `.gitignore` o ignora). O arquivo não tem chave nem segredo; a chave vive só nas variáveis `AWS_*`.
+
+Agora o `init`. O `-migrate-state` copia para o bucket um `infra/railway/terraform.tfstate` local, se existir de antes do ADR-0008; sem estado local, só inicializa:
+
+```sh
+terraform -chdir=infra/railway init -migrate-state -backend-config=estado/homologacao.s3.tfbackend
+```
+
+Se o Terraform perguntar se deve copiar o estado existente para o backend novo, responda `yes` e siga a conferência da migração ([8.9](#89-onde-fica-o-estado-do-terraform)).
+
+**✔ Confira:** `Successfully configured the backend "s3"!` e `Terraform has been successfully initialized!`; os providers instalados são `terraform-community-providers/railway v0.6.3` e `hashicorp/random v3.9.x`; `git status --short infra/railway` continua vazio (o `.terraform.lock.hcl` não mudou).
 
 **Se der errado:**
 
 - `Unsupported Terraform Core version` → versão errada do Terraform ([2.2](#22-terraform-na-versão-fixada)).
+- O `init` pergunta `bucket` ou `region` → faltou `-backend-config=estado/homologacao.s3.tfbackend`. Interrompa com `Ctrl+C`.
+- `NoCredentialProviders`, `InvalidAccessKeyId` ou `403` → os `AWS_*` não foram exportados neste terminal, ou são de outro bucket.
+- Erro de DNS ou de certificado com o nome do bucket no host → o bucket pede path-style: `use_path_style = true` no `.s3.tfbackend` e repita o `init` com `-reconfigure` no lugar de `-migrate-state`.
 - O lockfile aparece modificado no `git status` → a sua plataforma não está entre as três do lockfile (`linux_amd64`, `darwin_arm64`, `darwin_amd64`). Desfaça com `git checkout -- infra/railway/.terraform.lock.hcl` e abra uma Issue; não commite o lockfile alterado à mão.
 
 ### 5.2 Validar antes de planejar
@@ -375,11 +410,11 @@ O primeiro `plan`, sem estado, provavelmente não fala com a Railway: um token e
 
 **Se der errado:** o ruleset não exige os checks, ou a `main` aceita push direto → **não rode o `apply`** com `auto_deploy = true`. Avise o Henrique.
 
-**Três avisos sobre o estado do Terraform, antes do primeiro `apply`** (decisão D2, aceita em 22/11/2026; o backend remoto fica para antes de produção, Issue #317):
+**Três avisos sobre o estado do Terraform, antes do primeiro `apply`** (ADR-0008, 01/12/2026):
 
-- **O estado é local e guarda segredos em texto:** a senha do banco, as senhas do seed e, quando houver, as chaves da Brevo e da IA. Quem lê `infra/railway/terraform.tfstate`, ou o `terraform.tfstate.backup` que o Terraform deixa ao lado dele, lê tudo isso. Nenhum dos dois vai para o git. O plano salvo (`~/.helinho-infra/*.tfplan`) também guarda os segredos e é apagado depois do `apply`.
-- **Ele fica dentro da pasta de onde você roda o Terraform** (`infra/railway/`, do clone onde você roda), e não em outro lugar.
-- **`git worktree remove` e `git clean -x` nessa pasta apagam o estado sem avisar** (o arquivo é ignorado pelo git, e o `-x` remove os ignorados). Sem o estado o Terraform não conhece o que criou e tentará criar tudo de novo. Rode o `apply` num clone fixo, nunca numa worktree descartável, e faça o backup cifrado do [5.7](#57-backup-cifrado-do-estado) logo depois.
+- **O estado fica no bucket e guarda segredos em texto:** a senha do banco, as senhas do seed e, quando houver, as chaves da Brevo e da IA. O bucket cifra em repouso, mas quem tem a chave dele lê tudo. O plano salvo (`~/.helinho-infra/*.tfplan`) também guarda os segredos e é apagado depois do `apply`. Se algum deles vazar: [8.10](#810-se-o-estado-ou-um-plano-vazar).
+- **O bucket tem lock:** um segundo `plan` ou `apply` enquanto outro roda falha com `Error acquiring the state lock`. Nunca use `-lock=false`. A primeira vez que o lock funcionar de verdade é conferida no [8.9](#89-onde-fica-o-estado-do-terraform).
+- **O bucket não guarda versões antigas:** o backup cifrado do [5.7](#57-backup-cifrado-do-estado), depois de cada `apply`, é o histórico do estado.
 
 Abra o painel da Railway em outra janela para acompanhar. O `apply` cria, nesta ordem: projeto → senha → serviço `Postgres` → variáveis do `Postgres` (reimplanta) → serviço `helinho-web` → domínio e variáveis do web (reimplanta).
 
@@ -482,10 +517,10 @@ No painel, projeto `helinho-homologacao`, ambiente `homologacao`:
 
 ### 5.7 Backup cifrado do estado
 
-O estado guarda em texto a senha do banco e as senhas do seed e, depois das Sprints 3 e 4, as chaves da Brevo e do provedor de IA. Faça o backup **depois de cada `apply`**, inclusive os que falharam no meio.
+O estado guarda em texto a senha do banco e as senhas do seed e, depois das Sprints 3 e 4, as chaves da Brevo e do provedor de IA. O bucket não guarda versões ([8.9](#89-onde-fica-o-estado-do-terraform)), então este backup é o histórico do estado. Faça-o **depois de cada `apply`**, inclusive os que falharam no meio. O `state pull` lê o estado do bucket e o `age` cifra direto do pipe, sem arquivo em claro no disco:
 
 ```sh
-age -p -o "$HOME/.helinho-infra/tfstate-$(date +%Y%m%d-%H%M).age" infra/railway/terraform.tfstate
+terraform -chdir=infra/railway state pull | age -p -o "$HOME/.helinho-infra/tfstate-$(date +%Y%m%d-%H%M).age"
 ```
 
 O `age` pede uma frase-senha duas vezes. Use uma frase própria, guardada no gerenciador de senhas (sugestão de entrada: "Helinho — frase do backup do estado").
@@ -504,7 +539,7 @@ age -d "$HOME/.helinho-infra/<arquivo>.age" | jq '.resources | length'
 
 Copie o arquivo `.age` para **fora da máquina** ([8.9](#89-onde-fica-o-estado-do-terraform)).
 
-**Se der errado:** `age: command not found` → `brew install age`. Alternativa com `gpg`, se preferir: `gpg --symmetric --cipher-algo AES256 -o <destino>.gpg infra/railway/terraform.tfstate`.
+**Se der errado:** `age: command not found` → `brew install age`. Alternativa com `gpg`, se preferir: `terraform -chdir=infra/railway state pull | gpg --symmetric --cipher-algo AES256 -o <destino>.gpg`.
 
 ### 5.8 Ligar Wait for CI
 
@@ -1225,10 +1260,10 @@ terraform -chdir=infra/railway output -json ambientes | jq -r '.homologacao.proj
 
 **✔ Confira:** o projeto sumiu da lista de projetos do workspace.
 
-3. O estado local ficou apontando para recursos que não existem, e continua com as senhas antigas. Cifre-o:
+3. O estado no bucket ficou apontando para recursos que não existem, e continua com as senhas antigas. Cifre uma cópia:
 
 ```sh
-age -p -o "$HOME/.helinho-infra/tfstate-destruido-$(date +%Y%m%d-%H%M).age" infra/railway/terraform.tfstate
+terraform -chdir=infra/railway state pull | age -p -o "$HOME/.helinho-infra/tfstate-destruido-$(date +%Y%m%d-%H%M).age"
 ```
 
 4. Prove que o cifrado abre, trocando `<arquivo>`:
@@ -1239,13 +1274,21 @@ age -d "$HOME/.helinho-infra/<arquivo>.age" | jq '.resources | length'
 
 **✔ Confira:** pede a frase-senha e imprime um número (`7`, se o estado estava completo).
 
-5. Só então apague os arquivos em claro, seguindo "Nada fica em claro", abaixo.
+5. Esvazie o estado do bucket, para o próximo `apply` não procurar recursos que não existem e para as senhas antigas saírem dele (só remove do estado; não fala com a Railway):
+
+```sh
+terraform -chdir=infra/railway state rm 'module.ambiente["homologacao"]'
+```
+
+**✔ Confira:** `terraform -chdir=infra/railway state list` não imprime nada.
+
+6. Só então apague os arquivos em claro, seguindo "Nada fica em claro", abaixo.
 
 #### Nada fica em claro
 
 Vale para os dois caminhos, **só depois** de: o projeto ter sumido do painel, e o backup cifrado do estado ter sido aberto com sucesso. No caminho A, também só depois de o `state list` não imprimir nada.
 
-O `terraform.tfstate.backup` é a cópia automática do estado **anterior**: depois de destruir, é ele que guarda a senha do banco e a do seed em texto. Apague os dois arquivos de estado:
+Com o estado no bucket (ADR-0008), os dois arquivos abaixo só existem se sobraram de antes da migração ou de um `state pull` para arquivo. O `terraform.tfstate.backup` é a cópia automática do estado **anterior**: é ele que guarda a senha do banco e a do seed em texto. Apague os dois, se existirem:
 
 ```sh
 rm -f infra/railway/terraform.tfstate infra/railway/terraform.tfstate.backup
@@ -1280,26 +1323,134 @@ find "$HOME/.helinho-infra" -type f ! -name '*.age'
 
 ### 8.9 Onde fica o estado do Terraform
 
-Decisão D2 do ADR-0002 (§10.3): estado **local**, fora do git, com backup cifrado. É exceção à regra da casa, válida enquanto houver um único operador e só homologação.
+ADR-0008 (01/12/2026, Issue #317): um Storage Bucket da Railway por ambiente, com lock e chave próprios. Substitui a decisão D2 do ADR-0002 (estado local). **Só você roda o `init` com backend, a migração, o `plan` e o `apply`;** nenhum agente faz isso.
 
 | O quê | Onde | Observação |
 |---|---|---|
-| Estado em uso | `infra/railway/terraform.tfstate` | Texto, com a senha do banco e a do seed e, depois das Sprints 3 e 4, as chaves da Brevo e de IA. O `.gitignore` cobre `*.tfstate` e `*.tfstate.*` |
-| Cópia automática anterior | `infra/railway/terraform.tfstate.backup` | Mesmo cuidado: também tem segredo. Depois de destruir, é ela que guarda as senhas antigas ([8.8](#88-destruir-o-ambiente), "Nada fica em claro") |
-| Arquivos de plano | `~/.helinho-infra/*.tfplan` | Têm os segredos em texto. O `.gitignore` bloqueia `*.tfplan` e `tfplan` (PR #116), mas o arquivo continuaria em claro no disco: por isso ficam fora do repositório e são apagados depois do `apply` |
-| Backups cifrados | `~/.helinho-infra/tfstate-<data>.age` | Um por `apply` ([5.7](#57-backup-cifrado-do-estado)) |
+| Estado de homologação | Objeto `infra/railway/terraform.tfstate` no bucket do projeto `helinho-estado-homologacao` | Texto com a senha do banco, as do seed e, depois das Sprints 3 e 4, as chaves da Brevo e de IA. O bucket cifra em repouso [F23]; quem tem a chave do bucket lê tudo |
+| Lock | Objeto `terraform.tfstate.tflock`, ao lado do estado | Existe só enquanto um `plan` ou `apply` roda. Nunca use `-lock=false` |
+| Estado de produção (quando houver) | O mesmo caminho, no bucket do projeto `helinho-estado-producao` | Nunca no bucket de homologação, nunca com a chave de homologação |
+| Configuração do backend | `infra/railway/estado/<ambiente>.s3.tfbackend` | Fora do git (o `.gitignore` cobre `*.tfbackend`); sem segredo |
+| Chave do bucket | Gerenciador de senhas, uma entrada por ambiente; no uso, `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY` no terminal do Terraform ([4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)) | Nunca em arquivo |
+| Arquivos de plano | `~/.helinho-infra/*.tfplan` | Têm os segredos em texto. O `.gitignore` bloqueia `*.tfplan` e `tfplan` (PR #116); ficam fora do repositório e são apagados depois do `apply` |
+| Backups cifrados (o histórico do estado) | `~/.helinho-infra/tfstate-<data>.age` | Um por `apply` ([5.7](#57-backup-cifrado-do-estado)). O bucket não guarda versões [F23] |
 | Cópia fora da máquina | Um lugar que só você acessa: anexo cifrado no gerenciador de senhas ou disco externo cifrado | Sempre o arquivo `.age`, nunca o estado em texto. Não use drive compartilhado sem combinar com a contratante |
 | Frase-senha do `age` | Gerenciador de senhas | Sem ela o backup não abre |
 
 Cuidados:
 
-- Não deixe o repositório em pasta sincronizada com nuvem (iCloud Drive, Dropbox): o estado em texto subiria junto.
-- Não há lock: nunca rode dois `apply` ao mesmo tempo, e ninguém mais roda `apply`.
+- Não deixe o repositório em pasta sincronizada com nuvem (iCloud Drive, Dropbox): o `.s3.tfbackend` não tem segredo, mas planos e estados puxados para arquivo teriam.
+- Não grave o estado em arquivo (`state pull > arquivo`). Quando precisar dele, use o pipe para o `age` ou para o `jq`.
 
-**Recuperar o estado de um backup:**
+#### Conferir o lock (uma vez, no primeiro `apply` com mudança)
+
+O lock usa escrita condicional, que a documentação da Railway não cita (ADR-0008 §3.2). Confira na primeira vez que houver algo a aplicar, por exemplo no primeiro `apply`.
+
+1. No terminal do Terraform, rode o `apply` **sem** arquivo de plano. Ele mostra o plano e para em `Enter a value:`. **Não digite `yes`.**
 
 ```sh
-age -d -o infra/railway/terraform.tfstate "$HOME/.helinho-infra/<arquivo>.age"
+terraform -chdir=infra/railway apply
+```
+
+2. Abra um segundo terminal, exporte **só** os dois `AWS_*` de homologação (`read -rs`, como no [4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)) e rode:
+
+```sh
+terraform -chdir=infra/railway plan -lock-timeout=0s
+```
+
+**✔ Confira:** o segundo terminal falha com `Error acquiring the state lock` e mostra, em `Lock Info`, o `Operation` `OperationTypeApply` do primeiro.
+
+3. No primeiro terminal, digite `no`. No segundo, `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY` e feche-o.
+
+**Se der errado:** o segundo terminal passa do lock e falha por outra coisa (senha do seed ausente, token) ou mostra um plano → **o lock não funciona neste bucket.** O estado continua remoto e cifrado, mas sem lock: continue com um operador só, nunca dois `apply` ao mesmo tempo, registre no `ambientes.md` e abra uma Issue (ADR-0008 §5). Se o primeiro terminal mostrar `Error releasing the state lock`, rode `terraform -chdir=infra/railway force-unlock <ID>` com o `ID` da mensagem, só depois de confirmar que nenhum outro `plan` ou `apply` está rodando.
+
+#### Migrar um estado local para o bucket (só se você rodou `apply` antes do ADR-0008)
+
+Se `infra/railway/terraform.tfstate` não existe, pule esta parte: o [5.1](#51-init) já começa no bucket.
+
+1. Backup cifrado do estado local, antes de tudo:
+
+```sh
+age -p -o "$HOME/.helinho-infra/tfstate-antes-da-migracao-$(date +%Y%m%d-%H%M).age" infra/railway/terraform.tfstate
+```
+
+2. Anote a versão e o número de recursos do estado local:
+
+```sh
+jq '.serial, (.resources | length)' infra/railway/terraform.tfstate
+```
+
+3. Crie o bucket, exporte a chave e rode o `init -migrate-state` do [5.1](#51-init). À pergunta `Do you want to copy existing state to the new backend?`, responda `yes`.
+4. **Conferência depois da migração**, na ordem:
+
+```sh
+terraform -chdir=infra/railway state pull | jq '.serial, (.resources | length)'
+```
+
+**✔ Confira:** os mesmos dois números do passo 2.
+
+```sh
+terraform -chdir=infra/railway state list
+```
+
+**✔ Confira:** as mesmas linhas de antes (sete, depois de um `apply` completo), todas começando por `module.ambiente["homologacao"]`.
+
+```sh
+terraform -chdir=infra/railway plan
+```
+
+**✔ Confira:** `No changes. Your infrastructure matches the configuration.`
+
+5. Faça o primeiro backup a partir do bucket ([5.7](#57-backup-cifrado-do-estado)) e teste a volta dele.
+
+**Se der errado:** algum número difere, o `state list` mudou ou o `plan` quer criar recursos → **não rode `apply` e não apague nada.** O estado local e o backup do passo 1 continuam valendo. Abra uma Issue com a saída (sem valores de variável).
+
+#### Destino das cópias locais: apagar com segurança
+
+Só depois de a conferência acima passar inteira e de o backup do bucket abrir. Elas guardam os mesmos segredos do bucket, em texto ou cifrados com a frase antiga.
+
+1. Estado local, cópia automática e planos salvos:
+
+```sh
+rm -f infra/railway/terraform.tfstate infra/railway/terraform.tfstate.backup
+```
+
+```sh
+find "$HOME/.helinho-infra" -name '*.tfplan' -delete
+```
+
+2. Backups `.age` anteriores à migração, inclusive o `tfstate-antes-da-migracao-*` e as cópias fora da máquina: apague-os quando o primeiro backup feito a partir do bucket tiver aberto. Ficam só os backups feitos depois da migração.
+3. **O `rm` não sobrescreve o disco.** Em SSD com APFS nenhum comando garante isso; o que protege o que sobra no disco é o FileVault:
+
+```sh
+fdesetup status
+```
+
+**✔ Confira:** `FileVault is On.` Se estiver desligado, ligue-o (Ajustes do Sistema → Privacidade e Segurança → FileVault) e trate o Mac como guarda do segredo até ligar.
+
+4. Se o Time Machine copia a pasta do repositório, os backups dele têm o estado antigo. Confira se o disco do Time Machine é cifrado (**Ajustes do Sistema → Geral → Time Machine**, opção "Criptografar backup"). Se não for, apague dos backups do Time Machine as versões de `infra/railway/terraform.tfstate*` ou siga o [8.10](#810-se-o-estado-ou-um-plano-vazar).
+
+```sh
+find infra/railway -maxdepth 1 -name 'terraform.tfstate*'
+```
+
+```sh
+find "$HOME/.helinho-infra" -type f ! -name '*.age'
+```
+
+**✔ Confira:** os dois comandos não imprimem nada.
+
+#### Produção (quando for ligada)
+
+Mesmo desenho, nada compartilhado com homologação: projeto `helinho-estado-producao`, bucket próprio, entrada própria no gerenciador de senhas, `estado/producao.s3.tfbackend` (a partir do `.example`) e `ambientes` só com `producao`. O Terraform recusa os dois ambientes no mesmo estado (`Declare exatamente um ambiente…`). O roteiro completo de produção é do ADR de produção.
+
+- Para trocar de ambiente, abra um **terminal novo** só com a chave do outro bucket e rode `init -reconfigure -backend-config=estado/<ambiente>.s3.tfbackend`. **Nunca `-migrate-state` entre ambientes:** copiaria o estado de um para o outro.
+- Antes de qualquer `plan`, confira o alvo: `terraform -chdir=infra/railway state list` mostra só endereços do ambiente que você quer.
+
+#### Recuperar o estado de um backup
+
+```sh
+age -d "$HOME/.helinho-infra/<arquivo>.age" | terraform -chdir=infra/railway state push -
 ```
 
 ```sh
@@ -1308,9 +1459,42 @@ terraform -chdir=infra/railway plan
 
 **✔ Confira:** `No changes.` (ou só as mudanças feitas depois daquele backup).
 
+**Se der errado:** o `state push` recusa por `serial` ou `lineage` → o bucket tem um estado mais novo que o backup. Só use `state push -force` se tiver certeza de que o do bucket está errado, e depois de fazer backup dele ([5.7](#57-backup-cifrado-do-estado)).
+
 **Perdeu o estado e não tem backup:** os recursos continuam na Railway, mas o Terraform não os conhece, e um `apply` tentaria criar tudo de novo. Em homologação, o caminho curto é apagar o projeto pelo painel ([8.8](#88-destruir-o-ambiente), caminho B) e recriar. A senha do banco gerada antes está perdida junto com o estado, mas continua legível no painel (variável `PGPASSWORD`).
 
-Quando houver produção, segundo operador ou `apply` em CI, o estado vai para backend remoto com lock, em ADR próprio.
+### 8.10 Se o estado ou um plano vazar
+
+**Quando:** o estado (o objeto do bucket, um `state pull` gravado em arquivo, um `terraform.tfstate` ou `.backup` antigo), um plano salvo (`*.tfplan`), a chave do bucket, ou um backup `.age` **junto com** a frase-senha apareceu fora do lugar: commit ou PR, chat, log, tela compartilhada, drive, máquina perdida ou backup sem cifra.
+
+Considere conhecido **tudo** o que ele guarda. Apagar o arquivo não basta: no git, o histórico guarda o arquivo para sempre; em chat ou log, há cópias que você não controla. A saída é trocar cada segredo.
+
+1. **Conter.** Tire o arquivo de onde ele apareceu. Se a chave do bucket vazou, troque-a primeiro (abaixo), para o vazamento não se repetir com o estado novo.
+2. **Trocar, nesta ordem** (cada troca é um `apply`, e cada `apply` reimplanta o web: avise o desenvolvedor Unity):
+
+| Segredo no estado | Como trocar |
+|---|---|
+| Senha do PostgreSQL (`random_password.postgres`, `POSTGRES_PASSWORD`) | [8.7](#87-rotação-das-senhas), "Senha do banco" |
+| `seed_password` e `seed_student_password` | [8.7](#87-rotação-das-senhas), "Senhas do seed": as duas, mesmo que só uma pareça exposta |
+| `brevo_api_key` (se definida) | Painel da Brevo: crie uma chave nova e apague a antiga; `read -rs TF_VAR_brevo_api_key`, `plan` e `apply` (`docs/operations/brevo-runbook.md`) |
+| `brevo_webhook_secret` (se definido) | Gere um novo, com 32 caracteres ou mais; `TF_VAR_brevo_webhook_secret`, `plan`, `apply`; atualize o cabeçalho do webhook no painel da Brevo (`brevo-runbook.md`, Passo 6) |
+| `ai_api_key` (se definida) | Console da Anthropic: crie uma chave nova e revogue a antiga; `TF_VAR_ai_api_key`, `plan` e `apply` |
+| Chave do bucket do estado | Abaixo |
+
+O `RAILWAY_TOKEN` não fica no estado: troque-o só se vazou junto ([8.6](#86-rotação-do-token-da-railway)). Os ids de projeto, ambiente e serviço não são segredo e não mudam.
+
+3. Faça um backup novo ([5.7](#57-backup-cifrado-do-estado)) e apague os anteriores ao vazamento: eles guardam segredos que já não valem.
+4. Registre em `docs/operations/ambientes.md` a data, o que vazou e o que foi trocado, **sem nenhum valor**.
+
+**✔ Confira:** a senha antiga do seed responde `401` ([6.5](#65-login-no-painel), [6.6](#66-post-apilogin-com-curl)); `/health/ready` responde 200 com a senha nova do banco; as chaves antigas aparecem como revogadas nos painéis da Brevo e da Anthropic; `terraform -chdir=infra/railway plan` termina em `No changes.`
+
+**Trocar a chave do bucket do estado.** Se a aba **Credentials** do bucket tiver opção de gerar chave nova (a documentação não diz [F23]), use-a, exporte a nova e rode `terraform -chdir=infra/railway plan` (esperado: `No changes.`). Se não tiver, troque de bucket:
+
+1. No mesmo projeto do estado, crie um bucket novo e guarde a chave dele numa entrada nova do gerenciador de senhas.
+2. Ainda com a chave **antiga** exportada, faça o backup: `terraform -chdir=infra/railway state pull | age -p -o "$HOME/.helinho-infra/tfstate-troca-de-bucket.age"`.
+3. Troque `bucket` (e, se for o caso, `use_path_style`) no `estado/<ambiente>.s3.tfbackend`, exporte a chave **nova** com `read -rs` e rode `terraform -chdir=infra/railway init -reconfigure -backend-config=estado/<ambiente>.s3.tfbackend`.
+4. Envie o estado ao bucket novo: `age -d "$HOME/.helinho-infra/tfstate-troca-de-bucket.age" | terraform -chdir=infra/railway state push -`.
+5. `terraform -chdir=infra/railway plan` → `No changes.` Só então apague o bucket antigo no painel e a entrada antiga do gerenciador.
 
 ---
 
@@ -1361,7 +1545,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | ~~Senha própria para o aluno de teste~~ | Feito (Issue #115): os alunos usam `TF_VAR_seed_student_password`, diferente da do master ([4.2](#42-gerar-as-senhas-do-seed)) | Nada a fazer |
 | ~~Chaves do Data Protection~~ | Feito: D4 aceita em 22/11/2026, PR #120 na `main` ([2.1](#21-conferir-que-a-main-tem-tudo)) | Nada a fazer |
 | **Wait for CI que espera build e testes** | Feito em 01/12/2026 (Issue #225): o `validate` roda no commit que chega à `main` | Conferir no primeiro merge ([5.8](#58-ligar-wait-for-ci)) |
-| **Estado remoto com lock** | Um operador, um ambiente | ADR próprio, junto com produção |
+| ~~**Estado remoto com lock**~~ | Feito em 01/12/2026 (Issue #317, ADR-0008): bucket da Railway com lock, um por ambiente | Produção: bucket e chave próprios no projeto `helinho-estado-producao` ([8.9](#89-onde-fica-o-estado-do-terraform)) |
 
 **Cliques só de painel** (o provider 0.6.3 não configura; faça quando a homologação estiver estável e registre em `ambientes.md`):
 
@@ -1406,6 +1590,8 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | 27 | Rótulo do botão que apaga um serviço na seção de perigo do projeto; `terraform import` do projeto | este runbook | [5.5](#55-se-o-apply-falhar-no-meio) |
 | 28 | ~~Wait for CI com o único workflow do push sendo o `security`~~ Respondido em 01/12/2026: espera todas as check suites do Actions do commit (docs da Railway) | ADR §16.10 | [5.8](#58-ligar-wait-for-ci) |
 | 29 | Local e nome exatos do botão **Wait for CI**; se o Rollback pausa o auto-deploy | este runbook | [5.8](#58-ligar-wait-for-ci), [8.2](#82-rollback-para-o-deploy-anterior) |
+| 30 | O lock do backend S3 (`use_lockfile`, escrita condicional) funciona no bucket da Railway; o estilo de URL do bucket | ADR-0008 §3.2 | [5.1](#51-init), [8.9](#89-onde-fica-o-estado-do-terraform) |
+| 31 | A aba **Credentials** do bucket permite gerar chave nova | ADR-0008; a documentação não diz [F23] | [8.10](#810-se-o-estado-ou-um-plano-vazar) |
 
 Quando um desses pontos for resolvido na prática, troque o "Confira:" pelo fato, em PR `docs`.
 
@@ -1437,5 +1623,7 @@ Consultadas em **18/11/2026**; F4, F15 e F22 foram lidas de novo ou acrescentada
 | F20 | Alterações pendentes no painel (Details e Deploy) | https://docs.railway.com/deployments/staged-changes |
 | F21 | Variáveis de serviço: aba Variables, variáveis seladas | https://docs.railway.com/variables |
 | F22 | `railway whoami --json`: lista os workspaces com id e nome | https://docs.railway.com/cli/whoami |
+| F23 | Storage Buckets: criação, aba Credentials, credencial por ambiente, região fixa, criptografia em repouso, sem versionamento, preço (lida em 01/12/2026) | https://docs.railway.com/guides/storage-buckets |
+| F24 | Backend S3 do Terraform: `use_lockfile`, `endpoints.s3`, `use_path_style`, credencial por `AWS_*`; `init -migrate-state` e `-reconfigure` (lidas em 01/12/2026) | https://developer.hashicorp.com/terraform/language/backend/s3 e https://developer.hashicorp.com/terraform/cli/commands/init |
 
 Documentos do repositório usados como especificação: `docs/architecture/ADR-0002-hospedagem-railway.md`, `infra/railway/README.md`, `docs/handoff/107.md`, `docs/handoff/94.md`, `docs/handoff/95.md`, `docs/handoff/97.md`, `docs/operations/custos.md` e o `README.md` da raiz.
