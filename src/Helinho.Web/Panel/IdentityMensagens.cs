@@ -16,6 +16,7 @@ public static class IdentityMensagens
         "InvalidEmail" => ("Input.Email", "Informe um e-mail válido."),
         "PasswordTooShort" => ("Input.Password", "A senha deve ter pelo menos 8 caracteres."),
         PoliticaDeSenha.TooLong => ("Input.Password", "A senha pode ter até 64 caracteres."),
+        PoliticaDeSenha.TooCommon => ("Input.Password", "Esta senha é muito comum e fácil de adivinhar. Escolha outra."),
         PoliticaDeSenha.SameAsAccount => ("Input.Password", "A senha não pode ser igual ao usuário, à matrícula ou ao e-mail da conta."),
         _ => (string.Empty, "Não foi possível salvar. Revise os dados e tente de novo."),
     };
