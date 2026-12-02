@@ -106,7 +106,7 @@ public partial class PanelCascaTests(PostgresFixture postgres)
         Assert.Contains("<b>Pessoa de Teste</b>", html);
         Assert.Contains("<span>Master</span><span>Todas as unidades</span>", html);
         Assert.Contains(">PT</span>", html);
-        Assert.Equal(NavMenu.For(_ => true).Count, Regex.Count(html, "<span class=\"tile\""));
+        Assert.Equal(NavMenu.For(_ => true).Count, Regex.Count(html, "<span class=\"tile tile-[1-9]\""));
     }
 
     [Fact]

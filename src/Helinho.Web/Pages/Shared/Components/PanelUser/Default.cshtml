@@ -26,7 +26,7 @@
                 {
                     <li>
                         <a href="@item.Path" aria-current="@(Active(item) ? "page" : null)">
-                            <span class="tile" style="--t:var(--tile-@item.Tile)"><svg aria-hidden="true"><use href="#@item.Icon" /></svg></span>@item.Label
+                            <span class="tile tile-@item.Tile"><svg aria-hidden="true"><use href="#@item.Icon" /></svg></span>@item.Label
                         </a>
                     </li>
                 }

@@ -168,7 +168,7 @@ O provider não cria banco gerenciado (L1). As duas alternativas possíveis:
 
 Detalhes que a Issue do Terraform precisa respeitar:
 
-- Serviço chamado `Postgres` (o nome é o namespace das referências `${{Postgres.*}}`), `source_image = "postgres:17.<minor>"` com a tag de minor fixada na Issue.
+- Serviço chamado `Postgres` (o nome é o namespace das referências `${{Postgres.*}}`), `source_image = "postgres:17.<minor>"` com a tag de minor fixada na Issue. Desde a #319, minor + digest (`postgres:17.<minor>@sha256:<64 hex>`).
 - Volume montado em `/var/lib/postgresql/data` e `PGDATA=/var/lib/postgresql/data/pgdata` (o ponto de montagem não nasce vazio; o PostgreSQL exige um subdiretório).
 - A imagem oficial inicia como root e troca para o usuário `postgres`, então não precisa de `RAILWAY_RUN_UID`.
 - Variáveis do serviço: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST=${{RAILWAY_PRIVATE_DOMAIN}}`, `PGPORT=5432`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
@@ -325,6 +325,8 @@ O estado guarda em texto a senha do banco, `HELINHO_SEED_PASSWORD`, `HELINHO_SEE
 
 **Decisão (Henrique, 22/11/2026): A**, como exceção à regra da casa ("nunca use estado local") aceita por ele, válida enquanto houver um único operador e só homologação. Backup cifrado com `age` ou `gpg` depois de cada `apply`, guardado fora da máquina (o runbook dá o comando). Quando houver produção, segundo operador ou `apply` em CI, o estado vai para backend remoto com lock, em ADR próprio.
 
+**Substituída em 01/12/2026 pelo ADR-0008** (Issue #317): o estado vai para um Storage Bucket da Railway, um por ambiente, com lock e credencial próprios, já em homologação. O backup cifrado com `age` continua, agora como histórico do estado.
+
 ### 10.4 Risco resolvido: senha separada para os alunos do seed
 
 O seed criava master, administradores e alunos com a **mesma** senha, a de `HELINHO_SEED_PASSWORD`; quem recebia a credencial de aluno do desenvolvedor Unity ganhava acesso ao painel. A Issue #115 separou as senhas: `HELINHO_SEED_STUDENT_PASSWORD` vale só para os alunos (o Terraform a exige diferente de `seed_password` quando o seed está ligado). Sem ela, o código ainda usa `HELINHO_SEED_PASSWORD` para os alunos, o que o Terraform não gera.
@@ -447,7 +449,7 @@ Resolvido na Issue #115: os alunos do seed têm senha própria, diferente da do 
 | Regra da casa | O que este ADR faz | Por quê |
 |---|---|---|
 | `apply` só no CI | `apply` só pelo Henrique, na máquina dele | um operador, um ambiente; o CI não guarda token da Railway |
-| Nunca usar estado local | estado local com backup cifrado (D2, aceita em 22/11/2026) | seção 10.3 |
+| Nunca usar estado local | ~~estado local com backup cifrado (D2, aceita em 22/11/2026)~~ **encerrada:** estado remoto desde o ADR-0008 (01/12/2026) | seção 10.3; ADR-0008 |
 | Autenticação do CI por OIDC | não se aplica: o CI não autentica na Railway | o workflow `infra.yml` só valida |
 | Uma imagem construída no CI e promovida pelo digest | a Railway constrói a imagem a partir do commit | há um único ambiente; não existe promoção |
 | Staging publicado automaticamente após o merge | sem exceção em homologação: `auto_deploy = true` com Wait for CI (D3, opção B; limite do Wait for CI em 7.5). Quem publica é a Railway, não o CI | o padrão da variável é `false`; em produção continua desligado |
@@ -471,7 +473,7 @@ As Issues #40 (pipeline de staging) e #41 (workflow de produção) foram escrita
 | Serverless (dormir quando ocioso) em homologação | primeira requisição lenta ou 502 para o desenvolvedor Unity; economia de poucos dólares |
 | PR environments | cada PR subiria web + banco; custo sem necessidade |
 | Volume para o Data Protection | seção 9 |
-| HCP Terraform, bucket S3 ou estado no git | seção 10.3 |
+| HCP Terraform, bucket S3 da AWS ou estado no git | seção 10.3; ADR-0008 §2 |
 | OpenTofu com estado cifrado | troca de ferramenta fora do escopo da sprint |
 | Render ou Fly.io | a conta paga e o contato são da Railway (C04, C19) |
 

@@ -234,7 +234,7 @@
   /* barra */
   .meter { height: 12px; border-radius: var(--r-pill); background: oklch(from var(--q, var(--action)) l c h / .18); overflow: hidden; }
   .meter-inline { display: inline-block; width: 120px; vertical-align: middle; }
-  .meter > i { display: block; height: 100%; border-radius: inherit; background: var(--q, var(--action)); box-shadow: inset 0 -3px 0 oklch(0 0 0 / .12); }
+  .meter > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--q, var(--action)); box-shadow: inset 0 -3px 0 oklch(0 0 0 / .12); }
 
   .page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--sp-4); }
   .page-head .sub { color: var(--ink-2); font-weight: 600; margin-top: 6px; max-width: 62ch; }
@@ -263,8 +263,6 @@
   .table .actions { text-align: right; white-space: nowrap; }
   .table small { display: block; color: var(--ink-3); font-weight: 700; font-size: var(--fs-xs); }
   .table .clip { max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Ainda usado em Desempenho/Aluno.cshtml (2 parágrafos); sai quando a página trocar por .foot-note (Issue de continuação). */
-  .muted { color: var(--ink-2); }
   .table a.name { font-weight: 800; color: var(--ink); text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
   .table a.name:hover { color: var(--select-ink); }
   .link-btn { font: 800 var(--fs-sm) var(--font); color: var(--select-ink); background: none; border: 0; padding: 6px 8px; border-radius: var(--r-sm); text-decoration: none; cursor: pointer; }
@@ -502,6 +500,38 @@
   .auth-scene::after { content: ""; position: absolute; z-index: -2; width: 70%; aspect-ratio: 1; left: 45%; top: -20%; border-radius: 50%; background: radial-gradient(circle, oklch(0.75 0.14 220 / .35), transparent 65%); filter: blur(20px); pointer-events: none; }
   .auth-say .w { display: inline-block; overflow: clip; overflow-clip-margin: .12em; vertical-align: top; padding-bottom: .06em; }
   .auth-say .w > * { display: inline-flex; align-items: center; gap: .15em; }
+  /* valores fixos da cena do Entrar e dos ícones do menu (antes style=; #197) */
+  .sobe:nth-of-type(1) { --x: 22%; --d: 0s; }
+  .sobe:nth-of-type(2) { --x: 31%; --d: 1.6s; }
+  .sobe:nth-of-type(3) { --x: 40%; --d: 3.1s; }
+  .sobe:nth-of-type(4) { --x: 27%; --d: 4.4s; }
+  .sobe:nth-of-type(5) { --x: 36%; --d: 5.7s; }
+  .auth-sky i:nth-of-type(1) { --x: 58%; --y: 9%; --s: 9px; --t: 3.2s; --d: 0s; }
+  .auth-sky i:nth-of-type(2) { --x: 86%; --y: 22%; --s: 12px; --t: 4.1s; --d: -1.2s; }
+  .auth-sky i:nth-of-type(3) { --x: 93%; --y: 52%; --s: 8px; --t: 3.6s; --d: -2.4s; }
+  .auth-sky i:nth-of-type(4) { --x: 70%; --y: 40%; --s: 6px; --t: 2.9s; --d: -0.8s; }
+  .auth-sky i:nth-of-type(5) { --x: 8%; --y: 30%; --s: 7px; --t: 3.8s; --d: -1.9s; }
+  .auth-sky i:nth-of-type(6) { --x: 47%; --y: 30%; --s: 5px; --t: 3.1s; --d: -2.8s; }
+  .auth-sky i:nth-of-type(7) { --x: 80%; --y: 80%; --s: 10px; --t: 4.4s; --d: -0.4s; }
+  .auth-sky i:nth-of-type(8) { --x: 38%; --y: 92%; --s: 6px; --t: 3.4s; --d: -1.5s; }
+  .auth-say .w:nth-child(1) > * { --w: 0; }
+  .auth-say .w:nth-child(2) > * { --w: 1; }
+  .auth-say .w:nth-child(3) > * { --w: 2; }
+  .auth-say .w:nth-child(4) > * { --w: 3; }
+  .auth-say .w:nth-child(5) > * { --w: 4; }
+  .auth-say .w:nth-child(6) > * { --w: 5; }
+  .auth-say .w:nth-child(7) > * { --w: 6; }
+  .auth-say .w:nth-child(8) > * { --w: 7; }
+  .auth-say .w:nth-child(9) > * { --w: 8; }
+  .tile-1 { --t: var(--tile-1); }
+  .tile-2 { --t: var(--tile-2); }
+  .tile-3 { --t: var(--tile-3); }
+  .tile-4 { --t: var(--tile-4); }
+  .tile-5 { --t: var(--tile-5); }
+  .tile-6 { --t: var(--tile-6); }
+  .tile-7 { --t: var(--tile-7); }
+  .tile-8 { --t: var(--tile-8); }
+  .tile-9 { --t: var(--tile-9); }
   .faces { translate: calc(var(--mx, 0) * -10px) calc(var(--my, 0) * -6px); }
   .auth-sky { translate: calc(var(--mx, 0) * 12px) calc(var(--my, 0) * 8px); }
   .burst { position: fixed; z-index: 100; left: var(--bx); top: var(--by); width: 14px; height: 14px; pointer-events: none; background: var(--fundhas-yellow); clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%); }
@@ -772,8 +802,20 @@
   /* semana em barras: hoje em amarelo */
   .week { margin-top: var(--sp-5); }
   .week ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 10px; height: 78px; }
+  .week li:nth-child(1) { --d: 0; }
+  .week li:nth-child(2) { --d: 1; }
+  .week li:nth-child(3) { --d: 2; }
+  .week li:nth-child(4) { --d: 3; }
+  .week li:nth-child(5) { --d: 4; }
+  .week li:nth-child(6) { --d: 5; }
+  .week li:nth-child(7) { --d: 6; }
+  .rank li:nth-child(1) { --k: 0; }
+  .rank li:nth-child(2) { --k: 1; }
+  .rank li:nth-child(3) { --k: 2; }
+  .rank li:nth-child(4) { --k: 3; }
+  .rank li:nth-child(5) { --k: 4; }
   .week li { height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; }
-  .week .bar { align-self: end; width: 24px; height: calc(var(--v) * 100%); min-height: 6px; border-radius: 8px 8px 4px 4px; background: oklch(from var(--ink-2) l c h / .22); }
+  .week .bar { align-self: end; width: 24px; height: calc(var(--v, 0) * 100%); min-height: 6px; border-radius: 8px 8px 4px 4px; background: oklch(from var(--ink-2) l c h / .22); }
   .week li.today .bar { background: var(--fundhas-yellow); box-shadow: 0 6px 14px -6px oklch(0.75 0.17 85 / .9); }
   .week small { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-3); }
   .week li.today small { color: var(--ink); }
@@ -920,7 +962,7 @@
   .hit { display: grid; grid-template-columns: 4ch 64px; align-items: center; gap: var(--sp-2); }
   .hit b { font-size: var(--fs-md); font-weight: 800; color: var(--bad-ink); }
   .hit-bar { height: 8px; border-radius: var(--r-pill); background: oklch(from var(--bad) l c h / .16); overflow: hidden; }
-  .hit-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--bad); transform-origin: 0 50%; }
+  .hit-bar i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); border-radius: inherit; background: var(--bad); transform-origin: 0 50%; }
   .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
   .rank li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px var(--sp-3); align-items: center; }
   .rank .pos { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: var(--neutral-bg); color: var(--neutral-ink); font-weight: 900; font-size: var(--fs-sm); }
@@ -929,14 +971,14 @@
   .rk-name small { display: block; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 700; }
   .rank b { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 800; }
   .rk-bar { grid-column: 2 / -1; height: 10px; border-radius: var(--r-pill); background: var(--neutral-bg); overflow: hidden; }
-  .rk-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--data); transform-origin: 0 50%; }
+  .rk-bar i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); border-radius: inherit; background: var(--data); transform-origin: 0 50%; }
   .heat { width: 100%; min-width: 420px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
   .heat th { color: var(--ink-3); font-size: var(--fs-xs); font-weight: 800; padding: 0 4px; }
   .heat thead th { text-align: center; }
   .heat thead td { width: 118px; }
   .heat abbr { text-decoration: none; }
   .heat tbody th { text-align: left; white-space: nowrap; color: var(--ink-2); font-size: var(--fs-sm); }
-  .heat td { height: 52px; padding: 0; border-radius: 10px; background: color-mix(in oklab, var(--data) calc(6% + var(--v) * 94%), var(--stage)); text-align: center; cursor: default; }
+  .heat td { height: 52px; padding: 0; border-radius: 10px; background: color-mix(in oklab, var(--data) calc(6% + var(--v, 0) * 94%), var(--stage)); text-align: center; cursor: default; }
   .heat thead td { background: none; height: auto; }
   /* Número da célula num rótulo --stage/--ink: contraste AA em qualquer intensidade, nos dois temas (B1 da revisão do #187). */
   .heat tbody td > span { font-size: var(--fs-xs); font-weight: 900; padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--stage); color: var(--ink); opacity: 0; }

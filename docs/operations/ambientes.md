@@ -30,7 +30,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` com volume `postgres-dados`) |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`) |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
@@ -39,7 +39,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 | Sessões do painel | Persistem entre deploys: D4 aceita pelo Henrique em 22/11/2026 (tabela no PostgreSQL com o pacote oficial, PR #120, já na `main`) |
 | Publicação | **Automática** a cada merge na `main` (`auto_deploy = true` no `terraform.tfvars`, decisão D3 do Henrique em 22/11/2026). **Wait for CI espera build e testes** (o `validate` roda também no commit que chega à `main`, Issue #225, 01/12/2026; a conferência no primeiro merge fica no [runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)). Como voltar atrás: commit quebrado publicado → [runbook, 8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior); parar a publicação automática → [Deixar a homologação parada](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 | Infraestrutura como código | `infra/railway/` (Terraform); `plan` e `apply` só pelo Henrique |
-| Estado do Terraform | Local, na máquina do Henrique, fora do git, com backup cifrado ([runbook, 8.9](railway-runbook.md#89-onde-fica-o-estado-do-terraform)) |
+| Estado do Terraform | Storage Bucket da Railway no projeto `helinho-estado-homologacao`, com lock; backup cifrado depois de cada `apply` (ADR-0008; [runbook, 8.9](railway-runbook.md#89-onde-fica-o-estado-do-terraform)) |
 | Decisão de hospedagem | [`ADR-0002`](../architecture/ADR-0002-hospedagem-railway.md) |
 | Custos estimados | [`custos.md`](custos.md) |
 
@@ -110,7 +110,7 @@ Antes de ligar (ADR-0002 §5.2):
 1. ADR próprio para receber dado real de menor (ADR-0001 §7).
 2. Resposta da contratante sobre região e fornecedores permitidos (C14, Issue #39): os dados ficariam nos Estados Unidos.
 3. Teto de gasto aprovado (C04).
-4. Estado do Terraform separado por ambiente, em backend remoto com lock (Issue #317).
+4. Estado do Terraform separado por ambiente: bucket e chave próprios no projeto `helinho-estado-producao` (ADR-0008, Issue #317; [runbook, 8.9](railway-runbook.md#produção-quando-for-ligada)).
 5. `Seed__Enabled` desligado. O Terraform recusa o seed em `producao`.
 6. Domínio próprio e DNS (C15).
 

@@ -13,7 +13,7 @@
         <div class="level" id="aluno-nivel">
             <small>Nível @s.Level — @s.LevelName</small>
             <b>@s.Xp XP</b>
-            <span class="meter" aria-hidden="true"><i style="width: @(AlunoModel.XpPercent(s.Xp, s.NextLevelXp))%"></i></span>
+            <span class="meter" aria-hidden="true"><i data-w="@(AlunoModel.XpPercent(s.Xp, s.NextLevelXp))"></i></span>
             <small>Próximo nível em @s.NextLevelXp XP</small>
         </div>
     </section>
@@ -24,7 +24,7 @@
         <div class="panel-head"><h2 id="acertos-titulo">Acertos por tipo de quiz</h2></div>
         @if (s.Answered == 0)
         {
-            <p class="muted" id="aluno-sem-respostas">Este aluno ainda não respondeu nenhuma pergunta.</p>
+            <p class="foot-note" id="aluno-sem-respostas">Este aluno ainda não respondeu nenhuma pergunta.</p>
         }
         else
         {
@@ -47,7 +47,7 @@
                                 }
                                 else
                                 {
-                                    <span class="meter meter-inline @tema.Css" aria-hidden="true"><i style="width: @(pct)%"></i></span>
+                                    <span class="meter meter-inline @tema.Css" aria-hidden="true"><i data-w="@(pct)"></i></span>
                                     <span>@(pct)%</span>
                                 }
                             </td>
@@ -62,7 +62,7 @@
         <div class="panel-head"><h2 id="conquistas-titulo">Conquistas desbloqueadas</h2></div>
         @if (s.Badges.Count == 0)
         {
-            <p class="muted" id="aluno-sem-conquistas">Nenhuma conquista desbloqueada ainda.</p>
+            <p class="foot-note" id="aluno-sem-conquistas">Nenhuma conquista desbloqueada ainda.</p>
         }
         else
         {

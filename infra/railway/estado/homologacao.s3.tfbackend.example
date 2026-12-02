@@ -1,0 +1,6 @@
+# Copie para estado/homologacao.s3.tfbackend (ignorado pelo git) e troque o bucket pelo nome da aba
+# Credentials do bucket do projeto helinho-estado-homologacao. Nada aqui é segredo; a chave fica fora do arquivo.
+bucket    = "nome-do-bucket-de-homologacao"
+endpoints = { s3 = "https://t3.storageapi.dev" }
+# true só se a aba Credentials do bucket pedir URLs path-style (buckets antigos).
+use_path_style = false

@@ -144,6 +144,6 @@ public partial class AiTelaAcompanharTests(PostgresFixture postgres)
         Assert.Contains("Este texto veio de uma IA e pode ter erros.", html, StringComparison.Ordinal);
         Assert.Contains("(alternativa certa)", html, StringComparison.Ordinal);
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", raw);
-        Assert.DoesNotMatch(" style=\"(?!--t:)", raw);
+        Assert.DoesNotContain(" style=", raw);
     }
 }

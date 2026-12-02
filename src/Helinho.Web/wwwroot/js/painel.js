@@ -396,4 +396,16 @@ const calmo = () => reduz.matches;
   if (!document.querySelector('[data-limpar-endereco]') || !/[?&]token=/i.test(location.search)) return;
   try { history.replaceState(null, '', location.pathname); } catch (_) { /* sem History API: o endereço fica como veio */ }
 })();
+// Valores de dado vindos do servidor (#197): data-v vira a variável CSS --v e data-w a largura em %. Escrito pelo CSSOM,
+// que a CSP permite sem 'unsafe-inline'; o servidor não emite style=. Sem JS as barras ficam sem preenchimento (o número está no texto).
+(() => {
+  document.querySelectorAll('[data-v]').forEach((el) => {
+    const v = Number(el.dataset.v);
+    if (el.dataset.v.trim() !== '' && Number.isFinite(v)) el.style.setProperty('--v', String(Math.min(Math.max(v, 0), 1)));
+  });
+  document.querySelectorAll('[data-w]').forEach((el) => {
+    const w = Number(el.dataset.w);
+    if (el.dataset.w.trim() !== '' && Number.isFinite(w)) el.style.width = `${Math.min(Math.max(w, 0), 100)}%`;
+  });
+})();
 })();
