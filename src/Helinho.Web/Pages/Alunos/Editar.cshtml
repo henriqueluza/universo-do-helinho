@@ -59,3 +59,14 @@
         <div class="note info" id="acesso-falta"><svg aria-hidden="true"><use href="#i-info"/></svg><span>@falta</span></div>
     }
 </section>
+<section class="panel panel-pad form" id="excluir" aria-labelledby="excluir-titulo">
+    <div class="panel-head">
+        <div>
+            <h2 id="excluir-titulo">Excluir aluno</h2>
+            <p>Apaga o cadastro e todos os dados do aluno no jogo. Use quando o responsável pedir a eliminação dos dados ou quando o aluno sair da FUNDHAS.</p>
+        </div>
+    </div>
+    <div class="form-actions">
+        <a class="btn btn-quiet-bad" href="@Url.Page("/Alunos/Excluir", new { id = Model.Id })">Excluir aluno</a>
+    </div>
+</section>

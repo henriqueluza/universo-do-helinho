@@ -78,7 +78,7 @@ public partial class AlunosRecreioTests(PostgresFixture postgres)
 
         Assert.Contains("id=\"unidade\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Novo aluno", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("link-btn", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Alunos/Editar", html, StringComparison.Ordinal); // a única ação do master é Excluir (#373)
         AssertSemIa(html);
     }
 

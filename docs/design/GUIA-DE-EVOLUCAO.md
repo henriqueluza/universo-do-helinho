@@ -25,7 +25,7 @@ Ordem das camadas CSS: `tokens → base → components → screens → motion`. 
 | Menu | Telas (rascunho) | Situação no repo |
 |---|---|---|
 | Painel | `v2.html` (+ `?estado=vazio`, `?estado=carregando`): cena, filtros, indicadores, respostas por dia, atenção, temas, questões que confundem, ranking de unidades, mapa de calor, feed | existe; **blocos novos precisam de consultas novas** (ver `ENTREGA.md` §3) |
-| Alunos | `#alunos`, `#aluno-novo` | existe |
+| Alunos | `#alunos`, `#aluno-novo` | existe; **`/Alunos/Excluir/{id}` (excluir aluno e todos os dados dele, LGPD, #373) não tem rascunho**: confirmação digitando a matrícula, acessível pela seção "Excluir aluno" da edição (admin) e pelo link "Excluir" da lista (master) |
 | Desempenho | `#desempenho`, `#desempenho-aluno` | existe |
 | Questões | `#questoes`, `#questao-editar` (criador em 3 passos), **`#questoes-ia`** | lista/edição existem; **criador, "Onde aparece" e IA são propostas** |
 | **Curiosidades** | **`#curiosidades`, `#curiosidades-ia`, `#curiosidade-editar`** | **nova (proposta)**. Banco por tema, sem dias: a cada abertura o jogo sorteia uma aprovada de cada tema (carrossel `curiosities-carousel` do app) |

@@ -1,0 +1,24 @@
+@page "{id:guid}"
+@model Helinho.Web.Pages.Alunos.ExcluirModel
+@{
+    ViewData["Title"] = "Excluir aluno";
+    var descricao = Model.Mismatch ? "Matricula-erro Matricula-ajuda" : "Matricula-ajuda";
+}
+<form class="panel panel-pad form" method="post" novalidate>
+    <partial name="_ResumoErros" />
+    <p>Todos os dados de <b>@Model.Student.FullName</b> serão apagados: cadastro, conta de acesso ao jogo, respostas de quiz, missões, conquistas, inventário e envios pendentes. A sessão aberta no jogo deixa de valer na hora. Não dá para desfazer.</p>
+    <div class="field">
+        <label for="Matricula">Matrícula do aluno</label>
+        <input class="input" id="Matricula" name="Matricula" type="text" autocomplete="off" spellcheck="false" required
+               aria-invalid="@(Model.Mismatch ? "true" : null)" aria-describedby="@descricao" />
+        <small id="Matricula-ajuda">Para confirmar, digite <b>@Model.Student.Enrollment</b>.</small>
+        @if (Model.Mismatch)
+        {
+            <small id="Matricula-erro" class="field-error">@ExcluirModel.MismatchMessage</small>
+        }
+    </div>
+    <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Excluir aluno e todos os dados</button>
+        <a class="btn" href="@Model.BackUrl" autofocus>Voltar sem excluir</a>
+    </div>
+</form>
