@@ -32,8 +32,13 @@ public sealed partial class JobProcessor(IServiceScopeFactory scopes, TimeProvid
         return new(jobs.Count, suspended is null ? null : time.GetUtcNow() + suspended.PauseFor);
     }
 
+    /// <summary>Lista positiva: um estado novo nunca é apagado sem decisão explícita.</summary>
+    private static readonly QueueJobStatus[] FinalStates = [QueueJobStatus.Succeeded, QueueJobStatus.Failed, QueueJobStatus.Cancelled];
+
     public async Task<int> PurgeFinishedAsync(TimeSpan retention, int batchSize, CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(retention, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var cutoff = time.GetUtcNow() - retention;
@@ -41,7 +46,7 @@ public sealed partial class JobProcessor(IServiceScopeFactory scopes, TimeProvid
         do
         {
             deleted = await db.QueueJobs
-                .Where(j => j.Status != QueueJobStatus.Pending && j.Status != QueueJobStatus.Processing && j.FinishedAt < cutoff)
+                .Where(j => FinalStates.Contains(j.Status) && j.FinishedAt < cutoff)
                 .OrderBy(j => j.FinishedAt).Take(batchSize).ExecuteDeleteAsync(cancellationToken);
             total += deleted;
         }
