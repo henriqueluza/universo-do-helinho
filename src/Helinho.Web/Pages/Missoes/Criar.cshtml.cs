@@ -22,7 +22,7 @@ public sealed class CriarModel(IAppDbContext db) : PageModel
         {
             if (!await ManageDailyQuests.CreateAsync(db, Input.Title, Input.Target, Input.RewardXp, Input.QuizType, Input.Kind, cancellationToken))
             {
-                ModelState.AddModelError("Input.Title", "Já existem três missões. Edite uma delas ou exclua antes de cadastrar outra.");
+                ModelState.AddModelError(string.Empty, "Já existem três missões. Edite uma delas para mudar o que o jogo mostra.");
                 return Page();
             }
         }

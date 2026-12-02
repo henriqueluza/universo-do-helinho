@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Helinho.Application.Painel;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
@@ -107,6 +108,49 @@ public class MissoesPainelTests(PostgresFixture postgres)
         var html = await client.GetStringAsync("/Missoes", ct);
         Assert.DoesNotContain("Nova missão", html);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Missoes/Criar", ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Tela_de_cadastro_mostra_o_campo_tipo_e_recusa_a_quarta_com_mensagem_geral()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        await SeedAsync(factory, "Base", null);
+        using var client = factory.CreateClientAs(RoleNames.Master);
+        var ct = TestContext.Current.CancellationToken;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.DailyQuests.ExecuteDeleteAsync(ct);
+            for (var i = 0; i < DailyQuest.MaxCount; i++)
+            {
+                db.DailyQuests.Add(new DailyQuest($"Missão {i}", 3, 20, null, QuestKind.Answer));
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        var page = await client.GetStringAsync("/Missoes/Criar", ct);
+        Assert.Contains("id=\"Input_Kind\"", page);
+        foreach (var kind in Enum.GetValues<QuestKind>())
+        {
+            Assert.Contains($"value=\"{kind}\"", page);
+        }
+
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var response = await client.PostAsync("/Missoes/Criar", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Input.Title"] = "Quarta",
+            ["Input.Target"] = "3",
+            ["Input.RewardXp"] = "20",
+            ["Input.Kind"] = nameof(QuestKind.Streak),
+        }), ct);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(ct));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Já existem três missões. Edite uma delas para mudar o que o jogo mostra.", html);
+        Assert.DoesNotContain("exclua", html);
+        Assert.Equal(DailyQuest.MaxCount, await ((AppDbContext)factory.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>()).DailyQuests.CountAsync(ct));
     }
 
     [Fact]
