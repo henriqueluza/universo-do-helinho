@@ -132,7 +132,7 @@ public class HistorySeedTests(PostgresFixture postgres)
         Assert.Equal(8, last.Count);
         Assert.Equal(["2026007", "2026010"], last.Where(l => l.Value < Today.AddDays(-7)).Select(l => l.Key).Order());
 
-        // XP e missões seguem a regra do jogo: 10 por resposta certa; cada resposta soma 1 às missões do dia, até a meta.
+        // XP e missões seguem a regra do jogo: 10 por resposta certa; cada missão soma conforme o tipo (resposta, acerto ou sequência), até a meta.
         Assert.All(rows.GroupBy(r => r.StudentId), g => Assert.Equal(g.First().StudentXp, g.Count(r => r.IsCorrect) * AnswerQuiz.XpPerCorrect));
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -142,8 +142,27 @@ public class HistorySeedTests(PostgresFixture postgres)
         Assert.All(progress, p =>
         {
             var quest = quests[p.QuestId];
-            var answered = rows.Count(r => r.StudentId == p.StudentId && r.Day == p.Day && (quest.QuizType is null || quest.QuizType == r.Type));
-            Assert.Equal(Math.Min(quest.Target, answered), p.Current);
+            var day = rows.Where(r => r.StudentId == p.StudentId && r.Day == p.Day && (quest.QuizType is null || quest.QuizType == r.Type)).OrderBy(r => r.AnsweredAt).ToList();
+            var correct = day.Count(r => r.IsCorrect);
+            var best = 0;
+            for (int i = 0, run = 0; i < day.Count; i++)
+            {
+                run = day[i].IsCorrect ? run + 1 : 0;
+                best = Math.Max(best, run);
+            }
+
+            switch (quest.Kind)
+            {
+                case QuestKind.Answer:
+                    Assert.Equal(Math.Min(quest.Target, day.Count), p.Current);
+                    break;
+                case QuestKind.Correct:
+                    Assert.Equal(Math.Min(quest.Target, correct), p.Current);
+                    break;
+                default: // streak: o seeder conta a sequência dentro de cada jogada, no máximo a do dia
+                    Assert.InRange(p.Current, correct > 0 ? 1 : 0, Math.Min(quest.Target, best));
+                    break;
+            }
         });
         Assert.Contains(progress, p => p.Current >= quests[p.QuestId].Target && p.Day > Today.AddDays(-30));
         Assert.Contains(progress, p => p.Current >= quests[p.QuestId].Target && p.Day <= Today.AddDays(-30));

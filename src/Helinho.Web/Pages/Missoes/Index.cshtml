@@ -4,7 +4,11 @@
     ViewData["Title"] = "Missões";
 }
 <div class="page-head">
-    <p class="sub">Missões diárias que dão XP ao aluno. Edite a meta e a recompensa.</p>
+    <p class="sub">Missões diárias que dão XP ao aluno. Edite a meta, a recompensa e o tipo. No máximo três missões.</p>
+    @if (Model.CanCreate)
+    {
+        <a class="btn btn-primary" asp-page="Criar">Nova missão</a>
+    }
 </div>
 @if (Model.Aviso is not null)
 {
@@ -31,6 +35,7 @@ else
                         <th scope="col">Título</th>
                         <th scope="col" class="num">Meta</th>
                         <th scope="col" class="num">Recompensa</th>
+                        <th scope="col">Tipo</th>
                         <th scope="col">Tipo de quiz</th>
                         <th scope="col" class="actions">Ações</th>
                     </tr>
@@ -42,6 +47,7 @@ else
                             <th scope="row">@q.Title</th>
                             <td class="num">@q.Target</td>
                             <td class="num">@q.RewardXp XP</td>
+                            <td>@EditarModel.KindLabel(q.Kind)</td>
                             <td>
                                 @if (q.QuizType is { } type)
                                 {
