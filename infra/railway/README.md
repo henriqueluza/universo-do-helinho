@@ -16,6 +16,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 | `modules/ambiente/` | Os recursos de um ambiente: projeto, `Postgres`, `helinho-web`, variáveis e domínio |
 | `tests/validacoes.tftest.hcl` | `terraform test` das validações, com providers simulados |
 | `tests/provedores.tftest.hcl` | `terraform test` dos provedores de e-mail e de IA (Fake, Brevo, Off, Anthropic) |
+| `tests/sensiveis.tftest.hcl` | `terraform test` do `nonsensitive()` de `local.nomes_web`: as saídas trazem só os nomes das variáveis, nenhum segredo |
 | `terraform.tfvars.example` | Modelo de `terraform.tfvars` (o arquivo real é ignorado pelo git) |
 | `.terraform.lock.hcl` | Hashes dos providers para `linux_amd64`, `darwin_arm64` e `darwin_amd64`; fica versionado |
 | `.tflint.hcl` | Configuração do `tflint` (ruleset `terraform`, preset `recommended`) |
