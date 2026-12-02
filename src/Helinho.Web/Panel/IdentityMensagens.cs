@@ -1,3 +1,4 @@
+using Helinho.Application.Identidade;
 using Microsoft.AspNetCore.Identity;
 
 namespace Helinho.Web.Panel;
@@ -13,11 +14,8 @@ public static class IdentityMensagens
         "InvalidUserName" => ("Input.UserName", "O nome de usuário tem caracteres não permitidos."),
         "DuplicateEmail" => ("Input.Email", "Já existe um usuário com este e-mail."),
         "InvalidEmail" => ("Input.Email", "Informe um e-mail válido."),
-        "PasswordTooShort" => ("Input.Password", "A senha deve ter pelo menos 6 caracteres."),
-        "PasswordRequiresDigit" => ("Input.Password", "A senha deve ter pelo menos um número."),
-        "PasswordRequiresLower" => ("Input.Password", "A senha deve ter pelo menos uma letra minúscula."),
-        "PasswordRequiresUpper" => ("Input.Password", "A senha deve ter pelo menos uma letra maiúscula."),
-        "PasswordRequiresNonAlphanumeric" => ("Input.Password", "A senha deve ter pelo menos um símbolo."),
+        "PasswordTooShort" => ("Input.Password", "A senha deve ter pelo menos 8 caracteres."),
+        PoliticaDeSenha.TooLong => ("Input.Password", "A senha pode ter até 64 caracteres."),
         _ => (string.Empty, "Não foi possível salvar. Revise os dados e tente de novo."),
     };
 }
