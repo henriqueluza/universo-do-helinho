@@ -136,6 +136,41 @@ public class CuriosidadesPainelTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Tipo_de_quiz_fora_do_enum_volta_com_erro_de_campo_e_nao_grava()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        await factory.EnsureDatabaseAsync();
+        var text = $"Tipo invalido {Guid.NewGuid():N}";
+        using var client = factory.CreateClientAs(RoleNames.Master);
+
+        var response = await PostAsync(client, "/Curiosidades/Editar", "/Curiosidades/Editar",
+            new() { ["Input.QuizType"] = "99", ["Input.Text"] = text });
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Input_QuizType-erro", html);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Curiosities.AnyAsync(c => c.Text == text, Ct));
+    }
+
+    [Fact]
+    public async Task Post_anonimo_em_editar_e_ativar_redireciona_para_entrar()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        await factory.EnsureDatabaseAsync();
+        using var anonymous = factory.CreateAnonymousClient();
+        var form = () => new FormUrlEncodedContent(new Dictionary<string, string> { ["Input.QuizType"] = "Cultural", ["Input.Text"] = "x" });
+
+        foreach (var url in new[] { "/Curiosidades/Editar", $"/Curiosidades?id={Guid.NewGuid()}&ativa=false&handler=Ativar" })
+        {
+            var response = await anonymous.PostAsync(url, form(), Ct);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/entrar", new Uri(new Uri("http://localhost"), response.Headers.Location!).AbsolutePath);
+        }
+    }
+
+    [Fact]
     public async Task Edicao_de_curiosidade_inexistente_da_404_e_a_existente_abre()
     {
         await using var factory = new HelinhoWebFactory(postgres);

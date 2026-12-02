@@ -20,6 +20,7 @@ public sealed class EditarModel(IAppDbContext db) : PageModel
     public sealed class InputModel
     {
         [Required(ErrorMessage = "Escolha o tipo de quiz.")]
+        [EnumDataType(typeof(QuizType), ErrorMessage = "Escolha um tipo de quiz válido.")]
         public QuizType? QuizType { get; set; }
 
         [Required(ErrorMessage = "Escreva a curiosidade.")]
