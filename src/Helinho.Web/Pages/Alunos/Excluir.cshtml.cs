@@ -6,10 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Helinho.Web.Pages.Alunos;
 
-/// <summary>
-/// Confirmação em página própria (sem script), aberta a administrador e master (política do painel). Só apaga com a
-/// matrícula digitada; aluno de outra unidade é 404, igual a um id que não existe.
-/// </summary>
+/// <summary>Confirmação sem script, para administrador e master; só apaga com a matrícula digitada; outra unidade é 404.</summary>
 public sealed class ExcluirModel(
     IAppDbContext db, ICurrentUser user, IStudentAccountEraser accounts, IClock clock, ILogger<ExcluirModel> logger) : PageModel
 {

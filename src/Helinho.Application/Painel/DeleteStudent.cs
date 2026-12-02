@@ -10,10 +10,7 @@ public enum DeleteStudentOutcome { NotFound, EnrollmentMismatch, Deleted }
 /// <summary>O que a confirmação mostra: nome e matrícula, os mesmos dados da lista de alunos.</summary>
 public sealed record StudentToDelete(string FullName, string Enrollment);
 
-/// <summary>
-/// Exclusão do aluno e de tudo o que é dele (LGPD, ADR-0007, #373), por administrador da unidade (filtro global de
-/// <c>Student</c>) ou master. Tudo numa transação: ou some tudo, ou nada.
-/// </summary>
+/// <summary>Exclusão do aluno e do que é dele (LGPD, ADR-0007), por admin da unidade (filtro global) ou master, numa transação.</summary>
 public static class DeleteStudent
 {
     public static async Task<StudentToDelete?> LoadAsync(IAppDbContext db, ICurrentUser user, Guid id, CancellationToken cancellationToken) =>
