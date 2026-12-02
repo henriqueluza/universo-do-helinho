@@ -1,6 +1,5 @@
 using System.Globalization;
 using Helinho.Application.Abstractions;
-using Helinho.Application.Administradores;
 using Helinho.Application.LiveEvents;
 using Helinho.Application.Painel;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Helinho.Web.Pages.Alunos;
 
 public sealed class EditarModel(
-    IAppDbContext db, ICurrentUser user, IClock clock, StudentAccessRequests requests, IStudentAccounts accounts,
-    IAdminAccountGateway admins, ILogger<EditarModel> logger)
+    IAppDbContext db, ICurrentUser user, IClock clock, StudentAccessRequests requests, IStudentAccounts accounts, ILogger<EditarModel> logger)
     : StudentFormPage
 {
     public const string AccessQueuedKey = "AcessoEnfileirado";
@@ -85,19 +83,9 @@ public sealed class EditarModel(
     public static string When(DateTimeOffset at) =>
         BrasiliaTime.ToLocal(at).ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture);
 
-    /// <summary>Texto do registro da aprovação (LGPD, ADR-0007), em horário de Brasília.</summary>
-    public static string? ApprovalText(GuardianApprovalRecord? approval) => approval switch
-    {
-        null => null,
-        { ApprovedAt: null } => "Aprovado antes do registro",
-        { AdminName: { } name, ApprovedAt: { } at } => $"Aprovado por {name} em {When(at)}",
-        { ApprovedAt: { } at } => $"Aprovado por administrador removido em {When(at)}",
-    };
-
     private async Task<bool> PrepareAsync(CancellationToken cancellationToken)
     {
         UnitName = await SaveStudent.UnitNameAsync(db, user, cancellationToken);
-        ApprovalNote = ApprovalText(await SaveStudent.ApprovalAsync(db, admins, Id, cancellationToken));
         if (await SendStudentAccess.StateAsync(db, user, requests, accounts, Id, cancellationToken) is not { } access)
         {
             return false;

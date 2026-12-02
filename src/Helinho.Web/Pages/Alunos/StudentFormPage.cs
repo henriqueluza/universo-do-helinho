@@ -50,9 +50,6 @@ public abstract class StudentFormPage : PageModel
 
     public string? UnitName { get; protected set; }
 
-    /// <summary>Linha sob a aprovação do responsável ("Aprovado por … em …"); só na edição de aluno já aprovado.</summary>
-    public string? ApprovalNote { get; protected set; }
-
     public string? Error(string field) => Errors.GetValueOrDefault(field);
 }
 

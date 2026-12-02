@@ -51,17 +51,10 @@
                 }
             </div>
         }
-        <div class="field full">
-            <label class="check" for="Input_GuardianApproved">
-                <input type="checkbox" id="Input_GuardianApproved" name="Input.GuardianApproved" value="true" checked="@Model.Input.GuardianApproved"
-                       aria-describedby="@(Model.ApprovalNote is null ? null : "Input_GuardianApproved-registro")" />
-                Responsável aprovou o cadastro (desmarcado = pendente)
-            </label>
-            @if (Model.ApprovalNote is { } registro)
-            {
-                <small id="Input_GuardianApproved-registro">@registro</small>
-            }
-        </div>
+        <label class="check full" for="Input_GuardianApproved">
+            <input type="checkbox" id="Input_GuardianApproved" name="Input.GuardianApproved" value="true" checked="@Model.Input.GuardianApproved" />
+            Responsável aprovou o cadastro (desmarcado = pendente)
+        </label>
     </div>
     <div class="note info"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>RG, CPF, endereço e e-mail do responsável aparecem só aqui. A lista e o desempenho nunca mostram esses dados.</span></div>
     <div class="form-actions">
