@@ -112,9 +112,15 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         SemRefererNemCache(final);
         Assert.Contains("Senha definida", sucesso);
         Assert.Contains("href=\"/entrar\"", sucesso);
+        Assert.Contains("o aluno usa a senha no jogo", sucesso);
+        Assert.DoesNotContain("Entrar no painel", sucesso);
         // Link já usado: o mesmo corpo do link inválido.
         Assert.Equal((await AbrirAsync(client, Pagina)).Html, (await AbrirAsync(client, link)).Html);
-        Assert.Contains(LinkInvalido, (await EnviarAsync(client, formulario, "Outra-Sintetica-3")).Html);
+        var invalido = (await EnviarAsync(client, formulario, "Outra-Sintetica-3")).Html;
+        Assert.Contains(LinkInvalido, invalido);
+        Assert.Contains("coordenação da unidade", invalido);
+        Assert.DoesNotContain("Pedir novo link</a>", invalido);
+        Assert.DoesNotContain("o aluno", invalido, StringComparison.OrdinalIgnoreCase);
 
         await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
