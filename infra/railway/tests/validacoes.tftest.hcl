@@ -121,10 +121,7 @@ run "producao_ligada_sem_seed" {
   command = plan
 
   variables {
-    ambientes = {
-      homologacao = { seed_enabled = true }
-      producao    = {}
-    }
+    ambientes = { producao = {} }
     variaveis_web = {
       Email__Provider    = "Brevo"
       Brevo__SenderEmail = "nao-responda@example.org"
@@ -143,9 +140,30 @@ run "producao_ligada_sem_seed" {
     error_message = "Segredo com valor precisa ser enviado."
   }
   assert {
-    condition     = [for nome in ["homologacao", "producao"] : output.ambientes[nome].provedor_ia] == ["Fake", "Off"]
-    error_message = "Sem Ai__Provider explícito, a IA é Fake em homologacao e Off em producao (ADR-0004 D9)."
+    condition     = output.ambientes["producao"].provedor_ia == "Off"
+    error_message = "Sem Ai__Provider explícito, a IA é Off em producao (ADR-0004 D9); o Fake de homologacao está em provedores.tftest.hcl."
   }
+}
+
+# ADR-0008: um estado por ambiente; homologação e produção nunca dividem o mesmo estado.
+run "recusa_dois_ambientes_no_mesmo_estado" {
+  command = plan
+
+  variables {
+    ambientes = { homologacao = { seed_enabled = true }, producao = {} }
+  }
+
+  expect_failures = [var.ambientes]
+}
+
+run "recusa_estado_sem_ambiente" {
+  command = plan
+
+  variables {
+    ambientes = {}
+  }
+
+  expect_failures = [var.ambientes]
 }
 
 run "recusa_seed_em_producao" {

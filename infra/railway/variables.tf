@@ -9,7 +9,7 @@ variable "workspace_id" {
 }
 
 variable "ambientes" {
-  description = "Ambientes a criar: um projeto Railway por chave. `producao` nasce desligada e só existe se for acrescentada aqui."
+  description = "Ambiente a criar, com um projeto Railway: exatamente uma chave por estado (ADR-0008). `producao` nasce desligada e só existe se for declarada aqui, com o backend dela."
   type = map(object({
     seed_enabled = optional(bool, false)
     subdominio   = optional(string) # padrão: helinho-<ambiente>; precisa ser único em up.railway.app
@@ -19,6 +19,11 @@ variable "ambientes" {
   default  = { homologacao = { seed_enabled = true } }
   nullable = false
 
+  # ADR-0008: um estado por ambiente. Cada execução declara um ambiente só, com o backend e a credencial dele.
+  validation {
+    condition     = length(var.ambientes) == 1
+    error_message = "Declare exatamente um ambiente: cada um tem estado, bucket e credencial próprios (ADR-0008). Para produção, use estado/producao.s3.tfbackend."
+  }
   validation {
     condition     = alltrue([for nome in keys(var.ambientes) : contains(["homologacao", "producao"], nome)])
     error_message = "Ambientes aceitos: homologacao e producao."

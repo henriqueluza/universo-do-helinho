@@ -19,6 +19,9 @@ TestResults/
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+# Configuração parcial do backend por ambiente (ADR-0008); só o .example é versionado.
+*.tfbackend
+!*.tfbackend.example
 # Plano salvo (`plan -out`): guarda os valores sensíveis em texto.
 *.tfplan
 tfplan
