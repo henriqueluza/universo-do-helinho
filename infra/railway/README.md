@@ -198,7 +198,7 @@ Hoje o e-mail sobe em `Fake` e nada é enviado. Para ligar o envio real (ADR-000
 
 **Webhook (opcional, depois).** Gere um segredo de 32 caracteres ou mais (por exemplo `openssl rand -hex 32`), exporte-o em `TF_VAR_brevo_webhook_secret` do mesmo jeito e aplique. Na Brevo, cadastre-o como cabeçalho próprio `X-Helinho-Webhook-Secret` do webhook (ADR-0003 §12). Sem a variável, a rota do webhook não existe na aplicação.
 
-Para voltar atrás: `Email__Provider = "Fake"` e `apply`. A chave pode ficar exportada; com `Fake` ela não é enviada, e o `apply` tira `Brevo__ApiKey` do serviço.
+Para voltar atrás: `Email__Provider = "Fake"` e `apply`. A chave pode ficar exportada; com `Fake` ela sai de `railway_variable_collection.web`; depois do `apply`, confira no painel da Railway que `Brevo__ApiKey` não está mais no serviço.
 
 ## Para ligar o Claude Haiku
 
