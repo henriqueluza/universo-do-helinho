@@ -18,6 +18,7 @@ if (await app.TryRunSeedCommandAsync(args))
     return;
 }
 
+app.UsePaginaDeLimite();
 app.MapHealth();
 app.MapApiContracts();
 app.MapPanel();

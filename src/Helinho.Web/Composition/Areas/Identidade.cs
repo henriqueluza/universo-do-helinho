@@ -72,6 +72,20 @@ public static class IdentidadeArea
             });
     }
 
+    /// <summary>
+    /// O limitador responde 429 sem corpo; nestas duas páginas a re-execução entrega a página do tema no lugar. Precisa vir
+    /// antes do roteamento (a re-execução refaz o pipeline a partir dela), por isso o <c>UseRouting</c> explícito aqui:
+    /// chame antes de qualquer outro <c>Use*</c>/<c>Map*</c>.
+    /// </summary>
+    public static WebApplication UsePaginaDeLimite(this WebApplication app)
+    {
+        app.UseWhen(
+            context => UsaPaginaDeLimite(context.Request.Path),
+            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath));
+        app.UseRouting();
+        return app;
+    }
+
     public static WebApplication MapIdentidade(this WebApplication app)
     {
         // ADR-0003 §10.3: o token vai na URL da página. Toda resposta dela sai sem Referer e sem cache, inclusive o 400
@@ -90,10 +104,6 @@ public static class IdentidadeArea
 
             return next(context);
         });
-        // O limitador responde 429 sem corpo; nestas duas páginas a re-execução entrega a página do tema no lugar.
-        app.UseWhen(
-            context => UsaPaginaDeLimite(context.Request.Path),
-            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath));
         app.UseRateLimiter();
         return app;
     }
