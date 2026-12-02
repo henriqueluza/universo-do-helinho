@@ -71,14 +71,14 @@ variable "serverless" {
 }
 
 variable "postgres_imagem" {
-  description = "Imagem oficial do PostgreSQL 17, com a minor fixada."
+  description = "Imagem oficial do PostgreSQL 17, com a minor e o digest (lista de manifestos) fixados."
   type        = string
-  default     = "postgres:17.12"
+  default     = "postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"
   nullable    = false
 
   validation {
-    condition     = can(regex("^postgres:17(\\.[0-9]+)?$", var.postgres_imagem))
-    error_message = "Use a imagem oficial postgres:17 ou postgres:17.<minor>."
+    condition     = can(regex("^postgres:17\\.[0-9]+@sha256:[0-9a-f]{64}$", var.postgres_imagem))
+    error_message = "Use a imagem oficial no formato postgres:17.<minor>@sha256:<64 hex>."
   }
 }
 
