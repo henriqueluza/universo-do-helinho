@@ -138,4 +138,30 @@ public class AiEditedAtTests(PostgresFixture postgres)
         var saved = await leitura.ServiceProvider.GetRequiredService<AppDbContext>().Questions.AsNoTracking().SingleAsync(q => q.Id == id, Ct);
         Assert.Equal((QuestionOrigin.Ai, EditedAt, QuestionStatus.Draft), (saved.Origin, saved.AiEditedAt, saved.Status));
     }
+
+    // #342 (decisão ADR-0007, IA-3): a questão criada de sugestão editada na revisão também é "editada".
+    [Fact]
+    public async Task Lista_marca_editada_a_questao_que_nasce_de_sugestao_editada_e_nao_a_aprovada_sem_edicao()
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(Ct);
+        var job = new AiGenerationJob(AiJobKind.Batch, QuizType.Cultural, AgeBand.Age8To10, 2, null, Guid.NewGuid(), GeneratedAt);
+        db.AiGenerationJobs.Add(job);
+        List<(string, bool)> items = [("Um", true), ("Dois", false), ("Três", false), ("Quatro", false)];
+        var edited = Question.FromAi(QuizType.Cultural, AgeBand.Age8To10, "Questão editada na revisão?", "Explicação.", items, job.Id, "gerar-questoes.v1", GeneratedAt);
+        var approved = Question.FromAi(QuizType.Cultural, AgeBand.Age8To10, "Questão aprovada direto?", "Explicação.", items, job.Id, "gerar-questoes.v1", GeneratedAt);
+        db.Questions.AddRange(edited, approved);
+        var s1 = new AiQuestionSuggestion(job.Id, 0, "A?", Options, 0, "E.");
+        var s2 = new AiQuestionSuggestion(job.Id, 1, "B?", Options, 0, "E.");
+        db.AiQuestionSuggestions.AddRange(s1, s2);
+        s1.MarkEdited(Guid.NewGuid(), edited.Id, EditedAt);
+        s2.Approve(Guid.NewGuid(), approved.Id, EditedAt);
+        await db.SaveChangesAsync(Ct);
+
+        var result = await Helinho.Application.Painel.ListQuestions.HandleAsync(
+            db, new Helinho.Application.Painel.QuestionListQuery(null, null, null, 1), Ct);
+
+        Assert.True(result.Items.Single(r => r.Id == edited.Id).AiEdited);
+        Assert.False(result.Items.Single(r => r.Id == approved.Id).AiEdited);
+    }
 }
