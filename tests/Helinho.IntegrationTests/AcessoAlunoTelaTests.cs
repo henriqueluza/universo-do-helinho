@@ -221,7 +221,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         await using (var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
-                $"""UPDATE "QueueJobs" SET "Feedback" = 'invalid_email', "FeedbackAt" = now(), "CreatedAt" = now() - interval '3 hours' WHERE "SubjectId" = {shared.Bounced}""", Ct);
+                $"""UPDATE "QueueJobs" SET "Feedback" = 'invalid_email', "FeedbackAt" = now(), "CreatedAt" = now() - interval '3 hours', "IdempotencyKey" = 'antigo' WHERE "SubjectId" = {shared.Bounced}""", Ct);
         }
 
         var html = await client.GetStringAsync(url, Ct);
@@ -229,7 +229,8 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         Assert.Matches("<span class=\"tag tag-bad\" id=\"acesso-situacao\">E-mail n&#xE3;o entregue</span>", html);
         Assert.Contains("id=\"acesso-nao-entregue\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("invalid_email", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("tela06", html, StringComparison.Ordinal); // o aviso não repete o endereço
+        var aviso = Regex.Match(html, "id=\"acesso-nao-entregue\".*?</div>", RegexOptions.Singleline).Value;
+        Assert.DoesNotContain("tela06", aviso, StringComparison.Ordinal); // o aviso não repete o endereço (o campo do formulário continua mostrando)
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url, Ct)).StatusCode);
 
         // Reenvio: o trabalho novo, ainda na fila, passa a valer.

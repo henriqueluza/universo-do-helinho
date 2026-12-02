@@ -175,7 +175,7 @@ public class PanelAdministradoresTests(PostgresFixture postgres)
             accountId = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByNameAsync("adm.retorno"))!.Id;
         }
 
-        await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "Status" = 'Succeeded', "FinishedAt" = now() - interval '3 hours', "CreatedAt" = now() - interval '3 hours', "Feedback" = 'hard_bounce', "FeedbackAt" = now()""");
+        await SqlAsync(factory, $"""UPDATE "QueueJobs" SET "Status" = 'Succeeded', "FinishedAt" = now() - interval '3 hours', "CreatedAt" = now() - interval '3 hours', "Feedback" = 'hard_bounce', "FeedbackAt" = now(), "IdempotencyKey" = 'antigo'""");
         var lista = await ListaAsync(client);
         Assert.Equal("E-mail não entregue", await SituacaoAsync(client, "adm.retorno"));
         Assert.DoesNotContain("hard_bounce", lista, StringComparison.Ordinal); // sem o motivo técnico cru
