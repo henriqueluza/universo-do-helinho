@@ -118,6 +118,11 @@
                     @* Anúncio do "sugerindo": o painel.js escreve aqui, fora do resultado, para não apagar o botão que está enviando. *@
                     <span class="visually-hidden" role="status" data-sugerir-aviso></span>
                 </div>
+                <div class="field">
+                    <label for="Subject">Assunto (opcional)</label>
+                    <input class="input" id="Subject" name="Subject" value="@Model.Subject" maxlength="@Helinho.Domain.Entities.AiGenerationJob.SubjectMax" autocomplete="off" aria-describedby="Subject-ajuda" />
+                    <small id="Subject-ajuda">Ex.: reciclagem, Olimpíadas. Só o assunto vai à IA, nunca dado de aluno. Até @Helinho.Domain.Entities.AiGenerationJob.SubjectMax caracteres.</small>
+                </div>
                 @* Resultado do "Sugerir": o foco vai para cá depois que a página recarrega, e o leitor de tela lê o que mudou. Texto da IA só pela codificação do Razor. *@
                 <div class="ai-result" id="ia-resultado" role="status" aria-live="polite" tabindex="@(Model.AiState != AiState.None ? "-1" : null)" autofocus="@(Model.AiState != AiState.None ? "autofocus" : null)">
                     @if (Model.AiState == AiState.Filled || (Model.AiState == AiState.None && Model.AiJobId is not null))
@@ -230,3 +235,10 @@
         </ul>
     </aside>
 </div>
+
+@section Scripts {
+    @if (Model.AiEnabled)
+    {
+        <script src="~/js/sugerir-ia.js" asp-append-version="true" defer></script>
+    }
+}
