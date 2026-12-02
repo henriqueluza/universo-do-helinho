@@ -45,9 +45,11 @@ public static class GetDashboardFeed
         var since = now.AddHours(-WindowHours);
         var students = from s in GetDashboard.ScopedStudents(db, user, query, DateOnly.FromDateTime(BrasiliaTime.ToLocal(now)))
                        join u in db.Units on s.UnitId equals u.Id
-                       // PROPOSTA (a validar com a contratante): primeiro nome = até o primeiro espaço (o domínio já apara as pontas).
+                       // PROPOSTA (a validar com a contratante): primeiro nome = até o primeiro espaço, tab, quebra de linha ou espaço
+                       // não separável (o domínio já apara as pontas).
+                       let name = s.FullName.Replace("\t", " ").Replace("\r", " ").Replace("\n", " ").Replace("\u00A0", " ")
 #pragma warning disable CA1847, CA1866 // o Npgsql não traduz as sobrecargas de char (InvalidCastException no GET do Painel)
-                       let firstName = s.FullName.Contains(" ") ? s.FullName.Substring(0, s.FullName.IndexOf(" ")) : s.FullName
+                       let firstName = name.Contains(" ") ? name.Substring(0, name.IndexOf(" ")) : name
 #pragma warning restore CA1847, CA1866
                        select new { s.Id, FirstName = firstName, UnitName = u.Name };
 
