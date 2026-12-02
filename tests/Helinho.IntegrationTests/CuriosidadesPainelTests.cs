@@ -132,6 +132,7 @@ public class CuriosidadesPainelTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("id=\"resumo-erros\"", html);
         Assert.Contains("Input_Text-erro", html);
+        Assert.Contains("aria-describedby=\"Input_Text-dica Input_Text-erro\"", html);
         Assert.Contains("Input_QuizType-erro", html);
     }
 

@@ -40,7 +40,7 @@
         <div class="field full">
             <label for="Input_Text">Curiosidade <span class="req">(obrigatório)</span></label>
             <textarea class="input" asp-for="Input.Text" rows="4" maxlength="500"
-                      aria-invalid="@(textErr is null ? null : "true")" aria-describedby="@(textErr is null ? "Input_Text-dica" : "Input_Text-erro")"></textarea>
+                      aria-invalid="@(textErr is null ? null : "true")" aria-describedby="@(textErr is null ? "Input_Text-dica" : "Input_Text-dica Input_Text-erro")"></textarea>
             <small id="Input_Text-dica">Até 500 caracteres. Frase curta e verificável, adequada à idade.</small>
             @if (textErr is not null) { <p id="Input_Text-erro" class="field-error">@textErr</p> }
         </div>
