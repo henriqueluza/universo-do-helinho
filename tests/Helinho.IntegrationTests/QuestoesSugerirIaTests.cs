@@ -140,7 +140,7 @@ public partial class QuestoesSugerirIaTests(PostgresFixture postgres, QuestoesSu
         Assert.InRange(enter, 0, page.IndexOf("class=\"ai-help\"", StringComparison.Ordinal) - 1); // o botão padrão do Enter (Salvar) existe e vem antes do Sugerir
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", page);
         Assert.DoesNotContain("onchange", page, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotMatch("style=\"(?!--)", page); // só variável CSS do servidor, como nas outras telas
+        Assert.DoesNotContain("style=", page); // nenhum style= (#197)
     }
 
     [Fact]

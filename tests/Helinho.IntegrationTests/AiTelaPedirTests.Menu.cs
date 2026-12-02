@@ -51,7 +51,7 @@ public partial class AiTelaPedirTests
         Assert.Equal(1, Regex.Count(html, "aria-current=\"page\""));
         Assert.Matches("href=\"/Questoes/Ia\" aria-current=\"page\"", html);
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", html);
-        Assert.DoesNotMatch(" style=\"(?!--t:)", html); // só a variável do ladrilho do menu
+        Assert.DoesNotContain(" style=", html); // #197: o ladrilho usa a classe tile-N
         Assert.DoesNotContain("onchange", html, StringComparison.OrdinalIgnoreCase);
     }
 }
