@@ -122,25 +122,7 @@ public class EmailUnicoTests(PostgresFixture postgres)
         return services.BuildServiceProvider();
     }
 
-    private static async Task<List<string>> DuplicatasAsync(AppDbContext db)
-    {
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.CommandText = ConsultaDuplicatas;
-        await db.Database.OpenConnectionAsync(Ct);
-        try
-        {
-            var linhas = new List<string>();
-            await using var reader = await command.ExecuteReaderAsync(Ct);
-            while (await reader.ReadAsync(Ct))
-            {
-                linhas.Add($"{reader.GetString(0)} {reader.GetInt64(1)}");
-            }
-
-            return linhas;
-        }
-        finally
-        {
-            await db.Database.CloseConnectionAsync();
-        }
-    }
+    private static Task<List<string>> DuplicatasAsync(AppDbContext db) =>
+        db.Database.SqlQueryRaw<string>("""SELECT "NormalizedEmail" || ' ' || contas AS "Value" FROM (""" + ConsultaDuplicatas + ") d")
+            .ToListAsync(Ct);
 }
