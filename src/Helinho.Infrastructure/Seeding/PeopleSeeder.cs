@@ -99,7 +99,7 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
         if (!PoliticaDeSenhaValidator.DentroDaPolitica(password))
         {
             throw new InvalidOperationException(
-                $"A senha de {variable} está fora da política: de {PoliticaDeSenha.MinLength} a {PoliticaDeSenha.MaxLength} caracteres.");
+                $"A senha de {variable} está fora da política: de {PoliticaDeSenha.MinLength} a {PoliticaDeSenha.MaxLength} caracteres e fora da lista de senhas comuns.");
         }
     }
 

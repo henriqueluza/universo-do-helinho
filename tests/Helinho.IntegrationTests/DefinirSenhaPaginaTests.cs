@@ -197,10 +197,12 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
 
         var (_, longa) = await EnviarAsync(client, formulario, new string('k', 65));
         var (_, curta) = await EnviarAsync(client, formulario, "Ab1!xyz");
+        var (_, comum) = await EnviarAsync(client, formulario, "Password1"); // da lista, com outra caixa
 
         Assert.Contains("De 8 a 64 caracteres, sem exigência de número ou símbolo", formulario);
         Assert.Contains("<a href=\"#Input_Password\">A senha pode ter até 64 caracteres.</a>", longa);
         Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 8 caracteres.</a>", curta);
+        Assert.Contains("<a href=\"#Input_Password\">Esta senha é muito comum e fácil de adivinhar. Escolha outra.</a>", comum);
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
     }
 
@@ -236,7 +238,7 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         var igualAoEmail = (await EnviarAsync(client, formulario, $" {emailDoResponsavel.ToUpperInvariant()} ")).Html;
         var igualAoUsuario = (await EnviarAsync(client, formulario, $"a{matricula[3..]}")).Html;
 
-        Assert.Contains("Senha igual ao usuário, à matrícula ou ao e-mail não é aceita.", formulario);
+        Assert.Contains("Senhas muito comuns ou iguais ao usuário, à matrícula ou ao e-mail não são aceitas.", formulario);
         Assert.All(new[] { igualAMatricula, igualAoEmail, igualAoUsuario }, html => Assert.Contains(Recusa, html));
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
     }
@@ -271,8 +273,15 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
 
         var curta = await users.CreateAsync(new AppUser { UserName = $"{nome}x" }, "abcdefg");
         Assert.Equal(["PasswordTooShort"], curta.Errors.Select(e => e.Code));
-        Assert.True((await users.CreateAsync(new AppUser { UserName = $"{nome}y" }, "abcdefgh")).Succeeded);
+        var comum = await users.CreateAsync(new AppUser { UserName = $"{nome}z" }, "abcdefgh");
+        Assert.Equal([PoliticaDeSenha.TooCommon], comum.Errors.Select(e => e.Code));
+        Assert.True((await users.CreateAsync(new AppUser { UserName = $"{nome}y" }, "abcdefgk")).Succeeded);
         Assert.True(await users.CheckPasswordAsync(user, Antiga));
+
+        const string ComumAntiga = "baseball1"; // da lista de senhas comuns (#421), gravada antes dela
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, ComumAntiga);
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
+        Assert.True(await users.CheckPasswordAsync(user, ComumAntiga));
     }
 
     [Fact]
