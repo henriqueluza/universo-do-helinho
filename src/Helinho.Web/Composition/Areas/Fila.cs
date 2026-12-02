@@ -10,6 +10,9 @@ public sealed class FilaOptions
 
     public FilaWorkerOptions Worker { get; set; } = new();
 
+    /// <summary>Piso de <see cref="PollInterval"/>: abaixo disso o laço martelaria o banco.</summary>
+    public static readonly TimeSpan MinPollInterval = TimeSpan.FromSeconds(1);
+
     /// <summary>Espera até a próxima consulta quando a raia não encheu o lote.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -30,7 +33,7 @@ public static class FilaArea
     {
         services.AddOptions<FilaOptions>()
             .BindConfiguration(FilaOptions.Section)
-            .Validate(o => o.PollInterval > TimeSpan.Zero, "Fila:PollInterval precisa ser positivo.")
+            .Validate(o => o.PollInterval >= FilaOptions.MinPollInterval, "Fila:PollInterval precisa ser de pelo menos 1 segundo.")
             .Validate(o => o.RetentionDays >= 1, "Fila:RetentionDays precisa ser de pelo menos 1 dia.")
             .ValidateOnStart();
         services.AddHostedService<JobWorker>();
@@ -48,6 +51,7 @@ public sealed partial class JobWorker(
 {
     private const int PurgeBatchSize = 500;
     private static readonly TimeSpan PurgeInterval = TimeSpan.FromDays(1);
+    private static readonly TimeSpan PurgeRetryInterval = TimeSpan.FromMinutes(5); // depois de erro; PurgeInterval só vale depois de sucesso
     private readonly CancellationTokenSource _abort = new();
     private IReadOnlyList<JobLane> _lanes = [];
 
@@ -64,8 +68,14 @@ public sealed partial class JobWorker(
     /// <summary>O sinal de parada não cancela o item em curso; o fim da janela de parada do host, sim (§6.4).</summary>
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        await base.StopAsync(cancellationToken); // volta quando os laços terminam ou quando a janela de parada acaba
-        await _abort.CancelAsync(); // se a janela acabou, cancela o item em curso; se os laços já terminaram, não há o que cancelar
+        try
+        {
+            await base.StopAsync(cancellationToken); // volta quando os laços terminam ou quando a janela de parada acaba
+        }
+        finally
+        {
+            await _abort.CancelAsync(); // se a janela acabou, cancela o item em curso; se os laços já terminaram, não há o que cancelar
+        }
     }
 
     public override void Dispose()
@@ -99,7 +109,7 @@ public sealed partial class JobWorker(
         }
 
         var lanes = _lanes.Select(lane => LoopAsync(string.Join(",", lane.Types), settings.PollInterval, () => PassAsync(lane), stoppingToken));
-        return Task.WhenAll([LoopAsync("limpeza", PurgeInterval, PurgeAsync, stoppingToken), .. lanes]);
+        return Task.WhenAll([LoopAsync("limpeza", PurgeRetryInterval, PurgeAsync, stoppingToken), .. lanes]);
     }
 
     /// <summary>Cada volta devolve quanto esperar. Uma exceção não derruba o host nem os outros laços: só o tipo dela vai para o log.</summary>
@@ -114,12 +124,12 @@ public sealed partial class JobWorker(
             }
             catch (Exception exception)
             {
-                if (stopping.IsCancellationRequested)
+                if (stopping.IsCancellationRequested && exception is OperationCanceledException)
                 {
                     return; // parada: o item interrompido reaparece pelo prazo de posse
                 }
 
-                LoopFailed(name, exception.GetType().Name);
+                LoopFailed(name, exception.GetType().Name); // com a parada pedida, outra exceção também é registrada
             }
 
             if (wait > TimeSpan.Zero)
