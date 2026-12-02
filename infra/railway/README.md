@@ -2,12 +2,14 @@
 
 Root module do Terraform que descreve a hospedagem do backend na Railway, conforme o ADR-0002 (`docs/architecture/ADR-0002-hospedagem-railway.md`, PR #101). Um `apply` cria, por ambiente: o projeto, o PostgreSQL 17 com volume, o serviço web ligado ao repositório, as variáveis dos dois serviços e o domínio `*.up.railway.app`. O domínio próprio é opcional (seção [Domínio próprio](#domínio-próprio)).
 
-**`terraform plan`, `apply` e `destroy` são executados só pelo Henrique.** Agentes e o CI ficam em `fmt`, `init -backend=false`, `validate`, `terraform test` (providers simulados) e `tflint`, que não falam com a Railway e não precisam de token. O workflow `.github/workflows/infra.yml` roda os cinco em todo PR que toca `infra/**`. O passo a passo de operação (token, estado, primeiro `apply`, rollback, backup) vai para o runbook `docs/operations/railway-runbook.md`, em Issue própria.
+**`terraform plan`, `apply` e `destroy` são executados só pelo Henrique.** Agentes e o CI ficam em `fmt`, `init -backend=false`, `validate`, `terraform test` (providers simulados) e `tflint`, que não falam com a Railway e não precisam de token. O workflow `.github/workflows/infra.yml` roda os cinco em todo PR que toca `infra/**`. O passo a passo de operação (token, bucket do estado, primeiro `apply`, rollback, backup) está no runbook `docs/operations/railway-runbook.md`.
 
 ## Arquivos
 
 | Arquivo | Conteúdo |
 |---|---|
+| `backend.tf` | Backend `s3` do estado remoto (ADR-0008), em configuração parcial: sem bucket nem credencial |
+| `estado/*.s3.tfbackend.example` | Modelos da configuração do backend por ambiente (bucket, endpoint, estilo de URL). O arquivo real, sem `.example`, é ignorado pelo git |
 | `versions.tf` | Versão do Terraform e dos providers `terraform-community-providers/railway` (exata) e `hashicorp/random` |
 | `providers.tf` | Provider da Railway, sem token em arquivo |
 | `variables.tf` | Entradas, com as validações (seed, senha, provedores) |
@@ -16,6 +18,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 | `modules/ambiente/` | Os recursos de um ambiente: projeto, `Postgres`, `helinho-web`, variáveis e domínio |
 | `tests/validacoes.tftest.hcl` | `terraform test` das validações, com providers simulados |
 | `tests/provedores.tftest.hcl` | `terraform test` dos provedores de e-mail e de IA (Fake, Brevo, Off, Anthropic) |
+| `tests/sensiveis.tftest.hcl` | `terraform test` do `nonsensitive()` de `local.nomes_web`: as saídas trazem só os nomes das variáveis, nenhum segredo |
 | `terraform.tfvars.example` | Modelo de `terraform.tfvars` (o arquivo real é ignorado pelo git) |
 | `.terraform.lock.hcl` | Hashes dos providers para `linux_amd64`, `darwin_arm64` e `darwin_amd64`; fica versionado |
 | `.tflint.hcl` | Configuração do `tflint` (ruleset `terraform`, preset `recommended`) |
@@ -26,7 +29,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 |---|---|
 | `railway_project.this` | Projeto `helinho-<ambiente>`, privado, sem PR deploys, com o ambiente padrão renomeado para `<ambiente>` |
 | `random_password.postgres` | Senha do banco (32 letras e dígitos), gerada no `apply`; fica só no estado e na Railway |
-| `railway_service.postgres` | Serviço `Postgres`, imagem `postgres:17.<minor>`, volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
+| `railway_service.postgres` | Serviço `Postgres`, imagem `postgres:17.<minor>` fixada por digest, volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
 | `railway_variable_collection.postgres` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` |
 | `railway_service.web` | Serviço `helinho-web`: repositório GitHub, branch `main`, Dockerfile da raiz; pre-deploy `tini -- dotnet Helinho.Web.dll migrate` (300 s); healthcheck `/health/ready` (120 s); restart `ON_FAILURE` com 5 tentativas |
 | `railway_service_domain.web` | Domínio `<subdomínio>.up.railway.app` apontando para a porta 8080 |
@@ -47,11 +50,13 @@ terraform -chdir=infra/railway test
 
 O `terraform test` roda os arquivos de `tests/` com os dois providers simulados (`mock_provider`): só planeja em memória, sem token e sem falar com a Railway. É ele que exercita as validações de `variables.tf`, o caso com produção ligada e os provedores de e-mail e de IA. Chaves e segredos dos testes são sintéticos.
 
-O CI (`.github/workflows/infra.yml`, primeiro parágrafo) roda também o `terraform test`, desde a #318. Ele não roda scanner de configuração (`trivy`/`checkov`), porque os dois não têm regras conhecidas para o provider da Railway. A exceção está no ADR-0002 §13 (Issue #328) e é revista quando o Terraform declarar recurso de nuvem coberto por eles (por exemplo, o estado remoto da #317).
+O CI (`.github/workflows/infra.yml`, primeiro parágrafo) roda também o `terraform test`, desde a #318. Ele não roda scanner de configuração (`trivy`/`checkov`), porque os dois não têm regras conhecidas para o provider da Railway. A exceção está no ADR-0002 §13 (Issue #328) e é revista quando o Terraform declarar recurso de nuvem coberto por eles. O bucket do estado remoto (#317, ADR-0008) não conta: é criado à mão, fora do Terraform.
 
 Requer Terraform `>= 1.16.0, < 1.18.0` e, para o lint, `tflint` `>= 0.66`. O `--recursive` inclui `modules/ambiente`.
 
-O `validate` não recebe valores de variável: as validações de `variables.tf` só rodam no `plan`. Por construção, a configuração é a mesma com produção ligada ou desligada, porque `producao` é só mais uma chave do mesmo `for_each`.
+O `validate` não recebe valores de variável: as validações de `variables.tf` só rodam no `plan`. Por construção, a configuração é a mesma com produção ligada ou desligada, porque `producao` é só outra chave do mesmo `for_each`, em outro estado.
+
+O `init -backend=false` ignora o bloco `backend`: o CI, o `validate`, o `terraform test` (estado em memória) e o `tflint` não falam com o bucket e não precisam de credencial.
 
 ## Variáveis de entrada
 
@@ -69,7 +74,7 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `auto_deploy` | não | não | `terraform.tfvars` | `false` |
 | `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` |
 | `serverless` | não | não | `terraform.tfvars` | `false` |
-| `postgres_imagem` | não | não | `terraform.tfvars` | `postgres:17.12` |
+| `postgres_imagem` | não | não | `terraform.tfvars` | minor + digest (valor completo em `variables.tf`) |
 | `variaveis_web` | não | não | `terraform.tfvars` | tabela abaixo |
 | `brevo_api_key` | só com `Email__Provider = "Brevo"` | sim | `TF_VAR_brevo_api_key`; painel da Brevo | vazio |
 | `brevo_webhook_secret` | não; preenchido, exige 32 caracteres ou mais | sim | `TF_VAR_brevo_webhook_secret`; você gera | vazio (webhook desligado) |
@@ -135,11 +140,21 @@ O `plan` falha, antes de falar com a Railway, quando:
 - `Ai__Provider` é `Anthropic` e falta `ai_api_key` ou `Ai__Model`, ou o modelo contém `latest` (em qualquer caixa e posição);
 - `Email__DailyLimit`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` ou `Ai__DailyGlobalLimit` não é inteiro ou está fora da faixa;
 - uma chave ou segredo tem espaço, quebra de linha ou caractere fora do ASCII visível (erro comum ao colar);
-- `postgres_imagem` não é `postgres:17` ou `postgres:17.<minor>`.
+- `postgres_imagem` não é `postgres:17.<minor>@sha256:<64 hex>` (outra major, ou tag sem digest).
 
 As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`EmailOptions`, PR #211): sem elas o erro só apareceria como deploy derrubado. `Off` e `Fake` nunca exigem chave.
 
 `null` explícito vale o padrão da variável (`nullable = false`) e passa pelas mesmas validações. Só `workspace_id`, `seed_password` e `seed_student_password` aceitam `null`, que neles quer dizer "não definido".
+
+### Atualizar a imagem do PostgreSQL
+
+A imagem é fixada por tag **e** digest: uma tag pode ser republicada e apontar para outra imagem sem mudança no repositório. O digest é o da lista de manifestos (multi-arquitetura), não o de uma plataforma; o provider `railway` 0.6.3 só exige texto não vazio em `source_image` e repassa a referência à API da Railway, que aceita `imagem:tag@sha256:…`.
+
+1. Escolha a minor nova em <https://hub.docker.com/_/postgres> (só 17.x; outra major é Issue própria).
+2. Pegue o digest: `docker buildx imagetools inspect postgres:17.<minor>` e copie a linha `Digest:` do topo (a da lista, não a de `linux/amd64`).
+3. Troque tag e digest **juntos** em `postgres_imagem` (padrão em `variables.tf` e exemplo em `terraform.tfvars.example`).
+
+Trocar a imagem reimplanta o serviço `Postgres`: faça `plan` e confira antes de aplicar. Só o Henrique roda `plan` e `apply`. O primeiro `apply` com digest também confirma que a Railway aceitou a referência.
 
 ## Saídas
 
@@ -208,7 +223,7 @@ Hoje a IA sobe em `Fake` na homologação (sugestões fictícias, sem chave) e e
 
 O valor explícito de `Ai__Provider` vale para todos os ambientes do mesmo estado. Prazo e cotas já vão com os padrões da D6 (`90`, `60`, `300`). Para desligar a IA: `Ai__Provider = "Off"`, que não exige chave.
 
-As duas chaves ficam em texto no estado do Terraform (seção [Estado](#estado)). **Antes de ligar a Brevo ou a Anthropic em produção, o estado precisa estar em backend cifrado e com acesso restrito**, separado por ambiente (ADR-0002 §5.2 e §10.3).
+As duas chaves ficam em texto no estado do Terraform (seção [Estado](#estado)). O estado fica em bucket cifrado, com acesso restrito e separado por ambiente (ADR-0008); quem tem a chave do bucket lê as chaves.
 
 ## Domínio próprio
 
@@ -244,7 +259,7 @@ Com `auto_deploy = true` a lista fica vazia e todo push em `main` implanta. Ativ
 
 ## Produção
 
-`producao` existe no código e nasce desligada: o padrão de `ambientes` só tem `homologacao`. Acrescentar a chave `producao` cria um segundo projeto Railway (`helinho-producao`) com o mesmo módulo. Antes disso o ADR-0002 §5.2 exige ADR próprio para dado real, resposta sobre região e fornecedores, teto de gasto e estado do Terraform separado por ambiente. O seed é recusado em produção.
+`producao` existe no código e nasce desligada: o padrão de `ambientes` só tem `homologacao`. Declarar a chave `producao`, no estado de produção, cria outro projeto Railway (`helinho-producao`) com o mesmo módulo. Produção é um estado à parte: `ambientes` só com `producao`, `estado/producao.s3.tfbackend` e a chave do bucket de produção (ADR-0008); o `plan` recusa os dois ambientes no mesmo estado. Antes disso o ADR-0002 §5.2 exige ADR próprio para dado real, resposta sobre região e fornecedores e teto de gasto. O seed é recusado em produção.
 
 Provedores em produção: a IA nasce em `Off`. **O e-mail nasce em `Fake` e o Terraform não barra isso:** com `Fake`, convite e redefinição de senha não chegam a ninguém (ADR-0003 §7). Ligue a Brevo antes de abrir a produção a usuários.
 
@@ -254,7 +269,7 @@ Provider `terraform-community-providers/railway` 0.6.3, conferido no código da 
 
 | # | Limitação | Contorno |
 |---|---|---|
-| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço de imagem `postgres:17.<minor>` com volume, declarado aqui |
+| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço de imagem `postgres:17.<minor>:…` com volume, declarado aqui |
 | L2 | Não tem atributo de auto-deploy; conectar o repositório cria o gatilho da branch | Watch pattern que nunca casa (seção acima). Plano B: botão **Disable** de auto-deploy no painel |
 | L3 | `railway_service` não tem `environment_id`: configuração e volume são lidos e gravados só no ambiente padrão do projeto | Um projeto por ambiente, com o ambiente padrão renomeado. `railway_environment` não é usado |
 | L4 | Criar ou mudar `railway_variable_collection`, ou mudar o `railway_service`, **reimplanta** o serviço | Todo `apply` com mudança é um deploy; rode em horário combinado |
@@ -285,7 +300,14 @@ O estado (`terraform.tfstate`) guarda **em texto**:
 - as senhas do seed (`HELINHO_SEED_PASSWORD` e `HELINHO_SEED_STUDENT_PASSWORD`);
 - as chaves da Brevo e do provedor de IA e o segredo do webhook (`Brevo__ApiKey`, `Ai__ApiKey`, `Brevo__WebhookSecret`), quando definidos.
 
-Ele é local, fica fora do git (`.gitignore`) e precisa de backup cifrado depois de cada `apply` (ADR-0002 §10.3, decisão D2). Quem lê o arquivo lê todos esses segredos.
+Quem lê o estado lê todos esses segredos. Desde o ADR-0008 (Issue #317) ele fica num **Storage Bucket da Railway, um por ambiente**, com lock (`use_lockfile`) e criptografia em repouso:
+
+- **Um estado por ambiente.** `ambientes` aceita exatamente uma chave; o `plan` recusa `homologacao` e `producao` juntas. Cada ambiente tem projeto Railway de estado, bucket, chave e `estado/<ambiente>.s3.tfbackend` próprios. Produção nunca usa o bucket nem a chave de homologação.
+- **Sem credencial em arquivo.** A chave do bucket vem só de `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`, no shell do Terraform. O `.s3.tfbackend` só tem bucket, endpoint e estilo de URL, e é ignorado pelo git.
+- **Init com backend** (só o Henrique): `terraform -chdir=infra/railway init -backend-config=estado/homologacao.s3.tfbackend`. Com `-migrate-state`, copia para o bucket um estado local de antes do ADR-0008.
+- **Sem versões no bucket:** o backup cifrado com `age` depois de cada `apply` é o histórico do estado.
+
+Criar o bucket, migrar, conferir a migração e o lock, apagar as cópias locais e o que fazer se o estado ou um plano vazar: runbook, seções 5.1, 5.7, 8.9 e 8.10.
 
 O plano salvo com `terraform plan -out=<arquivo>` guarda os mesmos valores. O `.gitignore` bloqueia `*.tfplan` e `tfplan`: use um desses nomes e apague o arquivo depois do `apply`.
 

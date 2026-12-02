@@ -9,7 +9,7 @@ variable "workspace_id" {
 }
 
 variable "ambientes" {
-  description = "Ambientes a criar: um projeto Railway por chave. `producao` nasce desligada e só existe se for acrescentada aqui."
+  description = "Ambiente a criar, com um projeto Railway: exatamente uma chave por estado (ADR-0008). `producao` nasce desligada e só existe se for declarada aqui, com o backend dela."
   type = map(object({
     seed_enabled = optional(bool, false)
     subdominio   = optional(string) # padrão: helinho-<ambiente>; precisa ser único em up.railway.app
@@ -19,6 +19,11 @@ variable "ambientes" {
   default  = { homologacao = { seed_enabled = true } }
   nullable = false
 
+  # ADR-0008: um estado por ambiente. Cada execução declara um ambiente só, com o backend e a credencial dele.
+  validation {
+    condition     = length(var.ambientes) == 1
+    error_message = "Declare exatamente um ambiente: cada um tem estado, bucket e credencial próprios (ADR-0008). Para produção, use estado/producao.s3.tfbackend."
+  }
   validation {
     condition     = alltrue([for nome in keys(var.ambientes) : contains(["homologacao", "producao"], nome)])
     error_message = "Ambientes aceitos: homologacao e producao."
@@ -71,14 +76,14 @@ variable "serverless" {
 }
 
 variable "postgres_imagem" {
-  description = "Imagem oficial do PostgreSQL 17, com a minor fixada."
+  description = "Imagem oficial do PostgreSQL 17, com a minor e o digest (lista de manifestos) fixados."
   type        = string
-  default     = "postgres:17.12"
+  default     = "postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"
   nullable    = false
 
   validation {
-    condition     = can(regex("^postgres:17(\\.[0-9]+)?$", var.postgres_imagem))
-    error_message = "Use a imagem oficial postgres:17 ou postgres:17.<minor>."
+    condition     = can(regex("^postgres:17\\.[0-9]+@sha256:[0-9a-f]{64}$", var.postgres_imagem))
+    error_message = "Use a imagem oficial no formato postgres:17.<minor>@sha256:<64 hex>."
   }
 }
 

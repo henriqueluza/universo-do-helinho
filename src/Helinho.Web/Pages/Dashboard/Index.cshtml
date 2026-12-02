@@ -27,7 +27,7 @@
                 @for (var i = 0; i < semana.Count; i++)
                 {
                     var d = semana[i];
-                    <li class="@(i == semana.Count - 1 ? "today" : null)" style="--v:@IndexModel.Inv(Math.Round(d.Correct / (double)maximo, 2));--d:@i"><span class="bar"></span><small aria-hidden="true">@IndexModel.DayShort(d.Day)</small><span class="sr">@IndexModel.DayName(d.Day): @d.Correct</span></li>
+                    <li class="@(i == semana.Count - 1 ? "today" : null)" data-v="@IndexModel.Inv(Math.Round(d.Correct / (double)maximo, 2))"><span class="bar"></span><small aria-hidden="true">@IndexModel.DayShort(d.Day)</small><span class="sr">@IndexModel.DayName(d.Day): @d.Correct</span></li>
                 }
             </ol>
         </div>
@@ -153,7 +153,7 @@ else
                     @if (tipo.AccuracyPercent is { } pct)
                     {
                         <span class="pct"><span data-count="@pct">@pct</span><small>%</small></span>
-                        <span class="meter"><i style="width:@(pct)%"></i></span>
+                        <span class="meter"><i data-w="@(pct)"></i></span>
                     }
                     else
                     {
@@ -185,7 +185,7 @@ else
                     <ol class="rank">
                         @for (var i = 0; i < tops.Count; i++)
                         {
-                            <li style="--v:@IndexModel.Inv(tops[i].Share);--k:@i"><span class="pos">@(i + 1)</span><span class="rk-name">@tops[i].UnitName<small>@IndexModel.Num(tops[i].ActiveStudents) alunos ativos</small></span><b>@IndexModel.Num(tops[i].Answers)</b><span class="rk-bar" aria-hidden="true"><i></i></span></li>
+                            <li data-v="@IndexModel.Inv(tops[i].Share)"><span class="pos">@(i + 1)</span><span class="rk-name">@tops[i].UnitName<small>@IndexModel.Num(tops[i].ActiveStudents) alunos ativos</small></span><b>@IndexModel.Num(tops[i].Answers)</b><span class="rk-bar" aria-hidden="true"><i></i></span></li>
                         }
                     </ol>
                     <p class="foot-note">Respostas nos últimos @periodo dias</p>

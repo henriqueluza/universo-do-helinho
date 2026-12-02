@@ -9,9 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Helinho.IntegrationTests;
 
 /// <summary>
-/// Acabamento do tema Recreio (#189): nenhuma página do painel guarda estilo em <c>style=</c>, a não ser o
-/// valor que só o servidor conhece (variável CSS por instância ou largura percentual de barra). Layout, cor e
-/// posição ficam no <c>theme.css</c>, o que deixa a porta aberta para uma CSP sem <c>unsafe-inline</c> em estilos.
+/// Acabamento do tema Recreio (#189): nenhuma página do painel usa <c>style=</c> (#197, ADR-0008): valores fixos ficam no <c>theme.css</c> e
+/// valores de dado vão em <c>data-v</c>/<c>data-w</c>, aplicados pelo <c>painel.js</c>. Porta aberta para uma CSP sem <c>unsafe-inline</c> em estilos.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public partial class PainelSemStyleInlineTests(PostgresFixture postgres)
@@ -21,26 +20,12 @@ public partial class PainelSemStyleInlineTests(PostgresFixture postgres)
     [GeneratedRegex(@"\sstyle=""([^""]*)""", RegexOptions.IgnoreCase)]
     private static partial Regex StyleAttribute();
 
-    [GeneratedRegex(@"(?<![\w-])([a-z-]+)\s*:", RegexOptions.IgnoreCase)]
-    private static partial Regex Property();
-
-    /// <summary>Propriedades que um <c>style=</c> pode declarar: variável CSS (<c>--x</c>) ou <c>width</c> de barra de dado.</summary>
-    private static bool Permitida(string propriedade) =>
-        propriedade.StartsWith("--", StringComparison.Ordinal) || propriedade.Equals("width", StringComparison.OrdinalIgnoreCase);
-
     private static IEnumerable<string> Violacoes(string origem, string texto)
     {
+        // #197: nem variável CSS nem largura de dado. O servidor emite data-v/data-w e o painel.js escreve pelo CSSOM.
         foreach (Match atributo in StyleAttribute().Matches(texto))
         {
-            // Expressão Razor (@IndexModel.Algo): só o texto fixo conta; o valor dinâmico não declara propriedade.
-            var valor = Regex.Replace(atributo.Groups[1].Value, @"@\([^)]*\)|@[\w.]+(\([^)]*\))?", "0");
-            foreach (Match propriedade in Property().Matches(valor))
-            {
-                if (!Permitida(propriedade.Groups[1].Value))
-                {
-                    yield return $"{origem}: style=\"{atributo.Groups[1].Value}\" declara '{propriedade.Groups[1].Value}'";
-                }
-            }
+            yield return $"{origem}: style=\"{atributo.Groups[1].Value}\"";
         }
     }
 
@@ -89,7 +74,6 @@ public partial class PainelSemStyleInlineTests(PostgresFixture postgres)
     {
         var pages = Path.Combine(FindRepositoryRoot(), "src", "Helinho.Web", "Pages");
         var achados = Directory.EnumerateFiles(pages, "*.cshtml", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith("_EmConstrucao.cshtml", StringComparison.Ordinal))
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"class=""[^""]*\b(fw-bold|fw-semibold|overflow-hidden|mb-\d|ps-\d|d-flex|justify-content-\w+|align-items-\w+|gap-\d)\b"))
             .Select(f => Path.GetRelativePath(pages, f))
             .ToList();
@@ -135,9 +119,9 @@ public partial class PainelSemStyleInlineTests(PostgresFixture postgres)
         Assert.NotEmpty(Violacoes("x", """<section style="min-width:0"></section>"""));
         Assert.NotEmpty(Violacoes("x", """<div style="position:relative"></div>"""));
         Assert.NotEmpty(Violacoes("x", """<span style="background:var(--q-con-bg);color:red"></span>"""));
-        Assert.Empty(Violacoes("x", """<span style="--t:var(--tile-1)"></span>"""));
-        Assert.Empty(Violacoes("x", """<i style="width: @(pct)%"></i>"""));
-        Assert.Empty(Violacoes("x", """<td style="--v:@IndexModel.Inv(x);--k:@i"></td>"""));
+        Assert.NotEmpty(Violacoes("x", """<span style="--t:var(--tile-1)"></span>"""));
+        Assert.NotEmpty(Violacoes("x", """<i style="width: @(pct)%"></i>"""));
+        Assert.Empty(Violacoes("x", """<td data-v="@IndexModel.Inv(x)"></td>"""));
     }
 
     [Fact]

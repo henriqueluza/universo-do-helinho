@@ -81,8 +81,6 @@ public sealed class IndexModel(IAppDbContext db, ICurrentUser user, IClock clock
 
     public static string LocalTime(DateTimeOffset at) => BrasiliaTime.ToLocal(at).ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    public static string TypeClass(QuizType type) => "quiz-" + type.ToString().ToLowerInvariant();
-
     /// <summary>Título do alerta, montado aqui porque os rótulos de tipo moram na tela. Texto cadastrado sai cru (o Razor codifica).</summary>
     public static string AlertTitle(AttentionAlert a) => a.Kind switch
     {

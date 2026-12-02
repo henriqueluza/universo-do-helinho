@@ -336,7 +336,7 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
         new($"<tr>(?:(?!</tr>)[\\s\\S])*{Regex.Escape(nome)}(?:(?!</tr>)[\\s\\S])*</tr>", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     private static Regex BarraDecorativa(int percent) =>
-        new($"<span class=\"[^\"]*\\bmeter\\b[^\"]*\" aria-hidden=\"true\"[^>]*><i style=\"width: {percent}%\"></i></span>", RegexOptions.None, TimeSpan.FromSeconds(1));
+        new($"<span class=\"[^\"]*\\bmeter\\b[^\"]*\" aria-hidden=\"true\"[^>]*><i data-w=\"{percent}\"></i></span>", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     [GeneratedRegex("class=\"(?<c>[^\"]*)\"", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AtributoClass();
