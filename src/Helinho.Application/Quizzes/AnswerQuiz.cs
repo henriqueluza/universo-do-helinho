@@ -193,7 +193,7 @@ public static class AnswerQuiz
     {
         var day = DateOnly.FromDateTime(now.ToOffset(BrasiliaOffset).DateTime);
         // Sequência de acertos do dia de Brasília (P21): a de ontem não conta para a missão "seguidas".
-        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), BrasiliaOffset);
+        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), BrasiliaOffset).ToUniversalTime();
         var dayRun = isCorrect ? await PriorStreakAsync(db, studentId, now, cancellationToken, dayStart) + 1 : 0;
         var quests = await db.DailyQuests.Where(q => q.QuizType == null || q.QuizType == type).ToListAsync(cancellationToken);
         var progress = await db.QuestProgress.Where(p => p.StudentId == studentId && p.Day == day).ToListAsync(cancellationToken);
