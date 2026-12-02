@@ -1,12 +1,11 @@
 using Helinho.Application.Identidade;
 using Helinho.Infrastructure.Identidade;
-using Helinho.Infrastructure.Persistence;
 using Helinho.Infrastructure.Seeding;
 using Microsoft.Extensions.Configuration;
 
 namespace Helinho.UnitTests;
 
-/// <summary>Política de senha (#369, ADR-0007 §3, ASVS 5.0 6.2.1 e 6.2.5). Só senhas sintéticas.</summary>
+/// <summary>Política de senha (#369, ADR-0007 §3, ASVS 5.0 6.2.1, 6.2.5 e 6.2.11). Só senhas sintéticas.</summary>
 public class PoliticaDeSenhaTests
 {
     [Theory]
@@ -17,14 +16,26 @@ public class PoliticaDeSenhaTests
         Assert.Equal(dentro, PoliticaDeSenhaValidator.DentroDaPolitica(senha));
 
     [Fact]
-    public async Task Maximo_e_64_caracteres()
+    public void Maximo_e_64_caracteres()
     {
-        var no64 = await new PoliticaDeSenhaValidator().ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength));
-        var no65 = await new PoliticaDeSenhaValidator().ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength + 1));
-
-        Assert.True(no64.Succeeded);
-        Assert.Equal(PoliticaDeSenha.TooLong, Assert.Single(no65.Errors).Code);
+        Assert.Empty(PoliticaDeSenhaValidator.Recusas(new string('k', PoliticaDeSenha.MaxLength), []));
+        Assert.Equal([PoliticaDeSenha.TooLong], PoliticaDeSenhaValidator.Recusas(new string('k', PoliticaDeSenha.MaxLength + 1), []));
     }
+
+    [Theory]
+    [InlineData("Aluno.Ficticio")] // usuário, sem diferenciar maiúsculas
+    [InlineData("20269999")] // matrícula
+    [InlineData(" RESPONSAVEL@example.org ")] // e-mail, sem os espaços das pontas
+    public void Senha_igual_a_dado_da_conta_e_recusada(string senha) =>
+        Assert.Equal(
+            [PoliticaDeSenha.SameAsAccount],
+            PoliticaDeSenhaValidator.Recusas(senha, ["aluno.ficticio", null, " 20269999", "responsavel@example.org"]));
+
+    [Theory]
+    [InlineData("aluno.ficticio2")] // contém o usuário, mas não é igual
+    [InlineData("cavalo bateria grampo")]
+    public void Senha_diferente_dos_dados_da_conta_e_aceita(string senha) =>
+        Assert.Empty(PoliticaDeSenhaValidator.Recusas(senha, ["aluno.ficticio", null, "", "   ", "20269999"]));
 
     [Theory]
     [InlineData(PeopleSeeder.PasswordVariable, "curta1", "")]

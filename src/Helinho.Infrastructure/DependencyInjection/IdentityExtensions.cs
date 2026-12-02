@@ -15,7 +15,7 @@ public static class IdentityExtensions
 
     /// <summary>
     /// <see cref="PoliticaDeSenha"/> em todas as contas (#369): mínimo de 8 sem regra de composição nas opções do Identity,
-    /// e o máximo no <see cref="PoliticaDeSenhaValidator"/>, somado ao validador padrão.
+    /// e o máximo e a senha igual à conta no <see cref="PoliticaDeSenhaValidator"/>, somado ao validador padrão.
     /// </summary>
     public static IdentityBuilder AddPoliticaDeSenha(this IdentityBuilder builder)
     {

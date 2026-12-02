@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Helinho.Application.Identidade;
+using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -201,6 +202,58 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         Assert.Contains("<a href=\"#Input_Password\">A senha pode ter até 64 caracteres.</a>", longa);
         Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 8 caracteres.</a>", curta);
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
+    }
+
+    /// <summary>#420: aluno sem senha, com usuário diferente da matrícula e e-mail do responsável próprio, e o link dele.</summary>
+    private async Task<(string Matricula, string EmailDoResponsavel, string Link)> AlunoComLinkAsync()
+    {
+        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tag = Guid.NewGuid().ToString("N")[..10];
+        var user = new AppUser { UserName = $"a{tag}" };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var unit = new Unit($"Unidade {tag}");
+        db.Units.Add(unit);
+        var student = new Student(user.Id, unit.Id, $"MAT{tag}", "Aluno Sintético", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
+            new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 10));
+        student.SetGuardianEmail($"r{tag}@example.org");
+        db.Students.Add(student);
+        await db.SaveChangesAsync(Ct);
+        var token = await users.GenerateUserTokenAsync(user, LinkDeAcesso.ProvedorConvite, LinkDeAcesso.Finalidade);
+        return ($"MAT{tag}", $"r{tag}@example.org", LinkDeAcesso.Montar(user.Id, token));
+    }
+
+    [Fact]
+    public async Task Senha_igual_ao_usuario_a_matricula_ou_ao_email_do_aluno_e_recusada_em_portugues()
+    {
+        var (matricula, emailDoResponsavel, link) = await AlunoComLinkAsync();
+        using var client = await ClienteAsync("203.0.113.19");
+        var (_, formulario) = await AbrirAsync(client, link);
+        const string Recusa = "<a href=\"#Input_Password\">A senha não pode ser igual ao usuário, à matrícula ou ao e-mail da conta.</a>";
+
+        var igualAMatricula = (await EnviarAsync(client, formulario, matricula.ToLowerInvariant())).Html;
+        var igualAoEmail = (await EnviarAsync(client, formulario, $" {emailDoResponsavel.ToUpperInvariant()} ")).Html;
+        var igualAoUsuario = (await EnviarAsync(client, formulario, $"a{matricula[3..]}")).Html;
+
+        Assert.Contains("Senha igual ao usuário, à matrícula ou ao e-mail não é aceita.", formulario);
+        Assert.All(new[] { igualAMatricula, igualAoEmail, igualAoUsuario }, html => Assert.Contains(Recusa, html));
+        Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Senha_igual_ao_email_de_conta_sem_ficha_de_aluno_e_recusada()
+    {
+        var (userId, link, _) = await ContaComLinkAsync();
+        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
+        var email = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(userId.ToString()))?.Email;
+        Assert.NotNull(email);
+        using var client = await ClienteAsync("203.0.113.20");
+        var (_, formulario) = await AbrirAsync(client, link);
+
+        var (_, igualAoEmail) = await EnviarAsync(client, formulario, email.ToUpperInvariant());
+
+        Assert.Contains("<a href=\"#Input_Password\">A senha não pode ser igual ao usuário, à matrícula ou ao e-mail da conta.</a>", igualAoEmail);
     }
 
     [Fact]
