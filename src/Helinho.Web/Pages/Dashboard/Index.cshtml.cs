@@ -43,7 +43,7 @@ public sealed class IndexModel(IAppDbContext db, ICurrentUser user, IClock clock
     {
         Dias = GetDashboard.NormalizeDays(Dias);
         var query = new DashboardQuery(Faixa, Dias, Unidade);
-        Result = await GetDashboard.HandleAsync(db, user, clock, query, cancellationToken);
+        Result = await GetDashboard.HandleAsync(db, user, cancellationToken);
         Trends = await GetDashboardTrends.HandleAsync(db, user, clock, query, cancellationToken);
         Engagement = await GetDashboardEngagement.HandleAsync(db, user, clock, query, cancellationToken);
         Rankings = await GetDashboardRankings.HandleAsync(db, user, clock, query, cancellationToken);
