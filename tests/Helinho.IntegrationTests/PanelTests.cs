@@ -16,7 +16,7 @@ namespace Helinho.IntegrationTests;
 public class PanelTests(PostgresFixture postgres)
 {
     private static readonly string[] MenuPaths =
-        ["/Dashboard", "/Alunos", "/Unidades", "/Administradores", "/Questoes", "/Eventos", "/Missoes", "/Desempenho"];
+        ["/Dashboard", "/Alunos", "/Unidades", "/Administradores", "/Questoes", "/Eventos", "/Missoes", "/Curiosidades", "/Desempenho"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
