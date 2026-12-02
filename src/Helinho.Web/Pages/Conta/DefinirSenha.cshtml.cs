@@ -68,7 +68,7 @@ public sealed class DefinirSenhaModel(DefinirSenhaHandler handler) : PageModel
     public sealed class PasswordInput
     {
         [Required(ErrorMessage = "Informe a nova senha.")]
-        [StringLength(128, ErrorMessage = "A senha pode ter até 128 caracteres.")]
+        [StringLength(PoliticaDeSenha.MaxLength, ErrorMessage = "A senha pode ter até 64 caracteres.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 

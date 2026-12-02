@@ -180,11 +180,46 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
             Assert.Contains("aria-invalid=\"true\"", html);
             Assert.Equal(1, Regex.Count(html, Regex.Escape(token)));
         });
-        Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 6 caracteres.</a>", fraca);
+        Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 8 caracteres.</a>", fraca);
         Assert.Contains("aria-describedby=\"Input_Password-erro senha-dica\"", fraca);
         Assert.Contains("<a href=\"#Input_Confirmation\">As duas senhas precisam ser iguais.</a>", diferente);
         Assert.Contains("Informe a nova senha.", vazia);
         Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, SenhaNova)).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Politica_da_asvs_aceita_frase_sem_composicao_e_recusa_acima_de_64_em_portugues()
+    {
+        var (_, link, _) = await ContaComLinkAsync();
+        using var client = await ClienteAsync("203.0.113.18");
+        var (_, formulario) = await AbrirAsync(client, link);
+
+        var (_, longa) = await EnviarAsync(client, formulario, new string('k', 65));
+        var (_, curta) = await EnviarAsync(client, formulario, "Ab1!xyz");
+
+        Assert.Contains("De 8 a 64 caracteres, sem exigência de número ou símbolo", formulario);
+        Assert.Contains("<a href=\"#Input_Password\">A senha pode ter até 64 caracteres.</a>", longa);
+        Assert.Contains("<a href=\"#Input_Password\">A senha deve ter pelo menos 8 caracteres.</a>", curta);
+        Assert.Equal(HttpStatusCode.Redirect, (await EnviarAsync(client, formulario, "cavalo bateria grampo")).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Senha_ja_gravada_fora_da_politica_continua_valendo_no_login()
+    {
+        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var nome = $"t{Guid.NewGuid():N}"[..12];
+        var user = new AppUser { UserName = nome, Email = $"{nome}@example.com" };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        const string Antiga = "Ab1!xy"; // aceita pela política antiga (6 caracteres com composição), recusada pela nova
+
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, Antiga); // como uma senha gravada antes do #369
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
+
+        var curta = await users.CreateAsync(new AppUser { UserName = $"{nome}x" }, "abcdefg");
+        Assert.Equal(["PasswordTooShort"], curta.Errors.Select(e => e.Code));
+        Assert.True((await users.CreateAsync(new AppUser { UserName = $"{nome}y" }, "abcdefgh")).Succeeded);
+        Assert.True(await users.CheckPasswordAsync(user, Antiga));
     }
 
     [Fact]

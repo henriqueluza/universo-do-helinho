@@ -271,10 +271,13 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
         var pending = await ReadAsync();
         await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), id, Valid(approved: true), ct);
         var approved = await ReadAsync();
+        await SaveStudent.UpdateAsync(db, new FakeUser(RoleNames.Admin, _unitA.Id), new FixedClock(), Requests(db), id, Valid(approved: true), ct);
+        var resaved = await ReadAsync(); // outro administrador salva de novo: o registro original fica
         await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), id, Valid(approved: false), ct);
 
         Assert.Equal<(bool, Guid?, DateTimeOffset?)>((false, null, null), pending);
         Assert.Equal<(bool, Guid?, DateTimeOffset?)>((true, user.UserId, Now), approved);
+        Assert.Equal(approved, resaved);
         Assert.Equal<(bool, Guid?, DateTimeOffset?)>((false, null, null), await ReadAsync());
     }
 

@@ -58,7 +58,10 @@ public class ContentSeedTests(PostgresFixture postgres)
         Assert.Equal(3, quests.Count);
         Assert.Equal(1, quests.Count(q => q.QuizType != null));
         Assert.Equal([QuestKind.Answer, QuestKind.Correct, QuestKind.Streak], quests.Select(q => q.Kind).Order()); // uma de cada tipo (P21)
-        Assert.Equal(10, await db.Badges.CountAsync(b => ContentSeeder.Badges.Select(x => x.Code).Contains(b.Code), ct));
+        Assert.Equal(
+            BadgeCatalog.All.Select(b => b.Code).Order(),
+            await db.Badges.Select(b => b.Code).OrderBy(c => c).ToListAsync(ct));
+        Assert.All(await db.Badges.ToListAsync(ct), b => Assert.Equal(b.Code, b.Visual));
 
         // Histórico: só alunos aprovados do seed, dentro da janela, XP coerente com as respostas e com o nível.
         var enrollments = Enumerable.Range(1, 10).Select(n => $"{2026000 + n}").ToList();

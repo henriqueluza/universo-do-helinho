@@ -40,11 +40,12 @@ public class PersistenceTests(PostgresFixture postgres)
         // AddAiQuestionDrafts (Issue #257, ADR-0004 §9.2): a migração única da IA, D2 e D5 aceitas em 22/11/2026;
         // ContratoV301126 (Issue #363, ADR-0006): a migração única do contrato de 30/11/2026;
         // AddDailyQuestKind (Issue #370, ADR-0007 §8): o tipo da missão diária (P21);
-        // AddUniqueEmailIndex (Issue #274, ADR-0007 §4): e-mail único nas contas.
+        // AddUniqueEmailIndex (Issue #274, ADR-0007 §4): e-mail único nas contas;
+        // AddStudentGuardianApprovalRecord (Issues #374 e #425, ADR-0007): quem e quando aprovou o responsável.
         Assert.Equal(
             ["20261110034535_InitialCreate", "20261119015853_AddDataProtectionKeys", "20261122233915_AddQueueJobs",
                 "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126",
-                "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex"],
+                "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex", "20261202035600_AddStudentGuardianApprovalRecord"],
             db.Database.GetMigrations());
     }
 
