@@ -201,6 +201,11 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         var excedente = await SemAntiforgery(client);
         Assert.Equal(HttpStatusCode.TooManyRequests, excedente.StatusCode);
         SemRefererNemCache(excedente);
+        Assert.True(excedente.Headers.Contains("Retry-After"));
+        var corpo = await excedente.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("<h1 class=\"page-title\">Muitas tentativas</h1>", corpo);
+        Assert.Contains("href=\"/css/theme.css", corpo);
+        Assert.DoesNotContain(link, corpo);
         Assert.Equal(HttpStatusCode.OK, (await AbrirAsync(client, link)).Response.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SemAntiforgery(outroIp)).StatusCode);
     }

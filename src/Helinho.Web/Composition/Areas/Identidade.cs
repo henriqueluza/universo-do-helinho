@@ -19,6 +19,13 @@ public static class IdentidadeArea
     /// <summary>Rota de <c>Pages/Conta/DefinirSenha</c> (a diretiva <c>@page</c> não aceita constante).</summary>
     public const string DefinirSenhaPath = "/conta/definir-senha";
 
+    /// <summary>Página do tema que o 429 das duas páginas anônimas recebe (re-execução; o status 429 é preservado).</summary>
+    public const string LimiteExcedidoPath = "/conta/limite-excedido";
+
+    /// <summary>Só as páginas anônimas de senha têm página própria de 429; <c>/api</c> segue sem corpo (contrato do jogo).</summary>
+    private static bool UsaPaginaDeLimite(PathString path) =>
+        path.StartsWithSegments(DefinirSenhaPath) || path.StartsWithSegments("/recuperar-senha");
+
     public static IServiceCollection AddIdentidade(this IServiceCollection services)
     {
         services.AddApiLogin();
@@ -28,6 +35,17 @@ public static class IdentidadeArea
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            o.OnRejected = (context, _) =>
+            {
+                if (UsaPaginaDeLimite(context.HttpContext.Request.Path)
+                    && context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(espera.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
             o.AddPolicy(LoginRateLimitPolicy, LoginLimitByIp);
             // P23: o mesmo limite do login, com contagem própria (pedir o e-mail não tira tentativas de login da escola).
             o.AddPolicy(ForgotPasswordRateLimitPolicy, LoginLimitByIp);
@@ -72,6 +90,10 @@ public static class IdentidadeArea
 
             return next(context);
         });
+        // O limitador responde 429 sem corpo; nestas duas páginas a re-execução entrega a página do tema no lugar.
+        app.UseWhen(
+            context => UsaPaginaDeLimite(context.Request.Path),
+            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath));
         app.UseRateLimiter();
         return app;
     }
