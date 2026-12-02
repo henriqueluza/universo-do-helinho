@@ -245,7 +245,8 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
 
         [Required(ErrorMessage = "Informe o enunciado.")]
         [StringLength(SaveQuestion.StatementMax, ErrorMessage = "O enunciado deve ter até 500 caracteres.")]
-        public string? Statement { get; set; }
+        // Issue #218: o navegador conta a quebra como 1 (\n) e o envio manda \r\n; normaliza antes de validar.
+        public string? Statement { get => field; set => field = value?.Replace("\r\n", "\n"); }
 
         [Required(ErrorMessage = "Informe a alternativa A.")]
         [StringLength(SaveQuestion.OptionMax, ErrorMessage = "A alternativa A deve ter até 300 caracteres.")]
@@ -269,7 +270,8 @@ public sealed class EditarModel(IAppDbContext db, IClock clock, SuggestSingleDra
 
         [Required(ErrorMessage = "Informe a explicação.")]
         [StringLength(SaveQuestion.ExplanationMax, ErrorMessage = "A explicação deve ter até 1000 caracteres.")]
-        public string? Explanation { get; set; }
+        // Issue #218: o navegador conta a quebra como 1 (\n) e o envio manda \r\n; normaliza antes de validar.
+        public string? Explanation { get => field; set => field = value?.Replace("\r\n", "\n"); }
     }
 }
 

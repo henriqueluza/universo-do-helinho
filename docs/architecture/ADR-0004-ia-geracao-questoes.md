@@ -18,7 +18,7 @@ Este ADR não cria conta, não fecha contrato e não chama modelo nenhum. O prov
 >
 > - **Já na `main`:** porta de geração (#230), opções `Ai__*` (#254), prompt v1 (#262), gerador fake (#264), analisador estrito (#273), validador e deduplicação (#282), adaptador da Anthropic (#284), repetição em 429 e 5xx (#296) e o registro do adaptador (#302). Da fila, a tabela, a porta, os contratos e o processador com limites (#304, #310, #311, #314, #316, #321, #325) e o `BackgroundService` (Issue #228, PR #331). A migração da IA e as regras do domínio (Issues #257 e #263, PR #345). O pedido em lote, o tratador e a leitura do pedido (Issues #258, #259 e #275, PR #349).
 > - **Em entrega** (PRs e Issues abertos, sem data): a revisão e a sugestão avulsa (Issues #260 e #261, PR #351) e as telas `/questoes/ia` e do criador de questões.
-> - **§6.2, limite de gasto.** O código só manda para `ProviderUnavailable` o 429 de teto de gasto da camada; o 400 do limite próprio do console e o 402 caem em `Misconfigured`. O ajuste está na Issue #256 (aberta).
+> - **§6.2, limite de gasto.** O código manda para `ProviderUnavailable` o 429 de teto de gasto da camada, o 402 (pelo status) e o 400 do limite de gasto do console ou de crédito baixo (reconhecido pelo texto da mensagem). Ajuste feito na Issue #256.
 > - **§5, atraso do fake.** O padrão no código é 0 ms, e não 1500: quem liga o atraso é o ambiente local ou o script de demonstração. `Ai:Fake:DelayMilliseconds` não está no Terraform.
 > - **§14, Terraform.** As variáveis `Ai__*`, as validações e o `Ai__Provider=Off` sem chave estão na `main` (Issues #229 e #182, PR #344).
 
@@ -541,6 +541,13 @@ Regras:
 2. O padrão de `Ai__Provider` em `variaveis_web` é `Fake` (`optional(string, "Fake")`) para todos os ambientes. Recomendação: `Fake` em homologação, `Off` em produção até a contratante aprovar um provedor (D9).
 
 Faltam declarar `Ai__DailyQuotaPerAdmin`, `Ai__DailyGlobalLimit` e `Ai__TimeoutSeconds`.
+
+**Chave e provedor por ambiente no Terraform (decisão de 01/12/2026, Issue #350, sob a delegação do ADR-0007; sugestões S2 e S3 da revisão do PR #344):**
+
+- **Chave só para quem usa.** `Ai__ApiKey` só é enviada ao ambiente cujo provedor efetivo é `Anthropic`; `Brevo__ApiKey`, só com `Email__Provider = "Brevo"`. Escolhida em vez de recusar no `plan`: não quebra quem deixa a chave exportada no shell, e a chave deixa de ficar guardada em serviço que não a usa.
+- **Provedor por ambiente.** Campo opcional `ambientes.<nome>.ai_provider`, que vence `variaveis_web.Ai__Provider`, que vence o padrão da D9. Com um estado por ambiente (ADR-0008), o `terraform.tfvars` pode ser o mesmo nos dois: o campo fica no bloco do ambiente e não acompanha a troca de `homologacao` para `producao`.
+- **Trava de produção.** O `plan` recusa `variaveis_web.Ai__Provider = "Anthropic"` em `producao` sem `ambientes.producao.ai_provider` preenchido: em produção, a IA paga só liga pelo campo do ambiente.
+- **E-mail:** entra só a regra da chave. Provedor de e-mail por ambiente fica de fora: a Brevo em produção é o estado desejado (README, "Produção"), e não há custo por engano a evitar.
 
 ## 15. Telas e fluxos
 

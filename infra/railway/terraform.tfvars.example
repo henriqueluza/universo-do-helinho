@@ -18,8 +18,10 @@
 # `dominio_proprio` é opcional e nasce vazio. Preenchido com o nome do host (ex.: "painel.example.org", sem
 # https:// e sem barra), cria o domínio próprio do serviço web; os registros a cadastrar no DNS saem em
 # `terraform output dns_dominio_proprio`. Passo a passo: docs/operations/railway-dominio.md.
+# `ai_provider` ("Off", "Fake" ou "Anthropic") é o provedor de IA só deste ambiente e vence variaveis_web.Ai__Provider;
+# omitido: Fake em homologacao, Off em producao. Em producao, Anthropic só liga por aqui.
 # ambientes = {
-#   homologacao = { seed_enabled = true, subdominio = "helinho-homologacao", dominio_proprio = "" } # roda como Staging
+#   homologacao = { seed_enabled = true, subdominio = "helinho-homologacao", dominio_proprio = "", ai_provider = "Fake" } # roda como Staging
 # }
 
 # repositorio     = "dono/repositorio"

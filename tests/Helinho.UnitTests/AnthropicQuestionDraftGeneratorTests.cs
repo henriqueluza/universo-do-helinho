@@ -101,10 +101,10 @@ public sealed class AnthropicQuestionDraftGeneratorTests : IDisposable
         usage = new { input_tokens = 1234, output_tokens = 567 },
     });
 
-    private static string Error(string type, string? errorCode = null) => JsonSerializer.Serialize(new
+    private static string Error(string type, string? errorCode = null, string message = "mensagem-do-provedor-sintetica") => JsonSerializer.Serialize(new
     {
         type = "error",
-        error = new { type, message = "mensagem-do-provedor-sintetica", details = errorCode is null ? null : new { error_code = errorCode } },
+        error = new { type, message, details = errorCode is null ? null : new { error_code = errorCode } },
         request_id = "req_sintetico",
     });
 
@@ -224,6 +224,28 @@ public sealed class AnthropicQuestionDraftGeneratorTests : IDisposable
         _http.Enqueue(status, Error(type, errorCode), ("retry-after", "7"));
 
         Assert.Equal(expected, await FailureAsync());
+        Assert.Single(_http.Requests);
+        Assert.Empty(_waits);
+    }
+
+    [Fact]
+    public async Task Sem_credito_402_vira_ProviderUnavailable_em_uma_tentativa()
+    {
+        _http.Enqueue(HttpStatusCode.PaymentRequired, Error("billing_error"));
+
+        Assert.Equal(QuestionDraftFailure.ProviderUnavailable, await FailureAsync());
+        Assert.Single(_http.Requests);
+        Assert.Empty(_waits);
+    }
+
+    [Theory]
+    [InlineData("You have reached your specified workspace API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.")]
+    [InlineData("Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.")]
+    public async Task Limite_de_gasto_do_console_400_vira_ProviderUnavailable_em_uma_tentativa(string message)
+    {
+        _http.Enqueue(HttpStatusCode.BadRequest, Error("invalid_request_error", message: message));
+
+        Assert.Equal(QuestionDraftFailure.ProviderUnavailable, await FailureAsync());
         Assert.Single(_http.Requests);
         Assert.Empty(_waits);
     }

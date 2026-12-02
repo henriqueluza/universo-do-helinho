@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Helinho.IntegrationTests;
 
-/// <summary>Dashboard do painel (#10): números por faixa etária e período, escopo de unidade e estado vazio (dados sintéticos).</summary>
+/// <summary>Dashboard do painel (#10): números por faixa etária e período, escopo de unidade e estado vazio (dados sintéticos).
+/// Desde a #203 os números vêm de <see cref="GetDashboardTrends"/> (o que a tela mostra) e <see cref="GetDashboard"/> só dá as unidades.</summary>
 [Collection(PostgresCollection.Name)]
 public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -69,13 +70,13 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var result = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 30, null));
 
-        Assert.Equal(3, result.ActiveStudents);
-        Assert.Equal(6, result.Answers);
+        Assert.Equal(3, result.ActiveStudents.Value);
+        Assert.Equal(6, result.Answers.Value);
         Assert.Equal(5, result.AccuracyByType.Count);
         Assert.Equal(80, result.AccuracyByType.Single(a => a.QuizType == QuizType.Ambiental).AccuracyPercent);
         Assert.Equal(100, result.AccuracyByType.Single(a => a.QuizType == QuizType.Esportivo).AccuracyPercent);
         Assert.Null(result.AccuracyByType.Single(a => a.QuizType == QuizType.Cultural).AccuracyPercent);
-        Assert.Equal(2, result.Units.Count);
+        Assert.Equal(2, (await UnitsAsync(RoleNames.Master, null)).Units.Count);
     }
 
     [Fact]
@@ -86,10 +87,10 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
         var older = await RunAsync(RoleNames.Master, null, new DashboardQuery(AgeBand.Age11To12, 30, null));
         var none = await RunAsync(RoleNames.Master, null, new DashboardQuery(AgeBand.Age13To14, 30, null));
 
-        Assert.Equal((3, 6), (all.ActiveStudents, all.Answers));
-        Assert.Equal((2, 5), (young.ActiveStudents, young.Answers));
-        Assert.Equal((1, 1), (older.ActiveStudents, older.Answers));
-        Assert.Equal((0, 0), (none.ActiveStudents, none.Answers));
+        Assert.Equal((3, 6), (all.ActiveStudents.Value, all.Answers.Value));
+        Assert.Equal((2, 5), (young.ActiveStudents.Value, young.Answers.Value));
+        Assert.Equal((1, 1), (older.ActiveStudents.Value, older.Answers.Value));
+        Assert.Equal((0, 0), (none.ActiveStudents.Value, none.Answers.Value));
     }
 
     [Fact]
@@ -98,8 +99,8 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
         var week = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 7, null));
         var quarter = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 90, null));
 
-        Assert.Equal(6, week.Answers);
-        Assert.Equal(7, quarter.Answers);
+        Assert.Equal(6, week.Answers.Value);
+        Assert.Equal(7, quarter.Answers.Value);
         Assert.Equal(GetDashboard.DefaultDays, GetDashboard.NormalizeDays(3));
     }
 
@@ -109,10 +110,9 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
         var own = await RunAsync(RoleNames.Admin, _unitA.Id, new DashboardQuery(null, 30, null));
         var forced = await RunAsync(RoleNames.Admin, _unitA.Id, new DashboardQuery(null, 30, _unitB.Id));
 
-        Assert.Equal((2, 3), (own.ActiveStudents, own.Answers));
-        Assert.Equal((2, 3), (forced.ActiveStudents, forced.Answers));
-        Assert.Empty(own.Units);
-        Assert.DoesNotContain(own.Recent, r => r.StudentName == "Caio");
+        Assert.Equal((2, 3), (own.ActiveStudents.Value, own.Answers.Value));
+        Assert.Equal((2, 3), (forced.ActiveStudents.Value, forced.Answers.Value));
+        Assert.Empty((await UnitsAsync(RoleNames.Admin, _unitA.Id)).Units);
     }
 
     [Fact]
@@ -120,16 +120,7 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var b = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 30, _unitB.Id));
 
-        Assert.Equal((1, 3), (b.ActiveStudents, b.Answers));
-        Assert.All(b.Recent, r => Assert.Equal("Caio", r.StudentName));
-    }
-
-    [Fact]
-    public async Task Atividade_recente_vem_da_mais_nova_para_a_mais_antiga()
-    {
-        var result = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 30, null));
-
-        Assert.Equal(result.Recent.OrderByDescending(r => r.AnsweredAt), result.Recent);
+        Assert.Equal((1, 3), (b.ActiveStudents.Value, b.Answers.Value));
     }
 
     [Fact]
@@ -189,12 +180,20 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Contains(">Aplicar</button>", html, StringComparison.Ordinal);
     }
 
-    private async Task<DashboardResult> RunAsync(string role, Guid? unitId, DashboardQuery query)
+    private async Task<DashboardTrends> RunAsync(string role, Guid? unitId, DashboardQuery query)
     {
         var user = new FakeUser(role, unitId);
         await using var context = NewContext(user);
         IAppDbContext db = context;
-        return await GetDashboard.HandleAsync(db, user, new FixedClock(), query, TestContext.Current.CancellationToken);
+        return await GetDashboardTrends.HandleAsync(db, user, new FixedClock(), query, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<DashboardResult> UnitsAsync(string role, Guid? unitId)
+    {
+        var user = new FakeUser(role, unitId);
+        await using var context = NewContext(user);
+        IAppDbContext db = context;
+        return await GetDashboard.HandleAsync(db, user, TestContext.Current.CancellationToken);
     }
 
     private static async Task AddAnswersAsync(AppDbContext db, Student student, QuizType type, (bool Correct, int DaysAgo)[] answers, CancellationToken ct)
