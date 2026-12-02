@@ -4,16 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Helinho.Application.Painel;
 
-public enum DeleteStudentOutcome
-{
-    /// <summary>Não existe ou é de outra unidade: a tela responde 404 nos dois casos.</summary>
-    NotFound,
-
-    /// <summary>A matrícula digitada não confere; nada foi apagado.</summary>
-    EnrollmentMismatch,
-
-    Deleted,
-}
+/// <summary><c>NotFound</c> vale para id inexistente e para aluno de outra unidade (a tela responde 404); na recusa da matrícula nada é apagado.</summary>
+public enum DeleteStudentOutcome { NotFound, EnrollmentMismatch, Deleted }
 
 /// <summary>O que a confirmação mostra: nome e matrícula, os mesmos dados da lista de alunos.</summary>
 public sealed record StudentToDelete(string FullName, string Enrollment);

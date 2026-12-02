@@ -23,7 +23,7 @@ public sealed class ExcluirModel(
 
     public StudentToDelete Student { get; private set; } = null!;
 
-    public bool Mismatch { get; private set; }
+    public bool Mismatch => !ModelState.IsValid;
 
     /// <summary>Administrador volta para a edição; master não edita aluno e volta para a lista.</summary>
     public string BackUrl => user.IsInRole(RoleNames.Admin) ? Url.Page("/Alunos/Editar", new { id = Id })! : Url.Page("/Alunos/Index")!;
@@ -41,7 +41,7 @@ public sealed class ExcluirModel(
                 TempData["Aviso"] = "Aluno excluído. O cadastro e todos os dados dele foram apagados.";
                 return RedirectToPage("/Alunos/Index");
             case DeleteStudentOutcome.EnrollmentMismatch when await LoadAsync(cancellationToken):
-                Mismatch = true;
+                ModelState.AddModelError(nameof(Matricula), MismatchMessage);
                 return Page();
             default:
                 return NotFound();

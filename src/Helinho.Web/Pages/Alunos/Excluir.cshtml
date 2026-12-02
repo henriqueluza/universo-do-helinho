@@ -5,16 +5,7 @@
     var descricao = Model.Mismatch ? "Matricula-erro Matricula-ajuda" : "Matricula-ajuda";
 }
 <form class="panel panel-pad form" method="post" novalidate>
-    @if (Model.Mismatch)
-    {
-        <div class="alert" role="alert" tabindex="-1" id="resumo-erros">
-            <svg aria-hidden="true"><use href="#i-alert"/></svg>
-            <div>
-                <p class="alert-title">Corrija o campo abaixo:</p>
-                <ul><li><a href="#Matricula">Matrícula: @ExcluirModel.MismatchMessage</a></li></ul>
-            </div>
-        </div>
-    }
+    <partial name="_ResumoErros" />
     <p>Todos os dados de <b>@Model.Student.FullName</b> serão apagados: cadastro, conta de acesso ao jogo, respostas de quiz, missões, conquistas, inventário e envios pendentes. A sessão aberta no jogo deixa de valer na hora. Não dá para desfazer.</p>
     <div class="field">
         <label for="Matricula">Matrícula do aluno</label>
