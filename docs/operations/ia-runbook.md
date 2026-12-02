@@ -59,7 +59,7 @@ Ligar o provedor real exige **todos** os itens abaixo (ADR-0004 §14). Sem eles,
 - [ ] **Limite de gasto configurado no console antes da primeira chamada** ([2.2](#22-limite-de-gasto)).
 - [ ] Homologação no ar pelo runbook da Railway.
 
-**Privacidade, para você saber o que sai do sistema.** Vão ao provedor: tipo de quiz, faixa etária, quantidade, o assunto digitado e até 80 enunciados de questões do mesmo tipo e faixa. **Nenhum dado de aluno, de administrador ou de unidade vai ao provedor**: o desenho do ADR-0004 §11 prevê isso pelo tipo da requisição, pelo caso de uso e por testes. Na `main` já existem o teste da forma da requisição (`QuestionDraftRequestTests`) e o do envelope montado sobre o seed (`AiPromptPrivacyTests`); o caso de uso ainda não existe. O campo "assunto" é texto livre: quem digita é orientado a não escrever nome de pessoa, mas o sistema só recusa e-mail e sequências de 6 ou mais dígitos. Se alguém digitou um nome, ele saiu do sistema; trate como incidente de privacidade e avise a contratante. O provedor processa fora do Brasil (global por padrão) e guarda entradas e saídas por até 30 dias; o conteúdo sinalizado pelos sistemas de segurança dele pode ficar até 2 anos (as pontuações de classificação, até 7 anos); não usa dados da API para treinar por padrão (ADR-0004 §6.1). **Confira** esses prazos com a Anthropic antes de afirmá-los à contratante (ADR-0004 §18, item 4).
+**Privacidade, para você saber o que sai do sistema.** Vão ao provedor: tipo de quiz, faixa etária, quantidade, o assunto digitado e até 80 enunciados de questões do mesmo tipo e faixa. **Nenhum dado de aluno, de administrador ou de unidade vai ao provedor**: o desenho do ADR-0004 §11 prevê isso pelo tipo da requisição, pelo caso de uso e por testes. Na `main` já existem o teste da forma da requisição (`QuestionDraftRequestTests`) e o do envelope montado sobre o seed (`AiPromptPrivacyTests`); o caso de uso (Sugerir do criador) também já está na `main` (PRs #349 e #351). O campo "assunto" é texto livre: quem digita é orientado a não escrever nome de pessoa, mas o sistema só recusa e-mail e sequências de 6 ou mais dígitos. Se alguém digitou um nome, ele saiu do sistema; trate como incidente de privacidade e avise a contratante. O provedor processa fora do Brasil (global por padrão) e guarda entradas e saídas por até 30 dias; o conteúdo sinalizado pelos sistemas de segurança dele pode ficar até 2 anos (as pontuações de classificação, até 7 anos); não usa dados da API para treinar por padrão (ADR-0004 §6.1). **Confira** esses prazos com a Anthropic antes de afirmá-los à contratante (ADR-0004 §18, item 4).
 
 ## 2. Console da Anthropic: chave, limite e modelo
 
@@ -218,11 +218,11 @@ Custo do provedor não entra em `docs/operations/custos.md` (que é da Railway);
 
 ### 6.1 Desligar (emergência ou fim de uso)
 
-1. `terraform.tfvars`: `Ai__Provider = "Off"` em `variaveis_web`. **`Off` não exige chave**, então não precisa exportar `TF_VAR_ai_api_key`.
+1. `terraform.tfvars`: `ambientes.<nome>.ai_provider = "Off"` (em produção é o único caminho: o `ai_provider` do ambiente vence `Ai__Provider` de `variaveis_web`, então mexer só em `variaveis_web` não desliga quem ligou por ali). **`Off` não exige chave**, então não precisa exportar `TF_VAR_ai_api_key`.
 2. `terraform plan` e `terraform apply` (reimplanta o web).
-3. Conferir: `terraform output ambientes` com `provedor_ia = "Off"`.
+3. Conferir: `terraform output ambientes` com `provedor_ia = "Off"` no ambiente.
 
-Com `Off`, os botões e avisos de IA somem, as rotas de IA respondem 404 (quando as telas existirem), nenhum trabalho de IA roda e a porta recusa com `Disabled` sem tocar a rede. Sugestões já guardadas continuam no banco. Para voltar à demonstração sem provedor real: `Ai__Provider = "Fake"` (aparece o aviso "Modo de demonstração: sugestões fictícias").
+Com `Off`, os botões e avisos de IA somem, as rotas de IA respondem 404, nenhum trabalho de IA roda e a porta recusa com `Disabled` sem tocar a rede. Sugestões já guardadas continuam no banco. Para voltar à demonstração sem provedor real: `ambientes.<nome>.ai_provider = "Fake"` (aparece o aviso "Modo de demonstração: sugestões fictícias").
 
 **Desligar pelo Terraform leva alguns minutos (reimplantação).** Se houver gasto descontrolado agora, **revogue a chave no console primeiro** (a chamada passa a falhar com `Misconfigured`) e depois desligue pelo Terraform.
 
