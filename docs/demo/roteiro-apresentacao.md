@@ -37,7 +37,8 @@ Use uma janela anônima por perfil para alternar sem sair.
 7. **Questões**: por tipo de quiz e faixa etária; criar com 4 alternativas e explicação; rascunho × aprovada (só aprovada chega ao jogo).
 8. **Eventos**: listar e criar (título, subtítulo, tipo de quiz, término).
 9. **Missões diárias**: editar título, meta, recompensa e tipo de quiz.
-10. **Sair**, e mostrar a tela de recuperação de senha (sem envio real).
+10. **Sugestões por IA (modo Fake)**: o `demo.sh` liga `Ai__Provider=Fake` (atraso de 1,5 s; mude com `Ai__Fake__DelayMilliseconds`; `Ai__Provider=Off bash scripts/demo.sh` desliga). Em **Questões → IA**: pedir (tema, faixa, quantidade), esperar o processamento, revisar/editar e aprovar. O aviso "Modo de demonstração: sugestões fictícias." aparece nas telas.
+11. **Sair**, e mostrar a tela de recuperação de senha (sem envio real).
 
 ### Segregação por unidade
 
