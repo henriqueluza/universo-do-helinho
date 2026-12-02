@@ -76,7 +76,7 @@ else
                     <tr>
                         <th scope="col">Nome</th><th scope="col">Matrícula</th><th scope="col">Unidade</th>
                         <th scope="col">Turma</th><th scope="col">Faixa etária</th><th scope="col">Aprovação do responsável</th>
-                        @if (Model.IsAdmin) { <th scope="col" class="actions">Ações</th> }
+                        @if (Model.IsAdmin || Model.IsMaster) { <th scope="col" class="actions">Ações</th> }
                     </tr>
                 </thead>
                 <tbody>
@@ -101,6 +101,11 @@ else
                             @if (Model.IsAdmin)
                             {
                                 <td class="actions"><a class="link-btn" href="@Url.Page("/Alunos/Editar", new { id = s.Id })" aria-label="Editar @s.FullName">Editar</a></td>
+                            }
+                            else if (Model.IsMaster)
+                            {
+                                @* Master não edita aluno; a exclusão (LGPD, #373) é a única ação dele aqui. *@
+                                <td class="actions"><a class="link-btn" href="@Url.Page("/Alunos/Excluir", new { id = s.Id })" aria-label="Excluir @s.FullName">Excluir</a></td>
                             }
                         </tr>
                     }

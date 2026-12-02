@@ -1,5 +1,6 @@
 using Helinho.Application.Abstractions;
 using Helinho.Application.Painel;
+using Helinho.Infrastructure.Identidade;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +14,7 @@ public static class StudentAccessExtensions
         services.AddScoped<IStudentAccessJobs, StudentAccessJobs>();
         services.AddScoped<StudentAccessRequests>();
         services.AddScoped<PreviousGuardianEmailCleaner>();
+        services.AddScoped<IStudentAccountEraser, StudentAccountEraser>();
         return services;
     }
 }
