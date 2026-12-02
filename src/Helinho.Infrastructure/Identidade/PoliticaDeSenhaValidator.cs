@@ -19,8 +19,8 @@ public sealed class PoliticaDeSenhaValidator(AppDbContext db) : IPasswordValidat
             return IdentityResult.Success; // senha vazia: o validador padrão do Identity já recusa pelo mínimo
         }
 
-        // ignora-filtro: a senha do aluno é definida pelo link do e-mail, sem usuário de painel nem unidade de contexto;
-        // a busca é só pela ficha da própria conta (UserId).
+        // A busca é só pela ficha da própria conta (UserId).
+        // ignora-filtro: a senha do aluno é definida pelo link do e-mail, sem usuário de painel nem unidade de contexto.
         var aluno = await db.Students.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.UserId == user.Id)
             .Select(s => new { s.Enrollment, s.GuardianEmail })

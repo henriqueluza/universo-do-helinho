@@ -242,6 +242,21 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
     }
 
     [Fact]
+    public async Task Senha_igual_ao_email_de_conta_sem_ficha_de_aluno_e_recusada()
+    {
+        var (userId, link, _) = await ContaComLinkAsync();
+        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
+        var email = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(userId.ToString()))?.Email;
+        Assert.NotNull(email);
+        using var client = await ClienteAsync("203.0.113.20");
+        var (_, formulario) = await AbrirAsync(client, link);
+
+        var (_, igualAoEmail) = await EnviarAsync(client, formulario, email.ToUpperInvariant());
+
+        Assert.Contains("<a href=\"#Input_Password\">A senha não pode ser igual ao usuário, à matrícula ou ao e-mail da conta.</a>", igualAoEmail);
+    }
+
+    [Fact]
     public async Task Senha_ja_gravada_fora_da_politica_continua_valendo_no_login()
     {
         await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
