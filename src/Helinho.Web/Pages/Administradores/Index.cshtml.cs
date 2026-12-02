@@ -22,7 +22,7 @@ public sealed class IndexModel(ListarAdministradoresHandler listar, ConviteAbert
         AdminSituacao.AguardandoEnvio => ("tag-warn", "Aguardando envio"),
         AdminSituacao.ConviteEnviado => ("tag-warn", "Convite enviado"),
         AdminSituacao.ConviteExpirado => ("tag-bad", "Convite expirado"),
-        _ => ("tag-bad", "Não entregue"),
+        _ => ("tag-bad", "E-mail não entregue"),
     };
 
     /// <summary>Por que a ação não foi feita. Nenhuma mensagem leva dado da conta.</summary>

@@ -16,14 +16,14 @@
             <h1 class="page-title">Senha definida</h1>
             <div class="note ok" role="status">
                 <svg aria-hidden="true"><use href="#i-ok" /></svg>
-                <span>Pronto. A nova senha já vale no próximo acesso.</span>
+                <span>Pronto. A nova senha já vale no próximo acesso. Quem usa o painel entra pelo botão abaixo; o aluno usa a senha no jogo.</span>
             </div>
-            <a class="btn btn-primary btn-lg" href="/entrar">Entrar no painel</a>
+            <a class="btn btn-primary btn-lg" href="/entrar">Ir para o login do painel</a>
             break;
         case DefinirSenhaModel.Etapa.LinkInvalido:
             <h1 class="page-title">Este link não vale mais</h1>
-            <p class="lede">Ele pode ter expirado ou já ter sido usado. Peça um novo link ou fale com a coordenação da sua unidade.</p>
-            <a class="btn btn-primary btn-lg" href="/recuperar-senha">Pedir novo link</a>
+            <p class="lede">Ele pode ter expirado ou já ter sido usado. Peça à coordenação da unidade que envie um novo link.</p>
+            <p class="lede">Se você tem conta no painel, também pode <a class="link" href="/recuperar-senha">pedir um novo link pela recuperação de senha</a>.</p>
             <a class="link" href="/entrar">Voltar para o login</a>
             break;
         default:

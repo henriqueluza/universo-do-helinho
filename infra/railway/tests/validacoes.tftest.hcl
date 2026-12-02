@@ -121,10 +121,7 @@ run "producao_ligada_sem_seed" {
   command = plan
 
   variables {
-    ambientes = {
-      homologacao = { seed_enabled = true }
-      producao    = {}
-    }
+    ambientes = { producao = {} }
     variaveis_web = {
       Email__Provider    = "Brevo"
       Brevo__SenderEmail = "nao-responda@example.org"
@@ -143,9 +140,30 @@ run "producao_ligada_sem_seed" {
     error_message = "Segredo com valor precisa ser enviado."
   }
   assert {
-    condition     = [for nome in ["homologacao", "producao"] : output.ambientes[nome].provedor_ia] == ["Fake", "Off"]
-    error_message = "Sem Ai__Provider explícito, a IA é Fake em homologacao e Off em producao (ADR-0004 D9)."
+    condition     = output.ambientes["producao"].provedor_ia == "Off"
+    error_message = "Sem Ai__Provider explícito, a IA é Off em producao (ADR-0004 D9); o Fake de homologacao está em provedores.tftest.hcl."
   }
+}
+
+# ADR-0008: um estado por ambiente; homologação e produção nunca dividem o mesmo estado.
+run "recusa_dois_ambientes_no_mesmo_estado" {
+  command = plan
+
+  variables {
+    ambientes = { homologacao = { seed_enabled = true }, producao = {} }
+  }
+
+  expect_failures = [var.ambientes]
+}
+
+run "recusa_estado_sem_ambiente" {
+  command = plan
+
+  variables {
+    ambientes = {}
+  }
+
+  expect_failures = [var.ambientes]
 }
 
 run "recusa_seed_em_producao" {
@@ -254,4 +272,67 @@ run "nulo_explicito_vale_o_padrao" {
     condition     = keys(output.ambientes) == ["homologacao"]
     error_message = "`null` explícito deve cair no padrão, não em erro nem em valor vazio."
   }
+}
+
+run "aceita_imagem_postgres_com_digest" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.13@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  assert {
+    condition     = keys(output.ambientes) == ["homologacao"]
+    error_message = "Imagem com minor 17 e digest de 64 hex deve ser aceita."
+  }
+}
+
+run "recusa_imagem_postgres_sem_digest" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_de_outra_major" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:16.4@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_digest_curto" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12@sha256:000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_digest_maiusculo" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17.12@sha256:ABCDEF0000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
+}
+
+run "recusa_imagem_postgres_sem_minor" {
+  command = plan
+
+  variables {
+    postgres_imagem = "postgres:17@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+
+  expect_failures = [var.postgres_imagem]
 }

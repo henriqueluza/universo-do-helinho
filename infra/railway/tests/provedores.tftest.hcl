@@ -34,7 +34,7 @@ run "ia_fake_explicita_vence_o_padrao_de_producao" {
   command = plan
 
   variables {
-    ambientes     = { homologacao = { seed_enabled = true }, producao = {} }
+    ambientes     = { producao = {} }
     variaveis_web = { Ai__Provider = "Fake" }
   }
 

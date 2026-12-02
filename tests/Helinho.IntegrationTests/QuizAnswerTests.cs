@@ -227,6 +227,72 @@ public class QuizAnswerTests(PostgresFixture postgres)
         Assert.DoesNotContain(rows, r => r.QuestId == esportivo);
     }
 
+    [Fact]
+    public async Task Missao_soma_conforme_o_tipo_e_tempo_esgotado_nao_soma_em_nenhum()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        var web = factory.WithTestSessions();
+        var ana = await SeedStudentAsync(web);
+        await AddQuestionsAsync(web, QuizType.Cultural, 8);
+        Guid answer, correct, streak;
+        await using (var scope = web.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var quests = new[]
+            {
+                new DailyQuest("Responder", 10, 30, null, QuestKind.Answer),
+                new DailyQuest("Acertar", 10, 30, null, QuestKind.Correct),
+                new DailyQuest("Seguidas", 3, 30, null, QuestKind.Streak),
+            };
+            db.DailyQuests.AddRange(quests);
+            await db.SaveChangesAsync(Ct);
+            (answer, correct, streak) = (quests[0].Id, quests[1].Id, quests[2].Id);
+        }
+
+        using var client = web.CreateStudentClient(ana);
+        foreach (var option in new[] { "b", "b", "a", "b", "" /* tempo esgotado */, "b", "b", "b" })
+        {
+            var qid = await CurrentIdAsync(client, "cultural");
+            await PostAsync(client, qid, option);
+        }
+
+        await using var check = web.Services.CreateAsyncScope();
+        var rows = await check.ServiceProvider.GetRequiredService<AppDbContext>().QuestProgress
+            .Where(p => p.StudentId == ana).ToListAsync(Ct);
+        Assert.Equal(7, rows.Single(r => r.QuestId == answer).Current); // 8 respostas, 1 sem alternativa
+        Assert.Equal(6, rows.Single(r => r.QuestId == correct).Current);
+        Assert.Equal(3, rows.Single(r => r.QuestId == streak).Current); // maior sequência (b,b,b no fim), limitada à meta
+    }
+
+    [Fact]
+    public async Task Missao_seguidas_guarda_a_maior_sequencia_mesmo_depois_de_errar()
+    {
+        await using var factory = new HelinhoWebFactory(postgres);
+        var web = factory.WithTestSessions();
+        var ana = await SeedStudentAsync(web);
+        await AddQuestionsAsync(web, QuizType.Cultural, 6);
+        Guid streak;
+        await using (var scope = web.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var quest = new DailyQuest("Seguidas", 5, 30, null, QuestKind.Streak);
+            db.DailyQuests.Add(quest);
+            await db.SaveChangesAsync(Ct);
+            streak = quest.Id;
+        }
+
+        using var client = web.CreateStudentClient(ana);
+        foreach (var option in new[] { "b", "b", "a", "b" })
+        {
+            await PostAsync(client, await CurrentIdAsync(client, "cultural"), option);
+        }
+
+        await using var check = web.Services.CreateAsyncScope();
+        var row = await check.ServiceProvider.GetRequiredService<AppDbContext>().QuestProgress
+            .SingleAsync(p => p.StudentId == ana && p.QuestId == streak, Ct);
+        Assert.Equal(2, row.Current);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

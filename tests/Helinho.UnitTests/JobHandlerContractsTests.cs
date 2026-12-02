@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using Helinho.Application.Abstractions;
 
@@ -51,6 +52,41 @@ public class JobHandlerContractsTests
             ["Fail", "Retry", "Succeeded", "Suspend"],
             typeof(JobResult).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(JobResult))).Select(t => t.Name).Order());
         Assert.DoesNotContain(typeof(JobResult).GetConstructors(), c => c.IsPublic);
+    }
+
+    private sealed record QuintaPorCopia : JobResult
+    {
+        public QuintaPorCopia(JobResult original) : base(original)
+        {
+        }
+    }
+
+    [Fact]
+    public void Construtores_de_JobResult_sao_o_privado_sem_parametro_e_o_de_copia()
+    {
+        var constructors = typeof(JobResult).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.Equal(2, constructors.Length);
+        Assert.True(Assert.Single(constructors, c => c.GetParameters().Length == 0).IsPrivate);
+        var copy = Assert.Single(constructors, c => c.GetParameters().Length == 1);
+        Assert.True(copy.IsFamily);
+        Assert.Equal(typeof(JobResult), copy.GetParameters()[0].ParameterType);
+    }
+
+    [Fact]
+    public void Quinta_forma_pelo_construtor_de_copia_e_recusada()
+    {
+        Assert.Throws<InvalidOperationException>(() => new QuintaPorCopia(new JobResult.Succeeded()));
+    }
+
+    [Fact]
+    public void With_continua_funcionando_nas_formas_aninhadas()
+    {
+        var later = DateTimeOffset.UnixEpoch.AddMinutes(9);
+
+        var copy = new JobResult.Retry("timeout") with { NotBefore = later };
+
+        Assert.Equal(("timeout", later), (copy.ErrorCode, copy.NotBefore));
     }
 
     [Fact]

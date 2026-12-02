@@ -38,10 +38,12 @@ public class PersistenceTests(PostgresFixture postgres)
         // Exceções ao schema congelado: AddDataProtectionKeys (Issue #103, ADR-0002 §9); AddQueueJobs (Issue #223, ADR-0003 §5)
         // e AddStudentGuardianEmail (Issue #235, ADR-0003 §9), decisões D1, D5 e D15 aceitas em 22/11/2026;
         // AddAiQuestionDrafts (Issue #257, ADR-0004 §9.2): a migração única da IA, D2 e D5 aceitas em 22/11/2026;
-        // ContratoV301126 (Issue #363, ADR-0006): a migração única do contrato de 30/11/2026.
+        // ContratoV301126 (Issue #363, ADR-0006): a migração única do contrato de 30/11/2026;
+        // AddDailyQuestKind (Issue #370, ADR-0007 §8): o tipo da missão diária (P21).
         Assert.Equal(
             ["20261110034535_InitialCreate", "20261119015853_AddDataProtectionKeys", "20261122233915_AddQueueJobs",
-                "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126"],
+                "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126",
+                "20261201230000_AddDailyQuestKind"],
             db.Database.GetMigrations());
     }
 

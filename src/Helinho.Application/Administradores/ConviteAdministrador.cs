@@ -16,10 +16,10 @@ public enum AdminSituacao
 }
 
 /// <summary>
-/// Convite mais recente da conta na fila: se falhou e quando foi enviado (nulo enquanto espera o envio).
-/// O retorno do provedor (<c>Feedback</c>, Issue do webhook) entra aqui.
+/// Convite mais recente da conta na fila: se falhou, quando foi enviado (nulo enquanto espera o envio) e se o provedor
+/// avisou depois que o e-mail não foi entregue (<c>Feedback</c>, ADR-0003 §12). O motivo técnico não sai da leitura.
 /// </summary>
-public sealed record InviteJob(bool Failed, DateTimeOffset? SentAt);
+public sealed record InviteJob(bool Failed, DateTimeOffset? SentAt, bool Undelivered = false);
 
 /// <summary>Leitura dos convites na fila (<c>QueueJobs</c> por tipo e conta). Não altera nada; quem enfileira é <see cref="IJobQueue"/>.</summary>
 public interface IAdminInviteJobs
@@ -50,7 +50,7 @@ public static class ConviteAdministrador
         : account.HasPassword ? AdminSituacao.Ativo
         : invite switch
         {
-            { Failed: true } => AdminSituacao.NaoEntregue,
+            { Failed: true } or { Undelivered: true } => AdminSituacao.NaoEntregue,
             { SentAt: null } => AdminSituacao.AguardandoEnvio,
             { SentAt: { } sentAt } when now - sentAt < LinkDeAcesso.ValidadeConvite => AdminSituacao.ConviteEnviado,
             _ => AdminSituacao.ConviteExpirado, // enviado há mais de 72 horas, ou nenhum registro na fila
