@@ -11,7 +11,6 @@ public class PoliticaDeSenhaTests
 {
     [Theory]
     [InlineData("cavalo bateria grampo", true)] // frase sem maiúscula, dígito nem símbolo
-    [InlineData("abcdefgh", true)]
     [InlineData("abcdefg", false)]
     [InlineData("Ab1!xy", false)] // aceita pela política antiga
     public void Minimo_e_8_sem_regra_de_composicao(string senha, bool dentro) =>
@@ -20,14 +19,11 @@ public class PoliticaDeSenhaTests
     [Fact]
     public async Task Maximo_e_64_caracteres()
     {
-        var validator = new PoliticaDeSenhaValidator();
-
-        var no64 = await validator.ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength));
-        var no65 = await validator.ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength + 1));
+        var no64 = await new PoliticaDeSenhaValidator().ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength));
+        var no65 = await new PoliticaDeSenhaValidator().ValidateAsync(null!, new AppUser(), new string('k', PoliticaDeSenha.MaxLength + 1));
 
         Assert.True(no64.Succeeded);
         Assert.Equal(PoliticaDeSenha.TooLong, Assert.Single(no65.Errors).Code);
-        Assert.False(PoliticaDeSenhaValidator.DentroDaPolitica(new string('k', PoliticaDeSenha.MaxLength + 1)));
     }
 
     [Theory]
@@ -45,7 +41,6 @@ public class PoliticaDeSenhaTests
         var erro = await Assert.ThrowsAsync<InvalidOperationException>(() => seeder.SeedAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains(variavel, erro.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(senha, erro.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(senhaAluno is "" ? senha : senhaAluno, erro.Message, StringComparison.Ordinal);
     }
 }

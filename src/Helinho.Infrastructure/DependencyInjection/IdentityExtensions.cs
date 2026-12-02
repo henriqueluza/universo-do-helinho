@@ -15,18 +15,18 @@ public static class IdentityExtensions
 
     /// <summary>
     /// <see cref="PoliticaDeSenha"/> em todas as contas (#369): mínimo de 8 sem regra de composição nas opções do Identity,
-    /// e o resto no <see cref="PoliticaDeSenhaValidator"/>, somado ao validador padrão.
+    /// e o máximo no <see cref="PoliticaDeSenhaValidator"/>, somado ao validador padrão.
     /// </summary>
     public static IdentityBuilder AddPoliticaDeSenha(this IdentityBuilder builder)
     {
-        builder.Services.Configure<IdentityOptions>(o =>
+        builder.Services.Configure<IdentityOptions>(o => o.Password = new PasswordOptions
         {
-            o.Password.RequiredLength = PoliticaDeSenha.MinLength;
-            o.Password.RequiredUniqueChars = 1;
-            o.Password.RequireDigit = false;
-            o.Password.RequireLowercase = false;
-            o.Password.RequireUppercase = false;
-            o.Password.RequireNonAlphanumeric = false;
+            RequiredLength = PoliticaDeSenha.MinLength,
+            RequiredUniqueChars = 1,
+            RequireDigit = false,
+            RequireLowercase = false,
+            RequireUppercase = false,
+            RequireNonAlphanumeric = false,
         });
         return builder.AddPasswordValidator<PoliticaDeSenhaValidator>();
     }
