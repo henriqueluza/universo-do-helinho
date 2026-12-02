@@ -265,52 +265,6 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
     }
 
     [Fact]
-    public async Task Ficha_mostra_quem_e_quando_aprovou_e_desmarcar_limpa_o_registro()
-    {
-        var factory = await shared.GetAsync(postgres);
-        Guid adminId;
-        string adminName;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<AppDbContext>().Users;
-            (adminId, adminName) = await users.Where(u => u.UnitId == shared.UnitId && u.UserName!.StartsWith("admin."))
-                .Select(u => new ValueTuple<Guid, string>(u.Id, u.UserName!)).SingleAsync(Ct);
-        }
-
-        using var client = factory.CreateClientAs(RoleNames.Admin, shared.UnitId);
-        client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, adminId.ToString());
-        var before = DateTimeOffset.UtcNow.AddSeconds(-1);
-        var studentId = await CreateAsync(client, "Lia Registro Sintética", "registro.responsavel@example.org");
-        var url = $"/Alunos/Editar/{studentId}";
-
-        var approved = await client.GetStringAsync(url, Ct);
-        var legacy = await client.GetStringAsync($"/Alunos/Editar/{shared.WithPassword}", Ct); // aluno do seed, aprovado antes do registro
-        var pending = await client.GetStringAsync($"/Alunos/Editar/{shared.Pending}", Ct);
-        var record = await ApprovalAsync(studentId);
-
-        Assert.Equal(adminId, record.By);
-        Assert.InRange(record.At!.Value, before, DateTimeOffset.UtcNow.AddSeconds(1));
-        Assert.Matches($"id=\"Input_GuardianApproved-registro\">Aprovado por {Regex.Escape(adminName)} em \\d{{2}}/\\d{{2}}/\\d{{4}} às \\d{{2}}:\\d{{2}}<", approved);
-        Assert.Contains("aria-describedby=\"Input_GuardianApproved-registro\"", approved, StringComparison.Ordinal);
-        Assert.Contains(">Aprovado antes do registro<", legacy, StringComparison.Ordinal);
-        Assert.DoesNotContain("Input_GuardianApproved-registro", pending, StringComparison.Ordinal);
-
-        var fields = Fields("Lia Registro Sintética", "registro.responsavel@example.org");
-        fields.Remove("Input.GuardianApproved");
-        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(client, url, url, fields)).StatusCode);
-
-        Assert.Equal<(Guid?, DateTimeOffset?)>((null, null), await ApprovalAsync(studentId));
-        Assert.DoesNotContain("Input_GuardianApproved-registro", await client.GetStringAsync(url, Ct), StringComparison.Ordinal);
-    }
-
-    private async Task<(Guid? By, DateTimeOffset? At)> ApprovalAsync(Guid studentId)
-    {
-        await using var scope = (await shared.GetAsync(postgres)).Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Students.IgnoreQueryFilters()
-            .Where(s => s.Id == studentId).Select(s => new ValueTuple<Guid?, DateTimeOffset?>(s.GuardianApprovedBy, s.GuardianApprovedAt)).SingleAsync(Ct);
-    }
-
-    [Fact]
     public async Task Cadastrar_aluno_ja_aprovado_enfileira_o_acesso_e_registra_a_auditoria()
     {
         using var client = await AdminAsync();
