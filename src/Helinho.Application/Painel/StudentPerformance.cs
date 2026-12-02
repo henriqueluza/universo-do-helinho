@@ -15,12 +15,16 @@ public sealed record PerformanceListResult(IReadOnlyList<PerformanceRow> Rows, i
 
 public sealed record QuizTypeScore(QuizType Type, int Answered, int Correct);
 
-public sealed record UnlockedBadge(string Title, DateTimeOffset UnlockedAt);
+/// <summary>Selo do catálogo na ficha do aluno: <c>UnlockedAt</c> nulo = ainda não conquistado.</summary>
+public sealed record StudentBadgeStatus(string Code, string Title, DateTimeOffset? UnlockedAt)
+{
+    public bool IsUnlocked => UnlockedAt is not null;
+}
 
 public sealed record StudentPerformance(
     Guid Id, string FullName, string ClassName, string UnitName, AgeBand? Band,
     int Xp, int Level, string LevelName, int NextLevelXp,
-    IReadOnlyList<QuizTypeScore> Scores, IReadOnlyList<UnlockedBadge> Badges)
+    IReadOnlyList<QuizTypeScore> Scores, IReadOnlyList<StudentBadgeStatus> Badges)
 {
     public int Answered => Scores.Sum(s => s.Answered);
 }
@@ -103,17 +107,22 @@ public static class StudentPerformanceQueries
             .Select((p, i) => new QuizTypeScore(Enum.GetValues<QuizType>()[i], p?.Answered ?? 0, p?.Correct ?? 0))
             .ToList();
 
-        var badges = await (from sb in db.StudentBadges
-                            where sb.StudentId == id
-                            join b in db.Badges on sb.BadgeId equals b.Id
-                            orderby sb.UnlockedAt descending
-                            select new { b.Title, sb.UnlockedAt })
+        // Todo o catálogo, com a data de desbloqueio do aluno quando houver (left join).
+        var badges = await (from b in db.Badges
+                            join sb in db.StudentBadges.Where(x => x.StudentId == id) on b.Id equals sb.BadgeId into unlocked
+                            from sb in unlocked.DefaultIfEmpty()
+                            select new { b.Code, b.Title, UnlockedAt = (DateTimeOffset?)sb.UnlockedAt })
             .ToListAsync(cancellationToken);
+        var order = BadgeCatalog.All.Select((b, i) => (b.Code, i)).ToDictionary(x => x.Code, x => x.i);
+        var ordered = badges
+            .OrderBy(b => order.GetValueOrDefault(b.Code, int.MaxValue)).ThenBy(b => b.Title, StringComparer.Ordinal)
+            .Select(b => new StudentBadgeStatus(b.Code, b.Title, b.UnlockedAt))
+            .ToList();
 
         var level = LevelPolicy.LevelFor(student.Xp);
         return new StudentPerformance(
             student.Id, student.FullName, student.ClassName, student.UnitName,
             AgeBands.TryFromBirthDate(student.BirthDate, today), student.Xp, level, LevelPolicy.LevelName(level),
-            LevelPolicy.NextLevelXp(student.Xp), scores, badges.Select(b => new UnlockedBadge(b.Title, b.UnlockedAt)).ToList());
+            LevelPolicy.NextLevelXp(student.Xp), scores, ordered);
     }
 }

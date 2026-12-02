@@ -38,17 +38,32 @@ public class DesempenhoAlunoModelTests
         Assert.Equal(expected, AlunoModel.CorrectPercent(answered, correct));
 
     [Theory]
-    [InlineData("Cem perguntas", "/img/selo-cem-perguntas.webp", 109)]
-    [InlineData("amigo da natureza", "/img/selo-amigo-da-natureza.webp", 101)] // título sem diferenciar maiúsculas
-    [InlineData("Curioso do mês", "/img/selo-curioso-do-mes.webp", 101)]
-    [InlineData("Leitor da Lia", "/img/selo-leitor-da-lia.webp", 101)]
-    public void BadgeImage_casa_o_titulo_com_a_arte_entregue(string title, string src, int height) =>
-        Assert.Equal((src, height), AlunoModel.BadgeImage(title));
+    [InlineData("cem-perguntas", "/img/selo-cem-perguntas.webp", 109)]
+    [InlineData("amigo-da-natureza", "/img/selo-amigo-da-natureza.webp", 101)]
+    [InlineData("curioso-do-mes", "/img/selo-curioso-do-mes.webp", 101)]
+    [InlineData("leitor-da-lia", "/img/selo-leitor-da-lia.webp", 101)]
+    public void BadgeImage_conquistado_casa_o_codigo_com_a_arte(string code, string src, int height) =>
+        Assert.Equal((src, height), AlunoModel.BadgeImage(code, unlocked: true));
 
     [Theory]
-    [InlineData("Explorador do Bosque")]
-    [InlineData("")]
-    public void BadgeImage_sem_arte_devolve_null(string title) => Assert.Null(AlunoModel.BadgeImage(title));
+    [InlineData("nivel-10", "/img/selo-nivel-10-locked.webp")]
+    [InlineData("visitou-o-atelie", "/img/selo-visitou-o-atelie-locked.webp")]
+    public void BadgeImage_bloqueado_usa_a_versao_bloqueada(string code, string src) =>
+        Assert.Equal((src, 101), AlunoModel.BadgeImage(code, unlocked: false));
+
+    [Theory]
+    [InlineData("nivel-10", true)]            // só existe a arte bloqueada
+    [InlineData("cem-perguntas", false)]      // só existe a arte conquistada
+    [InlineData("Cem perguntas", true)]       // título não é código
+    [InlineData("", false)]
+    public void BadgeImage_sem_arte_para_o_estado_devolve_null(string code, bool unlocked) =>
+        Assert.Null(AlunoModel.BadgeImage(code, unlocked));
+
+    [Theory]
+    [InlineData(true, "Selo Nível 10: conquistado")]
+    [InlineData(false, "Selo Nível 10: ainda não conquistado")]
+    public void BadgeAlt_traz_titulo_e_estado(bool unlocked, string expected) =>
+        Assert.Equal(expected, AlunoModel.BadgeAlt("Nível 10", unlocked));
 
     [Fact]
     public void UnlockedOn_mostra_a_data_no_fuso_de_brasilia()

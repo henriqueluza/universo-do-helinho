@@ -59,27 +59,35 @@
     </section>
 
     <section class="panel panel-pad" aria-labelledby="conquistas-titulo">
-        <div class="panel-head"><h2 id="conquistas-titulo">Conquistas desbloqueadas</h2></div>
+        <div class="panel-head"><h2 id="conquistas-titulo">Conquistas</h2></div>
         @if (s.Badges.Count == 0)
         {
-            <p class="foot-note" id="aluno-sem-conquistas">Nenhuma conquista desbloqueada ainda.</p>
+            <p class="foot-note" id="aluno-sem-conquistas">O catálogo de conquistas ainda não foi carregado.</p>
         }
         else
         {
             <div class="badges">
                 @foreach (var b in s.Badges)
                 {
-                    <div class="badge-card">
-                        @if (AlunoModel.BadgeImage(b.Title) is { } art)
+                    var alt = AlunoModel.BadgeAlt(b.Title, b.IsUnlocked);
+                    <div class="badge-card@(b.IsUnlocked ? "" : " is-locked")">
+                        @if (AlunoModel.BadgeImage(b.Code, b.IsUnlocked) is { } art)
                         {
-                            <img src="@art.Src" alt="Selo @b.Title" width="96" height="@art.Height" />
+                            <img src="@art.Src" alt="@alt" width="96" height="@art.Height" />
                         }
                         else
                         {
-                            <svg class="icon" width="48" height="48" role="img" aria-label="Selo @b.Title"><use href="#i-star"/></svg>
+                            <svg class="icon" width="48" height="48" role="img" aria-label="@alt"><use href="#i-star"/></svg>
                         }
                         @b.Title
-                        <small>Desbloqueado em @AlunoModel.UnlockedOn(b.UnlockedAt)</small>
+                        @if (b.UnlockedAt is { } at)
+                        {
+                            <small>Desbloqueado em @AlunoModel.UnlockedOn(at)</small>
+                        }
+                        else
+                        {
+                            <small>Ainda não conquistado</small>
+                        }
                     </div>
                 }
             </div>
