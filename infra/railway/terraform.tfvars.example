@@ -1,6 +1,7 @@
 # Copie para terraform.tfvars (ignorado pelo git). Tudo aqui é opcional: os valores abaixo são os padrões.
 # Segredo NÃO entra neste arquivo. Use variáveis de ambiente, só no shell do Terraform:
 #   RAILWAY_TOKEN         token de workspace da Railway (lido pelo provider)
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  chave do bucket do estado deste ambiente (backend, ADR-0008)
 #   TF_VAR_seed_password  senha do master e dos administradores do seed sintético; obrigatória enquanto houver seed_enabled
 #   TF_VAR_seed_student_password  senha dos alunos do seed (a do desenvolvedor Unity); obrigatória enquanto houver seed_enabled e diferente da seed_password
 #   TF_VAR_brevo_api_key         chave de API da Brevo; obrigatória só com Email__Provider = "Brevo"
@@ -11,14 +12,14 @@
 # Id do workspace; obrigatório se o token enxergar mais de um.
 # workspace_id = "00000000-0000-0000-0000-000000000000"
 
-# Um projeto Railway por chave. Produção nasce desligada: só existe se a chave `producao` for acrescentada
-# (antes, leia "Produção" no README). O seed só é aceito em homologacao; o subdomínio é único em up.railway.app.
+# Exatamente um ambiente por estado (ADR-0008): cada um tem bucket, chave e estado/<ambiente>.s3.tfbackend próprios.
+# Produção nasce desligada: só existe num estado à parte, com `ambientes = { producao = {} }` (antes, leia "Produção"
+# no README). O seed só é aceito em homologacao; o subdomínio é único em up.railway.app.
 # `dominio_proprio` é opcional e nasce vazio. Preenchido com o nome do host (ex.: "painel.example.org", sem
 # https:// e sem barra), cria o domínio próprio do serviço web; os registros a cadastrar no DNS saem em
 # `terraform output dns_dominio_proprio`. Passo a passo: docs/operations/railway-dominio.md.
 # ambientes = {
 #   homologacao = { seed_enabled = true, subdominio = "helinho-homologacao", dominio_proprio = "" } # roda como Staging
-#   producao    = {}                                                          # roda como Production
 # }
 
 # repositorio     = "dono/repositorio"
