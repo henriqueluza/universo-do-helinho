@@ -263,8 +263,6 @@
   .table .actions { text-align: right; white-space: nowrap; }
   .table small { display: block; color: var(--ink-3); font-weight: 700; font-size: var(--fs-xs); }
   .table .clip { max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Ainda usado em Desempenho/Aluno.cshtml (2 parágrafos); sai quando a página trocar por .foot-note (Issue de continuação). */
-  .muted { color: var(--ink-2); }
   .table a.name { font-weight: 800; color: var(--ink); text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
   .table a.name:hover { color: var(--select-ink); }
   .link-btn { font: 800 var(--fs-sm) var(--font); color: var(--select-ink); background: none; border: 0; padding: 6px 8px; border-radius: var(--r-sm); text-decoration: none; cursor: pointer; }

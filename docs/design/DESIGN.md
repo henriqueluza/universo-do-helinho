@@ -1,6 +1,6 @@
 # DESIGN.md — Painel do Universo do Helinho (tema Recreio)
 
-> **Transição.** O `src/Helinho.Web/wwwroot/css/theme.css` **ainda é o tema antigo** (acento framboesa, DM Sans) até a Issue de tokens da Sprint 2 ser mergeada (primeiro item da ordem em `ENTREGA.md` §2). O tema vigente para qualquer tela nova ou alterada é o **Recreio**, descrito aqui. A especificação do tema antigo está no histórico deste arquivo (commit `90a93c8`); os comentários do `theme.css` que citam "DESIGN.md seção 7/9" se referem a ela.
+> **Tema vigente.** O `src/Helinho.Web/wwwroot/css/theme.css` implementa o tema **Recreio**, descrito aqui. A especificação do tema antigo (framboesa, DM Sans) está no histórico deste arquivo (commit `90a93c8`); comentários antigos que citem "DESIGN.md seção 7/9" se referem a ela.
 
 **Escopo:** painel administrativo (Razor Pages + Bootstrap 5.3). Não cobre o jogo Unity.
 Este arquivo é um resumo e um índice. As regras completas estão nos dois guias abaixo; em caso de divergência, eles valem.
