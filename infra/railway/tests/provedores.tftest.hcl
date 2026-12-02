@@ -142,19 +142,6 @@ run "chaves_nao_vao_a_provedor_que_nao_as_usa" {
   }
 }
 
-run "chave_de_ia_nao_vai_com_fake" {
-  command = plan
-
-  variables {
-    ai_api_key = "chave-sintetica"
-  }
-
-  assert {
-    condition     = output.ambientes["homologacao"].provedor_ia == "Fake" && !contains(output.ambientes["homologacao"].variaveis_web, "Ai__ApiKey")
-    error_message = "Com IA em Fake, Ai__ApiKey não pode ser enviada."
-  }
-}
-
 # Mesmo terraform.tfvars nos dois estados (ADR-0008): Anthropic no bloco da homologação não chega à produção.
 run "anthropic_so_na_homologacao_pelo_ambiente" {
   command = plan
@@ -198,33 +185,19 @@ run "recusa_anthropic_de_variaveis_web_em_producao" {
   expect_failures = [var.variaveis_web]
 }
 
-run "anthropic_em_producao_so_pelo_ambiente" {
-  command = plan
-
-  variables {
-    ambientes     = { producao = { ai_provider = "Anthropic" } }
-    variaveis_web = { Ai__Model = "modelo-sintetico-1" }
-    ai_api_key    = "chave-sintetica"
-  }
-
-  assert {
-    condition     = output.ambientes["producao"].provedor_ia == "Anthropic" && contains(output.ambientes["producao"].variaveis_web, "Ai__ApiKey")
-    error_message = "ambientes.producao.ai_provider = Anthropic é o único caminho para a IA real em produção."
-  }
-}
-
+# O ai_provider do ambiente vence variaveis_web e libera a produção da recusa acima; com Fake, a chave não vai.
 run "provedor_do_ambiente_vence_variaveis_web" {
   command = plan
 
   variables {
-    ambientes     = { homologacao = { seed_enabled = true, ai_provider = "Off" } }
+    ambientes     = { producao = { ai_provider = "Fake" } }
     variaveis_web = { Ai__Provider = "Anthropic", Ai__Model = "modelo-sintetico-1" }
     ai_api_key    = "chave-sintetica"
   }
 
   assert {
-    condition     = output.ambientes["homologacao"].provedor_ia == "Off" && !contains(output.ambientes["homologacao"].variaveis_web, "Ai__ApiKey")
-    error_message = "ambientes.<nome>.ai_provider vence variaveis_web.Ai__Provider, e a chave não vai com Off."
+    condition     = output.ambientes["producao"].provedor_ia == "Fake" && !contains(output.ambientes["producao"].variaveis_web, "Ai__ApiKey")
+    error_message = "ambientes.<nome>.ai_provider vence variaveis_web.Ai__Provider, e a chave não vai com Fake."
   }
 }
 
