@@ -184,7 +184,14 @@ public class RecuperarSenhaTests(PostgresFixture postgres, RecuperarSenhaTests.H
             Assert.Equal(HttpStatusCode.OK, (await PostAsync(client, $"pessoa{i}@example.com", ClienteA)).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostAsync(client, admin.Email!, ClienteA)).StatusCode);
+        var excedente = await PostAsync(client, admin.Email!, ClienteA);
+        Assert.Equal(HttpStatusCode.TooManyRequests, excedente.StatusCode);
+        Assert.True(excedente.Headers.Contains("Retry-After"));
+        var corpo = await excedente.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("<h1 class=\"page-title\">Muitas tentativas</h1>", corpo);
+        Assert.Contains("Aguarde alguns minutos", corpo);
+        Assert.Contains("href=\"/css/theme.css", corpo);
+        Assert.DoesNotContain(admin.Email!, corpo);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await PostAsync(client, "ninguem@example.com", ClienteA)).StatusCode);
         // X-Real-IP escrito pelo cliente não troca de balde: só conta o último valor, o da borda.
         Assert.Equal(HttpStatusCode.TooManyRequests, (await PostAsync(client, "ninguem@example.com", "198.51.100.7", ClienteA)).StatusCode);

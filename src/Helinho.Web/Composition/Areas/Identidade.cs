@@ -4,6 +4,7 @@ using Helinho.Application.Identidade;
 using Helinho.Infrastructure.DependencyInjection;
 using Helinho.Infrastructure.Persistence;
 using Helinho.Web.Panel;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -19,6 +20,14 @@ public static class IdentidadeArea
     /// <summary>Rota de <c>Pages/Conta/DefinirSenha</c> (a diretiva <c>@page</c> não aceita constante).</summary>
     public const string DefinirSenhaPath = "/conta/definir-senha";
 
+    /// <summary>Página do tema que o 429 das duas páginas anônimas recebe (re-execução; o status 429 é preservado).</summary>
+    public const string RecuperarSenhaPath = "/recuperar-senha";
+    public const string LimiteExcedidoPath = "/conta/limite-excedido";
+
+    /// <summary>Só as páginas anônimas de senha têm página própria de 429; <c>/api</c> segue sem corpo (contrato do jogo).</summary>
+    private static bool UsaPaginaDeLimite(PathString path) =>
+        path.StartsWithSegments(DefinirSenhaPath) || path.StartsWithSegments(RecuperarSenhaPath);
+
     public static IServiceCollection AddIdentidade(this IServiceCollection services)
     {
         services.AddApiLogin();
@@ -28,6 +37,17 @@ public static class IdentidadeArea
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            o.OnRejected = (context, _) =>
+            {
+                if (UsaPaginaDeLimite(context.HttpContext.Request.Path)
+                    && context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(espera.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
             o.AddPolicy(LoginRateLimitPolicy, LoginLimitByIp);
             // P23: o mesmo limite do login, com contagem própria (pedir o e-mail não tira tentativas de login da escola).
             o.AddPolicy(ForgotPasswordRateLimitPolicy, LoginLimitByIp);
@@ -52,6 +72,31 @@ public static class IdentidadeArea
                 Window = limits.LoginRateWindow,
                 QueueLimit = 0,
             });
+    }
+
+    /// <summary>
+    /// O limitador responde 429 sem corpo; nestas duas páginas a re-execução entrega a página do tema no lugar. Precisa vir
+    /// antes do roteamento (a re-execução refaz o pipeline a partir dela), por isso o <c>UseRouting</c> explícito aqui:
+    /// chame antes de qualquer outro <c>Use*</c>/<c>Map*</c>.
+    /// </summary>
+    public static WebApplication UsePaginaDeLimite(this WebApplication app)
+    {
+        app.UseWhen(
+            context => UsaPaginaDeLimite(context.Request.Path),
+            branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath, "?c={0}"));
+        // A re-execução mantém o método original: um POST caía no antiforgery da página (400). Na página de limite vira GET.
+        app.Use((context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments(LimiteExcedidoPath)
+                && context.Features.Get<IStatusCodeReExecuteFeature>() is not null)
+            {
+                context.Request.Method = HttpMethods.Get;
+            }
+
+            return next(context);
+        });
+        app.UseRouting();
+        return app;
     }
 
     public static WebApplication MapIdentidade(this WebApplication app)

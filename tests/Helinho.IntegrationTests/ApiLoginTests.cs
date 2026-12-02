@@ -336,7 +336,10 @@ public class ApiLoginTests(PostgresFixture postgres)
             Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, "x", "y")).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(client, "x", "y")).StatusCode);
+        var excedente = await LoginAsync(client, "x", "y");
+        Assert.Equal(HttpStatusCode.TooManyRequests, excedente.StatusCode);
+        // Contrato do jogo: o 429 de /api segue sem corpo e sem a página do tema.
+        Assert.Equal("", await excedente.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]
