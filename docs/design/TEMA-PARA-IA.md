@@ -48,6 +48,7 @@ Precisa de um valor que não existe? **Crie o token** (claro e escuro) e documen
 - Estados obrigatórios (já no tema; não sobrescreva): hover (borda mais escura), foco (borda `--select-line` + anel 4 px `--select-bg`), desabilitado (fundo `--canvas`, borda tracejada), `readonly`, erro (`aria-invalid="true"`, borda `--bad`, mensagem com `id="<campo>-erro"` ligada por `aria-describedby`).
 - Formulário com erro: resumo `#resumo-erros` (`.alert`, `role="alert"`, `tabindex="-1"`) com link para cada campo. **Ids e textos que os testes conferem não mudam.**
 - Escolha com até ~6 opções: rádio estilizado (`.theme-pick` para temas, `.pill-pick` para opções curtas). Mais que isso: `.select`. Rádio/checkbox nativo usa `accent-color: var(--action)`.
+- Checkbox com linha de ajuda dentro de `.field` (ex.: aprovação do responsável): `<label class="check">` + `<small>` abaixo; o tema mantém `.field .check` no peso 700 do checkbox da preview (não o 800 de `.field label`); o `<small>` tem `id` próprio ligado ao checkbox por `aria-describedby`.
 - Filtros não enviam sozinhos: sempre botão **Aplicar**, sem `onchange`, sem `<noscript>`.
 - Sem dado pessoal (CPF, RG, endereço) em lista; só no formulário de edição do aluno.
 
