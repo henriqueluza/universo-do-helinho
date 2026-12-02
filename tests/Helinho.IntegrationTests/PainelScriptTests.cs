@@ -291,14 +291,13 @@ public partial class PainelScriptTests(PostgresFixture postgres)
         Assert.DoesNotMatch(Ocultacao(), maker);
     }
 
-    // Issue #160: prévia e contador contam a quebra de linha como o servidor (\r\n), senão o contador
-    // diria 500 e o servidor recusaria.
+    // Issue #160: prévia e contador contam a quebra de linha como o servidor (\n, após a normalização da #218).
     [Fact]
     public async Task Criador_conta_a_quebra_de_linha_como_o_servidor()
     {
         var maker = Modulo(await GetBodyAsync(), "[data-maker]");
 
-        Assert.Matches(@"replace\(/\\r\?\\n/g,\s*'\\r\\n'\)", maker);
+        Assert.Matches(@"replace\(/\\r\\n/g,\s*'\\n'\)", maker);
         Assert.Contains("comoEnviado(campo.value).length", maker, StringComparison.Ordinal);
     }
 

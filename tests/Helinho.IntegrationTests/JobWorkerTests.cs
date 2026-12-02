@@ -4,7 +4,7 @@ using Helinho.Web.Composition;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.IntegrationTests;
@@ -21,6 +21,7 @@ public sealed class JobWorkerTests
 
     private readonly ManualTime _time = new(Now);
     private readonly FakeProcessor _processor = new();
+    private readonly Recorder _log = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,6 +34,19 @@ public sealed class JobWorkerTests
         public JobPolicy Policy => policy ?? Email;
 
         public Task<JobResult> HandleAsync(JobContext job, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class Recorder : ILogger<JobWorker>
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<(LogLevel Level, string Text)> Lines { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue((logLevel, formatter(state, exception)));
     }
 
     private sealed class FakeProcessor : IJobProcessor
@@ -49,10 +63,12 @@ public sealed class JobWorkerTests
             return OnBatch(lane, stopping, abort);
         }
 
+        public Func<CancellationToken, Task<int>> OnPurge { get; set; } = _ => Task.FromResult(0);
+
         public Task<int> PurgeFinishedAsync(TimeSpan retention, int batchSize, CancellationToken cancellationToken)
         {
             Purges.Writer.TryWrite(retention);
-            return Task.FromResult(0);
+            return OnPurge(cancellationToken);
         }
     }
 
@@ -61,7 +77,7 @@ public sealed class JobWorkerTests
         var services = new ServiceCollection();
         Array.ForEach(handlers, handler => services.AddScoped(_ => handler)); // um registro por tratador
         var scopes = services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
-        return new JobWorker(scopes, _processor, Options.Create(options ?? new FilaOptions()), _time, NullLogger<JobWorker>.Instance);
+        return new JobWorker(scopes, _processor, Options.Create(options ?? new FilaOptions()), _time, _log);
     }
 
     private async Task<string[]> NextBatchesAsync(int count)
@@ -182,6 +198,105 @@ public sealed class JobWorkerTests
     }
 
     [Fact]
+    public async Task Limpeza_que_falha_tenta_de_novo_em_cinco_minutos_e_so_depois_de_sucesso_espera_um_dia()
+    {
+        using var worker = Worker();
+        var calls = 0;
+        _processor.OnPurge = _ => ++calls == 1 ? throw new InvalidOperationException("sintética") : Task.FromResult(0);
+
+        await worker.StartAsync(Ct);
+
+        await _processor.Purges.Reader.ReadAsync(Ct); // a que falhou
+        await AdvanceAsync(TimeSpan.FromMinutes(5), waitingLoops: 1);
+        await _processor.Purges.Reader.ReadAsync(Ct); // nova tentativa em 5 minutos, não em 24 horas
+        await AdvanceAsync(TimeSpan.FromHours(23), waitingLoops: 1);
+        Assert.False(_processor.Purges.Reader.TryRead(out _)); // depois do sucesso, volta ao intervalo diário
+        Assert.Contains(_log.Lines, l => l.Level == LogLevel.Warning && l.Text.Contains("InvalidOperationException", StringComparison.Ordinal));
+        await worker.StopAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Parada_so_ignora_o_cancelamento_e_registra_qualquer_outra_excecao_so_com_o_tipo()
+    {
+        using var worker = Worker(null, new Stub([Invite]));
+        var stopSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _processor.OnBatch = async (_, stopping, _) =>
+        {
+            stopping.Register(stopSeen.SetResult);
+            await stopSeen.Task;
+            throw new InvalidOperationException("mensagem sintética que não pode ir para o log");
+        };
+        await worker.StartAsync(Ct);
+        await NextBatchesAsync(1);
+
+        await worker.StopAsync(Ct);
+
+        var warning = Assert.Single(_log.Lines, l => l.Level == LogLevel.Warning);
+        Assert.Contains("InvalidOperationException", warning.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("sintética", warning.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Parada_com_cancelamento_do_proprio_sinal_sai_sem_log()
+    {
+        using var worker = Worker(null, new Stub([Invite]));
+        _processor.OnBatch = async (_, stopping, _) =>
+        {
+            await Task.Delay(Timeout.Infinite, stopping);
+            return Idle;
+        };
+        await worker.StartAsync(Ct);
+        await NextBatchesAsync(1);
+
+        await worker.StopAsync(Ct);
+
+        Assert.DoesNotContain(_log.Lines, l => l.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Descarte_com_item_em_curso_cancela_o_abandono_do_item()
+    {
+        using var worker = Worker(null, new Stub([Invite]));
+        var running = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _processor.OnBatch = async (_, _, abort) =>
+        {
+            running.SetResult(abort);
+            await Task.Delay(Timeout.Infinite, abort).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return Idle;
+        };
+        await worker.StartAsync(Ct);
+        var abort = await running.Task;
+        Assert.False(abort.IsCancellationRequested);
+
+        worker.Dispose();
+
+        Assert.True(abort.IsCancellationRequested); // efeito aceito no 83ef1e9: o descarte cancela o item em curso
+        await worker.StopAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Parada_cancela_o_abandono_mesmo_quando_a_parada_da_base_lanca()
+    {
+        using var worker = Worker(null, new Stub([Invite]));
+        var running = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _processor.OnBatch = async (_, stopping, abort) =>
+        {
+            stopping.Register(() => throw new InvalidOperationException("sintética")); // faz o Cancel() da base lançar
+            running.SetResult(abort);
+            await Task.Delay(Timeout.Infinite, abort).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return Idle;
+        };
+        await worker.StartAsync(Ct);
+        var abort = await running.Task;
+
+        using var window = new CancellationTokenSource();
+        await window.CancelAsync(); // janela de parada já esgotada: a base não espera o item em curso
+        await Assert.ThrowsAnyAsync<Exception>(() => worker.StopAsync(window.Token)); // a parada da base lança...
+
+        Assert.True(abort.IsCancellationRequested); // ...e o sinal de abandono foi cancelado do mesmo jeito
+    }
+
+    [Fact]
     public async Task Desligado_nao_chama_o_processador_mas_a_subida_ainda_recusa_politica_invalida()
     {
         var ai = new JobPolicy(2, TimeSpan.Zero, TimeSpan.Zero, 1, TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(150));
@@ -218,5 +333,7 @@ public sealed class JobWorkerTests
         Assert.IsType<JobWorker>(Assert.Single(defaults.GetServices<IHostedService>()));
         Assert.Equal((false, TimeSpan.FromSeconds(1), 7), Values(configured));
         Assert.Throws<OptionsValidationException>(() => Values(invalid));
+        using var belowFloor = Build(("Fila:PollInterval", "00:00:00.500"));
+        Assert.Throws<OptionsValidationException>(() => Values(belowFloor)); // piso de 1 segundo
     }
 }

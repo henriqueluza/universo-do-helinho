@@ -51,7 +51,7 @@
     --focus: oklch(0.55 0.16 250);
 
     /* estados */
-    --ok: oklch(0.6 0.16 145);   --ok-bg: oklch(0.95 0.06 145);  --ok-ink: oklch(0.4 0.11 145);
+    --ok: oklch(0.52 0.15 145);   --ok-bg: oklch(0.95 0.06 145);  --ok-ink: oklch(0.4 0.11 145);
     --bad: oklch(0.6 0.2 25);    --bad-bg: oklch(0.955 0.035 25); --bad-ink: oklch(0.45 0.16 25);
     --warn-bg: oklch(0.96 0.07 90); --warn-ink: oklch(0.45 0.1 70);
     --neutral-bg: oklch(0.95 0.01 250); --neutral-ink: oklch(0.42 0.03 255);

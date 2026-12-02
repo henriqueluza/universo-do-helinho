@@ -15,6 +15,8 @@ variable "ambientes" {
     subdominio   = optional(string) # padrão: helinho-<ambiente>; precisa ser único em up.railway.app
     # Domínio próprio do serviço web (FQDN em minúsculas, sem esquema nem barra); vazio = só o *.up.railway.app.
     dominio_proprio = optional(string, "")
+    # Provedor de IA deste ambiente (Off, Fake ou Anthropic); vence variaveis_web.Ai__Provider (Issue #350).
+    ai_provider = optional(string)
   }))
   default  = { homologacao = { seed_enabled = true } }
   nullable = false
@@ -37,6 +39,10 @@ variable "ambientes" {
       for a in var.ambientes : a.dominio_proprio == "" || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", a.dominio_proprio))
     ])
     error_message = "dominio_proprio aceita só o nome do host em minúsculas, como painel.example.org: sem https://, sem barra, sem porta e sem curinga."
+  }
+  validation {
+    condition     = alltrue([for a in var.ambientes : contains(["Off", "Fake", "Anthropic"], coalesce(a.ai_provider, "Off"))])
+    error_message = "ambientes.<nome>.ai_provider aceita Off, Fake ou Anthropic."
   }
 }
 
@@ -133,7 +139,7 @@ variable "variaveis_web" {
     Brevo__SenderEmail = optional(string, "")
     Brevo__SenderName  = optional(string, "")
     App__PublicBaseUrl = optional(string, "")
-    # IA (ADR-0004 §13, §14 e D9). Ai__Provider omitido ou vazio: Fake em homologacao, Off em producao.
+    # IA (ADR-0004 §13, §14 e D9). ambientes.<nome>.ai_provider vence; omitido ou vazio: Fake em homologacao, Off em producao.
     Ai__Provider           = optional(string)
     Ai__Model              = optional(string, "")
     Ai__TimeoutSeconds     = optional(string, "90")
@@ -171,10 +177,17 @@ variable "variaveis_web" {
     : var.variaveis_web.Email__Provider != "Brevo" || alltrue([for a in var.ambientes : a.dominio_proprio != ""]))
     error_message = "App__PublicBaseUrl precisa ser https://<host em minúsculas>, sem caminho, barra final nem query. Com Email__Provider = \"Brevo\" ela é obrigatória: preencha-a ou defina o dominio_proprio de cada ambiente."
   }
+  # Issue #350: em producao, Anthropic só liga por ambientes.producao.ai_provider. O valor de variaveis_web segue o
+  # arquivo de um ambiente para o outro e ligaria a IA paga em produção sem querer.
   validation {
-    condition = var.variaveis_web.Ai__Provider != "Anthropic" || (
+    condition = var.variaveis_web.Ai__Provider != "Anthropic" || alltrue([
+    for nome, a in var.ambientes : nome != "producao" || (a.ai_provider != null && a.ai_provider != "")])
+    error_message = "Em producao, ligue Anthropic por ambientes.producao.ai_provider, não por variaveis_web.Ai__Provider."
+  }
+  validation {
+    condition = alltrue([for a in var.ambientes : coalesce(a.ai_provider, var.variaveis_web.Ai__Provider, "Off") != "Anthropic"]) || (
     can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", var.variaveis_web.Ai__Model)) && !can(regex("latest", lower(var.variaveis_web.Ai__Model))))
-    error_message = "Ai__Provider = \"Anthropic\" exige Ai__Model com o identificador exato do modelo, sem apelido \"latest\"."
+    error_message = "Anthropic (em ambientes.<nome>.ai_provider ou variaveis_web.Ai__Provider) exige Ai__Model com o identificador exato do modelo, sem apelido \"latest\"."
   }
   # Faixa [mínimo, máximo] de cada inteiro. O `regex` só casa inteiro sem sinal; o que não casa cai no `false` do `try`.
   validation {
@@ -193,7 +206,7 @@ variable "variaveis_web" {
 }
 
 variable "brevo_api_key" {
-  description = "Brevo__ApiKey: chave de API da Brevo (ADR-0003). Obrigatória com Email__Provider = \"Brevo\"."
+  description = "Brevo__ApiKey: chave de API da Brevo (ADR-0003). Obrigatória com Email__Provider = \"Brevo\" e só enviada com ele."
   type        = string
   sensitive   = true
   default     = ""
@@ -223,15 +236,15 @@ variable "brevo_webhook_secret" {
 }
 
 variable "ai_api_key" {
-  description = "Ai__ApiKey: chave de API da Anthropic (ADR-0004). Obrigatória com Ai__Provider = \"Anthropic\"; Off e Fake não usam chave."
+  description = "Ai__ApiKey: chave de API da Anthropic (ADR-0004). Obrigatória com provedor efetivo Anthropic; só é enviada ao ambiente com esse provedor."
   type        = string
   sensitive   = true
   default     = ""
   nullable    = false
 
   validation {
-    condition     = var.variaveis_web.Ai__Provider != "Anthropic" || var.ai_api_key != ""
-    error_message = "Ai__Provider = \"Anthropic\" exige TF_VAR_ai_api_key."
+    condition     = alltrue([for a in var.ambientes : coalesce(a.ai_provider, var.variaveis_web.Ai__Provider, "Off") != "Anthropic"]) || var.ai_api_key != ""
+    error_message = "Anthropic (em ambientes.<nome>.ai_provider ou variaveis_web.Ai__Provider) exige TF_VAR_ai_api_key."
   }
   validation {
     condition     = can(regex("^[!-~]*$", var.ai_api_key))
