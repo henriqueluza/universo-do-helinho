@@ -76,16 +76,22 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
 
     private async Task SeedQuestsAsync(CancellationToken ct)
     {
-        (string Title, int Target, int Xp, QuizType? Type)[] quests =
+        (string Title, int Target, int Xp, QuizType? Type, QuestKind Kind)[] quests =
         [
-            ("Responda 3 perguntas ambientais (fictícia)", 3, 30, QuizType.Ambiental),
-            ("Responda 5 perguntas de qualquer tipo (fictícia)", 5, 40, null),
-            ("Acerte 3 perguntas hoje (fictícia)", 3, 30, null),
+            ("Responda 3 perguntas ambientais (fictícia)", 3, 30, QuizType.Ambiental, QuestKind.Answer),
+            ("Acerte 3 perguntas hoje (fictícia)", 3, 30, null, QuestKind.Correct),
+            ("Acerte 3 seguidas (fictícia)", 3, 50, null, QuestKind.Streak),
         ];
         var titles = (await db.DailyQuests.Select(q => q.Title).ToListAsync(ct)).ToHashSet();
-        foreach (var (title, target, xp, type) in quests.Where(q => !titles.Contains(q.Title)))
+        foreach (var (title, target, xp, type, kind) in quests.Where(q => !titles.Contains(q.Title)))
         {
-            db.DailyQuests.Add(new DailyQuest(title, target, xp, type));
+            if (titles.Count >= DailyQuest.MaxCount)
+            {
+                break; // P21: nunca mais de três missões (banco antigo ou editado no painel).
+            }
+
+            titles.Add(title);
+            db.DailyQuests.Add(new DailyQuest(title, target, xp, type, kind));
         }
     }
 
