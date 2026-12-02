@@ -674,7 +674,7 @@ Continuam elegíveis só contas `Master` e `Admin`. Aluno não pede redefiniçã
 
 - **Reenviar convite:** confere o limite (3 por hora por conta), troca o carimbo, cancela convites pendentes e enfileira o novo.
 - Uma conta convidada conta como administrador da unidade, como hoje (ativo = sem bloqueio): não dá para convidar dois para a mesma unidade.
-- **E-mail único entre contas do painel**, conferido no caso de uso sob o lock (sem migração). `RequireUniqueEmail` continua `false` porque alunos podem não ter e-mail.
+- **E-mail único entre contas do painel**, conferido no caso de uso sob o lock (sem migração). `RequireUniqueEmail` continua `false` porque alunos podem não ter e-mail. Desde a #274 (ADR-0007 §4), o banco também garante: `EmailIndex` é único onde `NormalizedEmail` não é nulo.
 - **Cancelar convite** (apagar a conta que nunca teve senha) entra na mesma Issue: sem isso, um e-mail digitado errado prende a unidade, já que não existe tela de edição de administrador.
 
 ### 11.3 Página `/conta/definir-senha`
