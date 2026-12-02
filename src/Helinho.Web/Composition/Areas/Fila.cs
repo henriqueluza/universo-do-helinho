@@ -100,8 +100,14 @@ public sealed partial class JobWorker(
             var deleted = await processor.PurgeFinishedAsync(TimeSpan.FromDays(settings.RetentionDays), PurgeBatchSize, stoppingToken);
             Purged(deleted);
             await using var scope = scopes.CreateAsyncScope(); // retenção da IA (ADR-0004 D7): mesma cadência diária da limpeza
-            var ai = await AiRetention.PurgeAsync(scope.ServiceProvider.GetRequiredService<IAppDbContext>(), time.GetUtcNow(), stoppingToken);
-            AiPurged(ai.Suggestions, ai.Subjects);
+            // A aplicação sempre registra o contexto; o trabalhador montado só com a fila (testes com processador falso) não
+            // tem banco de aplicação, e a retenção da IA fica de fora em vez de fazer a limpeza falhar em todo ciclo.
+            if (scope.ServiceProvider.GetService<IAppDbContext>() is { } db)
+            {
+                var ai = await AiRetention.PurgeAsync(db, time.GetUtcNow(), stoppingToken);
+                AiPurged(ai.Suggestions, ai.Subjects);
+            }
+
             return PurgeInterval;
         }
 
