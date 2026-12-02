@@ -660,6 +660,8 @@
   .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); }
   .badge-card { display: grid; justify-items: center; text-align: center; gap: 6px; padding: var(--sp-4) var(--sp-3); border-radius: var(--r-lg); background: var(--canvas); border: 2px solid var(--rule); font-weight: 800; }
   .badge-card img { width: 64px; height: 64px; object-fit: contain; }
+  .badge-card.is-locked { color: var(--ink-3); border-style: dashed; }
+  .badge-card.is-locked > .icon { opacity: .55; }
   .badge-card small { color: var(--ink-3); font-weight: 700; font-size: var(--fs-xs); }
   /* telas de conta (sem casca) */
   /* telas de conta (sem casca) */

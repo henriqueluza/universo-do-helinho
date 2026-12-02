@@ -9,13 +9,19 @@ namespace Helinho.Web.Pages.Desempenho;
 
 public sealed class AlunoModel(IAppDbContext db, IClock clock) : PageModel
 {
-    // PROPOSTA: o backend devolve só o título do selo; as artes entregues são de 4 selos conquistáveis. Casa pelo título.
-    private static readonly Dictionary<string, (string File, int Height)> BadgeArt = new(StringComparer.OrdinalIgnoreCase)
+    // O código do selo (P22) é o identificador de arte. Entregues: conquistado (4 selos) e bloqueado (2 selos).
+    private static readonly Dictionary<string, int> UnlockedArt = new(StringComparer.Ordinal)
     {
-        ["Amigo da natureza"] = ("selo-amigo-da-natureza", 101),
-        ["Curioso do mês"] = ("selo-curioso-do-mes", 101),
-        ["Leitor da Lia"] = ("selo-leitor-da-lia", 101),
-        ["Cem perguntas"] = ("selo-cem-perguntas", 109),
+        ["amigo-da-natureza"] = 101,
+        ["curioso-do-mes"] = 101,
+        ["leitor-da-lia"] = 101,
+        ["cem-perguntas"] = 109,
+    };
+
+    private static readonly Dictionary<string, int> LockedArt = new(StringComparer.Ordinal)
+    {
+        ["nivel-10"] = 101,
+        ["visitou-o-atelie"] = 101,
     };
 
     [BindProperty(SupportsGet = true)]
@@ -36,9 +42,15 @@ public sealed class AlunoModel(IAppDbContext db, IClock clock) : PageModel
         return Page();
     }
 
-    /// <summary>Arte do selo pelo título, ou null (a tela mostra o ícone de estrela). Largura sempre 96.</summary>
-    public static (string Src, int Height)? BadgeImage(string title) =>
-        BadgeArt.TryGetValue(title, out var art) ? ($"/img/{art.File}.webp", art.Height) : null;
+    /// <summary>Arte do selo pelo código e pelo estado, ou null (a tela mostra o ícone de estrela). Largura sempre 96.</summary>
+    public static (string Src, int Height)? BadgeImage(string code, bool unlocked) =>
+        unlocked
+            ? UnlockedArt.TryGetValue(code, out var h) ? ($"/img/selo-{code}.webp", h) : null
+            : LockedArt.TryGetValue(code, out var l) ? ($"/img/selo-{code}-locked.webp", l) : null;
+
+    /// <summary>Texto alternativo: título e estado.</summary>
+    public static string BadgeAlt(string title, bool unlocked) =>
+        $"Selo {title}: {(unlocked ? "conquistado" : "ainda não conquistado")}";
 
     /// <summary>Iniciais do avatar: primeiro caractere visível (grafema) do primeiro e do último nome.</summary>
     public static string Initials(string fullName)

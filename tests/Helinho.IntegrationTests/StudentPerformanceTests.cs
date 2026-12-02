@@ -5,6 +5,7 @@ using Helinho.Application.Painel;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
+using Helinho.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +103,7 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
         var sessionCaio = new QuizSession(caio.Id, QuizType.Ambiental, 1, Now);
         db.QuizSessions.Add(sessionCaio);
         db.QuizAnswers.Add(new QuizAnswer(sessionCaio.Id, questionIds[0], "a", true, 10, Now));
+        await BadgeCatalogSeeder.EnsureAsync(db, ct); // as seis do catálogo (P22), como em produção
         var badge = new Badge($"desemp-{Guid.NewGuid():N}", "Explorador do Bosque", "");
         db.Badges.Add(badge);
         db.StudentBadges.Add(new StudentBadge(ana.Id, badge.Id, Now));
@@ -191,7 +193,8 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
         var ambiental = detail.Scores.Single(s => s.Type == QuizType.Ambiental);
         Assert.Equal((2, 1), (ambiental.Answered, ambiental.Correct));
         Assert.Equal(0, detail.Scores.Single(s => s.Type == QuizType.Cultural).Answered);
-        Assert.Equal(["Explorador do Bosque"], detail.Badges.Select(b => b.Title));
+        Assert.Equal(Helinho.Domain.BadgeCatalog.All.Select(b => b.Code), detail.Badges.Take(6).Select(b => b.Code)); // os seis do catálogo, em ordem
+        Assert.Equal(["Explorador do Bosque"], detail.Badges.Where(b => b.IsUnlocked).Select(b => b.Title));
 
         using var client = factory.CreateClientAs(RoleNames.Master);
         var html = await (await client.GetAsync($"/Desempenho/Aluno/{seed.Ana}", ct)).Content.ReadAsStringAsync(ct);
@@ -212,7 +215,10 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("ainda não respondeu nenhuma pergunta", html, StringComparison.Ordinal);
-        Assert.Contains("Nenhuma conquista desbloqueada", html, StringComparison.Ordinal);
+        Assert.True(Regex.Count(html, "<small>Ainda não conquistado</small>") >= 6, "faltam os selos bloqueados do catálogo");
+        Assert.Contains("src=\"/img/selo-nivel-10-locked.webp\" alt=\"Selo N&#xED;vel 10: ainda n&#xE3;o conquistado\" width=\"96\" height=\"101\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Selo Cem perguntas: ainda n&#xE3;o conquistado\"", html, StringComparison.Ordinal); // bloqueado sem arte bloqueada: ícone
+        Assert.DoesNotContain("Desbloqueado em", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -227,9 +233,10 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
         Assert.True(HasClasses(html, "profile", "panel"), "ficha sem o bloco .profile");
         Assert.Contains("Ambiental · Flora", html, StringComparison.Ordinal);
         Assert.Contains("Diversidade · Lia", html, StringComparison.Ordinal);
-        Assert.Contains("src=\"/img/selo-cem-perguntas.webp\" alt=\"Selo Cem perguntas\" width=\"96\" height=\"109\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Selo Explorador do Bosque\"", html, StringComparison.Ordinal); // selo sem arte: ícone com nome
+        Assert.Contains("src=\"/img/selo-cem-perguntas.webp\" alt=\"Selo Cem perguntas: conquistado\" width=\"96\" height=\"109\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Selo Explorador do Bosque: conquistado\"", html, StringComparison.Ordinal); // selo sem arte: ícone com nome
         Assert.Contains("Desbloqueado em", html, StringComparison.Ordinal);
+        Assert.Contains("src=\"/img/selo-visitou-o-atelie-locked.webp\"", html, StringComparison.Ordinal); // bloqueado com arte
         Assert.DoesNotContain("btn-ai", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Rua Sintética", html, StringComparison.Ordinal);
     }
@@ -297,12 +304,12 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
 
         // .badges > .badge-card: cada selo é um cartão com o nome em texto, o nome acessível e a data no fuso de Brasília.
         var cartoes = CartaoDeSelo().Matches(html).Select(m => m.Groups["c"].Value).ToList();
-        Assert.Equal(2, cartoes.Count);
+        Assert.Equal(7, cartoes.Count); // seis do catálogo + o "Explorador do Bosque" fora dele
         var cem = Assert.Single(cartoes, c => c.Contains("Cem perguntas", StringComparison.Ordinal));
-        Assert.Contains("alt=\"Selo Cem perguntas\"", cem, StringComparison.Ordinal);
+        Assert.Contains("alt=\"Selo Cem perguntas: conquistado\"", cem, StringComparison.Ordinal);
         Assert.Contains("Desbloqueado em 10/11/2026", cem, StringComparison.Ordinal);
         var semArte = Assert.Single(cartoes, c => c.Contains("Explorador do Bosque", StringComparison.Ordinal));
-        Assert.Contains("role=\"img\" aria-label=\"Selo Explorador do Bosque\"", semArte, StringComparison.Ordinal);
+        Assert.Contains("role=\"img\" aria-label=\"Selo Explorador do Bosque: conquistado\"", semArte, StringComparison.Ordinal);
         AssertSemScriptInlineNemOnchange(html);
     }
 
@@ -318,8 +325,7 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var badge = new Badge($"selo-{Guid.NewGuid():N}", title, "");
-        db.Badges.Add(badge);
+        var badge = await db.Badges.SingleAsync(b => b.Title == title, TestContext.Current.CancellationToken); // selo do catálogo
         db.StudentBadges.Add(new StudentBadge(studentId, badge.Id, Now));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
