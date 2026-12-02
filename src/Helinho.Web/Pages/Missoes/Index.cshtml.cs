@@ -11,6 +11,8 @@ public sealed class IndexModel(IAppDbContext db) : PageModel
 {
     public IReadOnlyList<QuestRow> Quests { get; private set; } = [];
 
+    public bool CanCreate => Quests.Count < Helinho.Domain.Entities.DailyQuest.MaxCount;
+
     [TempData]
     public string? Aviso { get; set; }
 

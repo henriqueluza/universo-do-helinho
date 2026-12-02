@@ -285,6 +285,13 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("answer");
+
                     b.Property<string>("QuizType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

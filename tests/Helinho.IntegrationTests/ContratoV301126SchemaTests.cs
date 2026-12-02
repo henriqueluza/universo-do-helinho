@@ -91,4 +91,20 @@ public class ContratoV301126SchemaTests(PostgresFixture postgres)
         await db.SaveChangesAsync(Ct);
         return student.Id;
     }
+
+    [Fact]
+    public async Task Migracao_do_tipo_de_missao_cria_coluna_nao_nula_com_padrao_answer()
+    {
+        await using var db = NewContext();
+        await db.Database.MigrateAsync(Ct);
+
+        Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Equal(
+            ["DailyQuests.Kind NO 'answer'::character varying"],
+            await QueryAsync(db, $"""
+                SELECT table_name || '.' || column_name || ' ' || is_nullable || ' ' || COALESCE(column_default, '') AS "Value"
+                  FROM information_schema.columns
+                 WHERE table_name = 'DailyQuests' AND column_name = 'Kind'
+                """));
+    }
 }
