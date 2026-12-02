@@ -67,12 +67,14 @@
         trocar.textContent = 'Trocar pela sugestão';
         trocar.addEventListener('click', () => executar(trocar, botao, true));
         span.append(trocar);
-        trocar.focus();
       } else {
         nota(d.message ?? d.errors?.[0] ?? 'Não foi possível pedir a sugestão agora. Tente mais tarde.', true);
       }
-      resultado.focus();
-      if (status) status.textContent = resultado.textContent;
+      // Só #ia-resultado anuncia o resultado (role="status"); o aviso de "sugerindo" é limpo para não duplicar.
+      if (status) status.textContent = '';
+      // No Confirm o foco vai para o botão "Trocar pela sugestão"; nos outros, para o resultado (tabindex para poder receber foco).
+      if (d.state === 'Confirm') resultado.querySelector('button')?.focus();
+      else { resultado.tabIndex = -1; resultado.focus(); }
       return true;
     } catch (_) {
       return false;

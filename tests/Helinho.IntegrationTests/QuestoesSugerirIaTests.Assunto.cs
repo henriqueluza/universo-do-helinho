@@ -56,6 +56,19 @@ public partial class QuestoesSugerirIaTests
     }
 
     [Fact]
+    public async Task O_script_garante_foco_no_resultado_e_no_Confirm_deixa_o_foco_no_botao()
+    {
+        var factory = await StartAsync();
+        using var client = factory.CreateClientAs(RoleNames.Admin);
+
+        var script = await client.GetStringAsync("/js/sugerir-ia.js", Ct);
+
+        Assert.Contains("resultado.tabIndex = -1; resultado.focus()", script, StringComparison.Ordinal);
+        Assert.Contains("if (d.state === 'Confirm') resultado.querySelector('button')?.focus();", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("status.textContent = resultado.textContent", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Sugerir_com_assunto_grava_o_assunto_saneado_no_pedido_e_o_campo_volta_preenchido()
     {
         var factory = await StartAsync(draft: Draft("Qual é a pergunta sugerida sobre reciclagem no teste?"));
@@ -73,19 +86,38 @@ public partial class QuestoesSugerirIaTests
     [Theory]
     [InlineData("contato@example.com")]
     [InlineData("123456")]
-    public async Task Assunto_com_cara_de_contato_ou_documento_e_recusado_sem_chamar_a_IA_nem_gastar_cota(string subject)
+    [InlineData("tema muito longo")]
+    public async Task Assunto_recusado_falha_sem_chamar_a_IA_sem_gastar_cota_e_sem_ecoar_o_texto(string subject)
     {
+        if (subject == "tema muito longo") subject = new string('a', AiGenerationJob.SubjectMax + 1);
         var factory = await StartAsync(draft: Draft("Qual é a pergunta que não deve ser pedida com assunto ruim?"));
         using var client = factory.CreateClientAs(RoleNames.Admin);
         var form = Form();
         form["Subject"] = subject;
+        var jobsBefore = await CountJobsAsync(factory);
 
         var (status, raw, html) = await PostAsync(client, Sugerir, form);
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(0, shared.Generator.Calls);
         Assert.DoesNotContain("ai-flag", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("class=\"note\"><svg aria-hidden=\"true\"><use href=\"#i-alert\"/></svg><span>" + subject, raw, StringComparison.Ordinal);
+        Assert.Contains("O que você escreveu continua aqui.", html, StringComparison.Ordinal); // estado Failed com a mensagem
+        Assert.Equal(1, Occurrences(html, subject)); // só no value do campo; a mensagem não o repete
+        Assert.Equal(jobsBefore, await CountJobsAsync(factory)); // recusa não gasta cota
+        _ = raw;
+    }
+
+    private static async Task<int> CountJobsAsync(HelinhoWebFactory factory)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().AiGenerationJobs.AsNoTracking().CountAsync(Ct);
+    }
+
+    private static int Occurrences(string text, string part)
+    {
+        var count = 0;
+        for (var i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal)) count++;
+        return count;
     }
 
     [Fact]

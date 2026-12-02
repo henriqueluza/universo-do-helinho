@@ -121,7 +121,7 @@
                 <div class="field">
                     <label for="Subject">Assunto (opcional)</label>
                     <input class="input" id="Subject" name="Subject" value="@Model.Subject" maxlength="@Helinho.Domain.Entities.AiGenerationJob.SubjectMax" autocomplete="off" aria-describedby="Subject-ajuda" />
-                    <small id="Subject-ajuda">Ex.: reciclagem, Olimpíadas. Só o assunto vai à IA, nunca dado de aluno. Até @Helinho.Domain.Entities.AiGenerationJob.SubjectMax caracteres.</small>
+                    <small id="Subject-ajuda">Ex.: reciclagem, Olimpíadas. Só o assunto vai à IA. Não escreva nomes de pessoas, e-mail, telefone ou documento. Até @Helinho.Domain.Entities.AiGenerationJob.SubjectMax caracteres.</small>
                 </div>
                 @* Resultado do "Sugerir": o foco vai para cá depois que a página recarrega, e o leitor de tela lê o que mudou. Texto da IA só pela codificação do Razor. *@
                 <div class="ai-result" id="ia-resultado" role="status" aria-live="polite" tabindex="@(Model.AiState != AiState.None ? "-1" : null)" autofocus="@(Model.AiState != AiState.None ? "autofocus" : null)">
