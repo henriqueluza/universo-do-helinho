@@ -3,7 +3,12 @@ using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Fakes;
 using Helinho.Infrastructure.Persistence;
+using Helinho.Application.Abstractions;
+using Helinho.Web.Composition;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Helinho.IntegrationTests;
@@ -60,5 +65,50 @@ public class AiRetentionTests(PostgresFixture postgres)
         Assert.Equal(("Enunciado?", null), (pending.Statement, pending.ContentPurgedAt)); // pendente nunca é apagada
         Assert.Null((await read.AiGenerationJobs.AsNoTracking().SingleAsync(j => j.Id == oldJob.Id, Ct)).Subject);
         Assert.Equal("planetas", (await read.AiGenerationJobs.AsNoTracking().SingleAsync(j => j.Id == newJob.Id, Ct)).Subject);
+    }
+
+    private sealed class NoopProcessor : IJobProcessor
+    {
+        public Task<JobBatchResult> ProcessBatchAsync(JobLane lane, CancellationToken stopping, CancellationToken abort) => Task.FromResult(new JobBatchResult(0, null));
+
+        public Task<int> PurgeFinishedAsync(TimeSpan retention, int batchSize, CancellationToken cancellationToken) => Task.FromResult(0);
+    }
+
+    [Fact]
+    public async Task Laco_de_limpeza_do_trabalhador_roda_a_purga_da_IA_sem_nenhum_tratador_de_IA_registrado()
+    {
+        await using (var seed = NewContext())
+        {
+            await seed.Database.MigrateAsync(Ct);
+            var job = Job(40, "dinossauros");
+            seed.AiGenerationJobs.Add(job);
+            var discarded = Suggestion(job.Id, 0);
+            discarded.Discard(User, Now.AddDays(-31));
+            seed.AiQuestionSuggestions.Add(discarded);
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        var services = new ServiceCollection();
+        services.AddScoped<IAppDbContext>(_ => NewContext()); // só o banco: a IA (tratadores, chave) não existe aqui
+        using var worker = new JobWorker(
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), new NoopProcessor(),
+            Options.Create(new FilaOptions()), new ManualTime(Now), NullLogger<JobWorker>.Instance);
+
+        await worker.StartAsync(Ct);
+        try
+        {
+            await using var read = NewContext();
+            for (var i = 0; i < 100 && await read.AiGenerationJobs.AsNoTracking().AnyAsync(j => j.Subject != null, Ct); i++)
+            {
+                await Task.Delay(100, Ct);
+            }
+
+            Assert.False(await read.AiGenerationJobs.AsNoTracking().AnyAsync(j => j.Subject != null, Ct));
+            Assert.Equal("", (await read.AiQuestionSuggestions.AsNoTracking().SingleAsync(Ct)).Statement);
+        }
+        finally
+        {
+            await worker.StopAsync(Ct);
+        }
     }
 }

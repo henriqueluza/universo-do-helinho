@@ -236,7 +236,7 @@ O runbook descreve o que **vale hoje**. Para não prometer o que o código não 
 | **Casos de uso** (`RequestAiDrafts`, tratador na fila, aprovar, descartar, editar, "Sugerir") | **Na `main`:** pedir em lote, tratador na fila e leitura do pedido (Issues #258, #259 e #275; PR #349). **Em entrega:** revisão e sugestão avulsa (Issues #260 e #261; PR #351 aberto) e as Issues #287, #295, #298, #299 e #301 | Sem tela, nada chama os casos de uso: as cotas da seção 5 só passam a valer quando a tela pedir |
 | **Fila** (`QueueJobs`) e trabalhador (ADR-0003, #223 e #228) | **Na `main`:** tabela, porta, contratos, processador e limites (#304, #310, #311, #314, #316, #321, #325) e o `BackgroundService` (Issue #228, PR #331) | — |
 | **Telas `/questoes/ia`**, selo "IA", filtro de origem, botão "Gerar com IA", filtro 404 com `Off` | **Em entrega** (Issues #286, #288, #289, #294 e #300, abertas) | A conferência de ponta a ponta ([4.2](#42-quando-a-ui-entrar-a-completar)) e a mensagem de cada motivo na tela serão escritas quando a UI entrar |
-| Purga das sugestões descartadas (30 dias) e retenção do "assunto" (IA-2) | Não existe, sem Issue aberta | Sem prazo de apagamento hoje |
+| Purga das sugestões descartadas (30 dias) e retenção do "assunto" (IA-2) | Existe (#337): `AiRetention` no laço diário do `JobWorker`, também com a IA desligada | 30 dias após a decisão (texto descartado) e após o pedido (assunto) |
 
 **Quando a UI entrar, este runbook deve ser atualizado** em: 4.2 (roteiro de verificação com cliques), a tabela de motivos (texto exato das mensagens e onde ver a linha da fila) e a seção 5 (onde ver a cota restante e o uso por pedido).
 
