@@ -13,8 +13,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Helinho.IntegrationTests;
 
 /// <summary>
-/// #184: duas contas com o mesmo e-mail normalizado. O índice <c>EmailIndex</c> não é único e o Identity roda com
-/// <c>RequireUniqueEmail = false</c>, então a duplicata pode existir no banco. Contas sintéticas.
+/// #184: duas contas com o mesmo e-mail normalizado. Desde a #274 o banco recusa a duplicata (<see cref="EmailUnicoTests"/>);
+/// a defesa em código continua, e esta classe a exercita num banco como era antes da #274, com o <c>EmailIndex</c> não
+/// único. Contas sintéticas.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class EmailRepetidoTests(PostgresFixture postgres, EmailRepetidoTests.Host shared) : IClassFixture<EmailRepetidoTests.Host>
@@ -34,10 +35,21 @@ public class EmailRepetidoTests(PostgresFixture postgres, EmailRepetidoTests.Hos
             {
                 var factory = new HelinhoWebFactory(postgres);
                 await factory.EnsureDatabaseAsync();
+                await ComoAntesDaMigracaoDoIndiceUnicoAsync(factory);
                 _factory = factory;
             }
 
             return _factory;
+        }
+
+        /// <summary>Banco próprio do host: volta o <c>EmailIndex</c> ao formato anterior à #274, para a duplicata poder existir.</summary>
+        private static async Task ComoAntesDaMigracaoDoIndiceUnicoAsync(HelinhoWebFactory factory)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync("""
+                DROP INDEX "EmailIndex";
+                CREATE INDEX "EmailIndex" ON "AspNetUsers" ("NormalizedEmail");
+                """);
         }
 
         public ValueTask DisposeAsync() => _factory?.DisposeAsync() ?? ValueTask.CompletedTask;
