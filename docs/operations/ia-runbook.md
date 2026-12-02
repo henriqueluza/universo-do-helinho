@@ -1,26 +1,35 @@
 # Runbook — geração de rascunhos de questões por IA
 
 **Para quem:** Henrique, sozinho, no navegador e na própria máquina (macOS). **Escrito em:** 22/11/2026 (Issue #253).
-**Descreve:** o ADR-0004 (`docs/architecture/ADR-0004-ia-geracao-questoes.md`, aceito em 22/11/2026), o Terraform de `infra/railway/` da `main` (conferido em 25/11/2026, já com as variáveis de IA da Issue #229, PR #344) e o código do núcleo da IA, **todo já na `main`**: porta, opções, gerador desligado, gerador fake, prompt v1, analisador, validador, adaptador da Anthropic com repetição e registro (PRs #230, #254, #262, #264, #273, #282, #284, #296 e #302). Também já estão na `main` a migração e as regras do domínio (PR #345) e o pedido em lote, o tratador e a leitura do pedido (PR #349). Faltam, em entrega, a revisão das sugestões, a sugestão avulsa e as telas. Formato e terminal do Terraform: o mesmo do [runbook da Railway](railway-runbook.md) e do [runbook da Brevo](brevo-runbook.md).
+**Descreve:** o ADR-0004 (`docs/architecture/ADR-0004-ia-geracao-questoes.md`, aceito em 22/11/2026), o Terraform de `infra/railway/` da `main` (conferido em 25/11/2026, já com as variáveis de IA da Issue #229, PR #344) e o código do núcleo da IA, **todo já na `main`**: porta, opções, gerador desligado, gerador fake, prompt v1, analisador, validador, adaptador da Anthropic com repetição e registro (PRs #230, #254, #262, #264, #273, #282, #284, #296 e #302). Também já estão na `main` a migração e as regras do domínio (PR #345), o pedido em lote, o tratador e a leitura do pedido (PR #349), a revisão das sugestões e a sugestão avulsa (PR #351), as telas de `/questoes/ia` (PRs #352, #353, #355, #357 e #409), o campo Assunto no Sugerir (PR #417), a purga de 30 dias (PR #401), o limite de gasto como `ProviderUnavailable` (PR #390) e o provedor e a chave por ambiente no Terraform (PR #410). **Conferido contra a `main` em 02/12/2026 (Issue #375): não sobra pendência de código**; veja [O que só o Henrique faz](#o-que-só-o-henrique-faz). Formato e terminal do Terraform: o mesmo do [runbook da Railway](railway-runbook.md) e do [runbook da Brevo](brevo-runbook.md).
 
 > **Nada deste runbook foi executado.** Nenhum agente criou conta, chave ou limite de gasto, nem chamou a API da Anthropic, nem rodou `terraform plan` ou `apply`. Os passos do console da Anthropic **não foram conferidos na tela**: vêm do ADR-0004 (fontes lidas em 19/11/2026) e estão marcados **Confira**. O console muda; se a tela não bater com o texto, vale a tela.
 
 Só dados sintéticos fora da produção. Nenhum exemplo traz chave, e-mail ou domínio reais.
 
+## O que só o Henrique faz
+
+Decisões do ADR-0007 já valem: Claude Haiku, na conta da contratante, com limite de gasto de **US$ 10 por mês** (IA-4); a funcionalidade está pronta e `Ai__Provider` fica `Fake` na homologação e `Off` na produção até a chave existir (IA-7); o assunto e o texto descartado são apagados em 30 dias (IA-2).
+
+1. **Criar a conta e a chave da Anthropic** em nome da contratante, uma chave por ambiente. → [2.1](#21-criar-a-chave)
+2. **Definir o limite de gasto de US$ 10 por mês** no console, antes da primeira chamada. → [2.2](#22-limite-de-gasto)
+3. **Anotar o identificador do modelo** (Claude Haiku) no dia, para `Ai__Model`. → [2.3](#23-identificador-do-modelo)
+4. **Ligar pelo Terraform** (`ambientes.<nome>.ai_provider = "Anthropic"`, `TF_VAR_ai_api_key`, `plan` e `apply` são seus). → [3](#3-ligar-pelo-terraform)
+5. **Conferir** a subida e fazer o primeiro pedido de teste na tela. → [4](#4-conferir-que-funcionou)
+6. **Validar as regras de conteúdo do prompt com a equipe pedagógica (IA-5)** e a amostra de 100 questões, antes de abrir a produção a usuários.
+
 ## Resumo
 
-**O que existe hoje.** O gerador fake e o adaptador do Claude Haiku (Anthropic) estão escritos e testados com cliente falso, atrás de `Ai__Provider`. O Terraform da `main` já tem todas as variáveis `Ai__*` e as validações do ADR-0004 §14 (Issues #229 e #182, PR #344). A aplicação sobe com a IA `Off` (padrão do código), `Fake` ou `Anthropic`.
+**O que existe hoje.** O produto inteiro: o gerador fake, o adaptador do Claude Haiku (Anthropic, testado só com cliente falso, nunca com a API real), os casos de uso e as telas, atrás de `Ai__Provider`. O Terraform da `main` já tem todas as variáveis `Ai__*` e as validações do ADR-0004 §14 (Issues #229 e #182, PR #344). A aplicação sobe com a IA `Off` (padrão do código), `Fake` ou `Anthropic`.
 
-**O que falta.**
-1. **A chave da Anthropic e o aval da contratante** (ADR-0004 D8, o Marcos). Chegam depois. Hoje a homologação sobe em `Fake` (sugestões fictícias) e a produção em `Off`.
-2. **O resto do produto:** revisão das sugestões, sugestão avulsa e telas (a migração, o pedido em lote e o tratador na fila já estão na `main`). Ver [O que ainda não existe](#o-que-ainda-não-existe). Ligar `Anthropic` agora **não produz nenhuma questão**: não há tela que peça a geração.
+**O que falta (só configuração).** A chave da Anthropic e o aval da contratante (ADR-0004 D8, o Marcos). Hoje a homologação sobe em `Fake` (sugestões fictícias, com o aviso "Modo de demonstração" na tela) e a produção em `Off`. Ligar `Anthropic` é só configuração: as telas já pedem a geração. Ver [O que ainda não existe](#o-que-ainda-não-existe) (agora só o que não é código).
 
 **A ordem das ações, quando a chave chegar:**
 
 1. Conferir os [pré-requisitos](#1-antes-de-ligar-o-provedor-real) (aval da contratante, conta, privacidade).
 2. [Criar a chave e o limite de gasto](#2-console-da-anthropic-chave-limite-e-modelo) no console, e anotar o identificador exato do modelo no dia.
 3. [Ligar pelo Terraform](#3-ligar-pelo-terraform) (`variaveis_web` + `TF_VAR_ai_api_key`, `plan` e `apply` por você).
-4. [Conferir](#4-conferir-que-funcionou) a subida, o log e, quando a UI existir, um pedido de teste.
+4. [Conferir](#4-conferir-que-funcionou) a subida, o log e, um pedido de teste na tela.
 5. Operar: [cotas e custo](#5-cotas-e-custo), [desligar](#6-desligar-trocar-e-revogar-a-chave), avisos.
 
 ## Variável → onde pegar → onde colocar
@@ -81,11 +90,11 @@ O modelo vem **sempre** de `Ai__Model`; o código não tem nome de modelo.
 - **Exemplo de 22/11/2026:** `claude-haiku-5-5` (Claude Haiku 5.5, lançado em 07/10/2026, aposentadoria "não antes de 07/10/2027", ADR-0004 §6.1). Esse é um valor **datado**, não uma instrução.
 - **No dia de ligar:** abra a página de modelos da Anthropic (`https://platform.claude.com/docs/en/about-claude/models/overview`), confira o identificador exato do Haiku atual e use-o letra por letra.
 - **Nunca use apelido `latest`** nem identificador que termine em `latest`: o Terraform recusa no `plan`, e o modelo trocaria sozinho sob a aplicação. Modelos são aposentados; a troca é mudança de configuração, anotada.
-- O modelo que respondeu fica gravado em cada pedido (quando a tela existir), então dá para saber depois qual rodou.
+- O modelo que respondeu fica gravado em cada pedido (na tabela de pedidos), então dá para saber depois qual rodou.
 
 ## 3. Ligar pelo Terraform
 
-> **Conferido contra a `main` em 25/11/2026** (PR #344, Issues #229 e #182): as variáveis, as validações e a saída `provedor_ia` desta seção estão em `infra/railway/variables.tf` e `infra/railway/README.md`. Antes do `plan`, abra os dois; se divergirem deste texto, vale o código.
+> **Conferido contra a `main` em 02/12/2026** (PRs #344 e #410, Issues #229, #182 e #350): as variáveis, as validações e a saída `provedor_ia` desta seção estão em `infra/railway/variables.tf` e `infra/railway/README.md`. Antes do `plan`, abra os dois; se divergirem deste texto, vale o código.
 
 Terminal do Terraform, na raiz do repositório, como no [runbook da Railway, 4.3](railway-runbook.md#43-exportar-os-segredos-sem-deixá-los-no-histórico). **Você** roda `plan` e `apply`; nenhum agente roda.
 
@@ -93,10 +102,15 @@ Terminal do Terraform, na raiz do repositório, como no [runbook da Railway, 4.3
 
    ```hcl
    variaveis_web = {
-     Ai__Provider = "Anthropic"
-     Ai__Model    = "claude-haiku-5-5" # exemplo de 22/11/2026; confira o identificador no dia
+     Ai__Model = "claude-haiku-5-5" # exemplo de 22/11/2026; confira o identificador no dia
+   }
+
+   ambientes = {
+     homologacao = { ai_provider = "Anthropic" } # o provedor vale só para este ambiente (PR #410)
    }
    ```
+
+   Mantenha os outros campos que o seu bloco `ambientes` já tem (por exemplo `seed_enabled`).
 
    Se o bloco já tem outras chaves (e-mail, por exemplo), acrescente estas duas sem apagar as outras.
 
@@ -112,24 +126,32 @@ Terminal do Terraform, na raiz do repositório, como no [runbook da Railway, 4.3
 4. `terraform apply`. **O `apply` reimplanta o serviço `helinho-web`.** Depois, backup cifrado do estado ([5.7 do runbook da Railway](railway-runbook.md#57-backup-cifrado-do-estado)).
 5. `terraform output ambientes`.
 
-**Atenção: o valor explícito de `Ai__Provider` em `variaveis_web` vale para todos os ambientes do mesmo estado.** Escrever `Anthropic` liga a IA real na homologação **e na produção**. Hoje só existe `homologacao`; quando a produção entrar, decida isso antes (ADR-0004 D9: produção em `Off` até a chave e o aval).
+**Atenção: o provedor é por ambiente.** `ambientes.<nome>.ai_provider` vale só para aquele ambiente, e o `plan` recusa `Anthropic` em `producao` por `variaveis_web`: lá a IA paga só liga com `ambientes.producao.ai_provider = "Anthropic"` (ADR-0004 D9: produção em `Off` até a chave e o aval).
 
-A chave pode ficar exportada no terminal enquanto ele estiver aberto; com `Off` ou `Fake` ela é enviada à Railway e ignorada pela aplicação.
+A chave pode ficar exportada no terminal enquanto ele estiver aberto; com `Off` ou `Fake` o Terraform não a envia à Railway (PR #410).
 
 ## 4. Conferir que funcionou
 
-### 4.1 Hoje (só o núcleo existe)
+### 4.1 A subida
 
 1. `terraform output ambientes`: `provedor_ia = "Anthropic"`, e `Ai__ApiKey` e `Ai__Model` na lista de variáveis do web. **A chave não aparece na saída**, só o nome da variável.
 2. Painel da Railway → `helinho-web` → aba **Deployments**: o deploy novo fica ativo. Se a aplicação **não sobe**, abra os **Deploy Logs**: a mensagem de configuração começa pelo nome da variável (`Ai:ApiKey`, `Ai:Model`, `Ai:Provider`, `Ai:TimeoutSeconds`, `Ai:DailyQuotaPerAdmin`, `Ai:DailyGlobalLimit`) e **nunca traz o valor**. Corrija a variável e rode `apply` de novo.
 3. `/health/ready` responde 200.
 4. Não deve existir a linha de aviso `Ai:Provider=Anthropic ignorado em Development: a geração usa o Fake.` Ela só aparece em `Development`, nunca num ambiente publicado; se aparecer, o ambiente está em `Development` e **não está chamando o provedor**.
 
-Com isso você sabe que a configuração foi aceita. **Ainda não dá para fazer uma geração de verdade** (não há tela nem caso de uso). A primeira chamada real acontece quando a UI entrar.
+Com isso você sabe que a configuração foi aceita. A primeira chamada real é o teste do [4.2](#42-pedido-de-teste-na-tela).
 
-### 4.2 Quando a UI entrar (a completar)
+### 4.2 Pedido de teste na tela
 
-Esta parte será escrita quando as telas de `/questoes/ia` existirem (ADR-0004 §15). O roteiro previsto: com um administrador de teste, pedir **5** questões de um tipo e faixa, sem assunto; ver o estado "gerando" virar cartões de revisão; conferir que nenhuma sugestão aparece no jogo sem aprovação; conferir no log a linha de conclusão ([4.4](#44-o-que-olhar-no-log)); conferir no console da Anthropic que o gasto subiu poucos centavos.
+Com um administrador de teste, em **Questões → Gerar com IA** (`/Questoes/Ia`):
+
+1. Em **Pedir sugestões**, escolha tipo e faixa, **5** questões, sem assunto, e clique em **Gerar sugestões**. Com `Fake` aparece o aviso "Modo de demonstração: sugestões fictícias."; com `Anthropic` ele **não** deve aparecer.
+2. O pedido aparece na lista e a página acompanha o andamento sozinha (PR #409). Ao terminar, abra o pedido: cada sugestão vira um cartão para **revisar**, com o aviso de que o texto veio de uma IA e deve ser conferido.
+3. Aprove uma, descarte outra, edite uma terceira. Em **Questões**, a aprovada tem o selo "IA" (e "· editada" se foi alterada), e nenhuma sugestão aparece no jogo sem aprovação.
+4. No criador de questões, **Sugerir com IA** (com o campo Assunto) devolve uma sugestão avulsa.
+5. Confira no log a linha de conclusão ([4.4](#44-o-que-olhar-no-log)) e, no console da Anthropic, que o gasto subiu poucos centavos.
+
+**Cota.** Ao passar da cota, a tela diz de quem é o limite (seu ou de toda a equipe), quanto sobra e a que horas o saldo volta.
 
 ### 4.3 O que cada motivo de falha significa
 
@@ -143,9 +165,9 @@ O adaptador classifica toda falha num motivo fechado (`QuestionDraftFailure`, j�
 | `Refused` | O modelo recusou (`stop_reason = refusal`). A chamada é cobrada. Repetir a mesma requisição costuma recusar de novo | Tentar outro assunto. Recusa frequente sem assunto estranho: avisar o desenvolvedor |
 | `InvalidOutput` | Saída cortada (`max_tokens`), fora do formato ou fora das regras | Pedir de novo; se for frequente, avisar o desenvolvedor (ajuste de prompt ou de tamanho) |
 | `Misconfigured` | 401, 403, 404 e **qualquer outro 4xx (400 sem limite de gasto, 413, 422)**: chave inválida, revogada ou sem permissão, modelo inexistente ou aposentado, pedido malformado | Ver [diagnóstico](#diagnóstico-de-misconfigured). Pedir de novo **não adianta** |
-| `Disabled` | `Ai__Provider` é `Off` ou vazio | É o esperado com a IA desligada; as telas devem dar 404 (quando existirem) |
+| `Disabled` | `Ai__Provider` é `Off` ou vazio | É o esperado com a IA desligada; as telas de `/questoes/ia` dão 404 e o botão "Gerar com IA" não aparece |
 
-A tela mostra mensagens amigáveis por motivo (ADR-0004 §15). O motivo exato só está no log e na linha da fila.
+A tela mostra uma mensagem amigável por motivo (`IaTexto.Failure`): `Timeout` → "A IA demorou demais. Tente de novo."; `RateLimited` e `ProviderUnavailable` → "A IA está indisponível agora. Tente de novo em alguns minutos."; `Refused` → "A IA não gerou sugestões para este assunto. Tente outro assunto."; `InvalidOutput` → "As sugestões vieram com problema e foram descartadas. Tente de novo."; `Misconfigured` → "A IA não está configurada. Avise o responsável técnico."; pedido que não terminou a tempo → "O pedido não terminou a tempo. Tente de novo." O motivo exato só está no log e na linha da fila.
 
 #### Diagnóstico de `Misconfigured`
 
@@ -222,23 +244,23 @@ Com `Off`, os botões e avisos de IA somem, as rotas de IA respondem 404 (quando
 
 ## O que ainda não existe
 
-O runbook descreve o que **vale hoje**. Para não prometer o que o código não faz, esta é a lista do que **falta** (ADR-0004 §19; os números são as Issues do plano, quando existirem):
+Conferido contra a `main` em 02/12/2026 (Issue #375). **Não sobra peça de código pendente**; a tabela é o rastro do que entrou e em qual PR (ADR-0004 §19):
 
-| Peça | Estado em 25/11/2026 | Efeito no runbook |
+| Peça | Estado em 02/12/2026 | Efeito no runbook |
 |---|---|---|
 | Porta, opções `Ai__*`, gerador desligado, gerador `Fake` e prompt v1 (#224, #227, #231, #232) | Na `main` | Valem no próximo deploy |
 | Analisador e validador da saída (#236, #246; PRs #273 e #282) | **Na `main`** | — |
-| Adaptador da Anthropic, repetição e registro na porta (#249, #251, #250; PRs #284, #296 e #302) | **Na `main`**; **nunca falaram com a API real** | A primeira chamada real é o teste de fumaça deste runbook, quando a UI existir |
+| Adaptador da Anthropic, repetição e registro na porta (#249, #251, #250; PRs #284, #296 e #302) | **Na `main`**; **nunca falaram com a API real** | A primeira chamada real é o teste de fumaça deste runbook ([4.2](#42-pedido-de-teste-na-tela)) |
 | Variáveis `Ai__*` no Terraform (Issue #229, PR #344) | **Na `main`** | — |
 | `Ai__Provider=Off` sem chave no Terraform (Issue #182, PR #344) | **Na `main`** | — |
-| Ajuste do limite de gasto para `ProviderUnavailable` (Issue #256) | **Neste PR** | O 400 do console é reconhecido pelo texto da mensagem (item 1 de "Diferenças") |
+| Ajuste do limite de gasto para `ProviderUnavailable` (Issue #256) | **Na `main`** (PR #390) | O 400 do console é reconhecido pelo texto da mensagem (item 1 de "Diferenças") |
 | **Migração** (`AiGenerationJobs`, `AiQuestionSuggestions`, proveniência em `Question`) e regras do domínio (Issues #257 e #263) | **Na `main`** (PR #345) | — |
-| **Casos de uso** (`RequestAiDrafts`, tratador na fila, aprovar, descartar, editar, "Sugerir") | **Na `main`:** pedir em lote, tratador na fila e leitura do pedido (Issues #258, #259 e #275; PR #349). **Em entrega:** revisão e sugestão avulsa (Issues #260 e #261; PR #351 aberto) e as Issues #287, #295, #298, #299 e #301 | Sem tela, nada chama os casos de uso: as cotas da seção 5 só passam a valer quando a tela pedir |
+| **Casos de uso** (`RequestAiDrafts`, tratador na fila, aprovar, descartar, editar, "Sugerir") | **Na `main`:** pedir em lote, tratador e leitura do pedido (Issues #258, #259 e #275; PR #349); revisão e sugestão avulsa (Issues #260 e #261; PR #351); assunto e resposta JSON no Sugerir (Issue #341; PR #417) | As cotas da seção 5 valem a cada pedido feito na tela |
 | **Fila** (`QueueJobs`) e trabalhador (ADR-0003, #223 e #228) | **Na `main`:** tabela, porta, contratos, processador e limites (#304, #310, #311, #314, #316, #321, #325) e o `BackgroundService` (Issue #228, PR #331) | — |
-| **Telas `/questoes/ia`**, selo "IA", filtro de origem, botão "Gerar com IA", filtro 404 com `Off` | **Em entrega** (Issues #286, #288, #289, #294 e #300, abertas) | A conferência de ponta a ponta ([4.2](#42-quando-a-ui-entrar-a-completar)) e a mensagem de cada motivo na tela serão escritas quando a UI entrar |
+| **Telas `/questoes/ia`**, selo "IA", filtro de origem, botão "Gerar com IA", 404 com `Off` | **Na `main`** (Issues #286, #288, #289, #294, #295, #297, #298, #299, #300 e #340; PRs #352, #353, #355, #357 e #409) | A conferência de ponta a ponta está em [4.2](#42-pedido-de-teste-na-tela) |
 | Purga das sugestões descartadas (30 dias) e retenção do "assunto" (IA-2) | Existe (#337): `AiRetention` no laço diário do `JobWorker`, também com a IA desligada | 30 dias após a decisão (texto descartado) e após o pedido (assunto) |
 
-**Quando a UI entrar, este runbook deve ser atualizado** em: 4.2 (roteiro de verificação com cliques), a tabela de motivos (texto exato das mensagens e onde ver a linha da fila) e a seção 5 (onde ver a cota restante e o uso por pedido).
+**Ainda não escrito:** a seção 5 não diz em que tela se vê o uso por pedido; hoje a tela só informa a cota ao estourá-la. O custo real continua sendo o do console da Anthropic.
 
 ## Diferenças entre o ADR-0004, o Terraform e o código (22/11/2026)
 

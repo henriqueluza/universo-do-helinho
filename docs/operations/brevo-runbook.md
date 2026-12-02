@@ -1,23 +1,36 @@
 # Runbook — envio real de e-mails com a Brevo
 
 **Para quem:** Henrique, sozinho, no navegador e na própria máquina (macOS). **Escrito em:** 19/11/2026 (Issue #206). **Revisto em:** 22/11/2026, depois do aceite do ADR-0003.
-**Descreve:** o ADR-0003 (`docs/architecture/ADR-0003-emails-brevo.md`, PR #185, **aceito pelo Henrique em 22/11/2026**, decisões D1 a D18; lido no commit `589d9ff`), o Terraform de `infra/railway/` (PRs #100, #322, #330, #333 e #344, já na `main`) e o [runbook da Railway](railway-runbook.md). Parte do código que envia e-mail (tratador e fluxos) ainda não chegou à `main`, sem data; veja [Antes de começar](#antes-de-começar).
+**Descreve:** o ADR-0003 (`docs/architecture/ADR-0003-emails-brevo.md`, PR #185, **aceito pelo Henrique em 22/11/2026**, decisões D1 a D18; lido no commit `589d9ff`), as decisões M1 a M14 fechadas no ADR-0007 (01/12/2026), o Terraform de `infra/railway/` (PRs #100, #322, #330, #333, #344 e #410, já na `main`) e o [runbook da Railway](railway-runbook.md). **Todo o código que envia e-mail está na `main`** (tratador, fluxos e webhook); conferido contra a `main` em 02/12/2026 (Issue #375). Não sobra pendência de código: só a configuração na Brevo e o `apply`, que são seus; veja [O que só o Henrique faz](#o-que-só-o-henrique-faz) e [Antes de começar](#antes-de-começar).
 
 > **Nada deste runbook foi executado.** Nenhum agente criou conta, domínio, remetente ou chave, nem chamou a API da Brevo. Os passos de painel foram conferidos na documentação da Brevo e da Railway em 19/11/2026 (seção [Fontes](#fontes); as marcas `[F1]`, `[F2]`… apontam para ela). O painel da Brevo é em inglês e muda com frequência: se a tela não bater com o texto, vale a tela. Onde a documentação não confirma um nome ou um comportamento, o passo traz **Confira:**; o índice está em [Fatos não confirmados](#fatos-não-confirmados-e-onde-cada-um-é-tratado).
 
 Só dados sintéticos em homologação. A única exceção deste runbook é o seu próprio e-mail, no teste de fumaça.
 
+## O que só o Henrique faz
+
+Todo o código está na `main`. Só falta o que depende de conta, DNS e chave, nesta ordem (as decisões M1 a M14 do ADR-0007 já valem):
+
+1. **Conta e plano:** entrar na conta Brevo da contratante; plano gratuito na homologação (M9) e plano pago (Starter) antes da primeira carga real de alunos (M14, compra sua). Rastreamento anônimo ligado, prévias desligadas e **retenção de 1 mês** nos registros (M8). → [Passo 1](#passo-1--conta-e-plano)
+2. **Domínio e remetente:** autenticar o domínio institucional com quem administra o DNS; criar o remetente "não responda" no domínio da FUNDHAS, com o nome "Universo do Helinho · FUNDHAS" (M4 e M5). Valores reais só no painel da Brevo, nunca no repositório. → [Passo 2](#passo-2--autenticar-o-domínio-institucional) e [Passo 3](#passo-3--criar-o-remetente)
+3. **Chave de API v3** no gerenciador de senhas. → [Passo 4](#passo-4--chave-de-api-v3)
+4. **Medição do link**, obrigatória antes de ligar (D17). → [Passo 4b](#passo-4b--envio-de-medição-do-link)
+5. **Preencher o contato do rodapé** (M10: nome "FUNDHAS" e o canal de contato, que é configuração) e `Email__Provider = "Brevo"`, remetente e `Email__DailyLimit` no `terraform.tfvars`; `plan` e `apply` são seus. → [Passo 5](#passo-5--variáveis-na-railway-pelo-terraform)
+6. **Webhook (opcional):** segredo e quatro eventos na Brevo. → [Passo 6](#passo-6--webhook-transacional-opcional)
+7. **Teste de fumaça** com o seu e-mail. → [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta)
+8. **Contrato de tratamento de dados com a Brevo (M12)** antes de qualquer dado real; até lá, só dado sintético.
+
 ## O caminho feliz em 10 linhas
 
-1. **Pré-requisitos:** ADR-0003 aceito em 22/11/2026; homologação no ar pelo runbook da Railway, com o domínio próprio do painel; adaptador, modelos, tokens, página de definir senha, a fila (tabela, porta e processador) e o trabalhador da fila (Issue #228) já na `main`; faltam, em entrega, o tratador de e-mail e os fluxos (convite, redefinição e acesso do aluno). Sem eles, ligar a Brevo não envia nada. → [Antes de começar](#antes-de-começar)
+1. **Pré-requisitos:** ADR-0003 aceito em 22/11/2026; homologação no ar pelo runbook da Railway, com o domínio próprio do painel. O código está todo na `main`: adaptador, modelos, tokens, página de definir senha, fila e trabalhador, tratador de e-mail, convite, redefinição, acesso do aluno e webhook. → [Antes de começar](#antes-de-começar)
 2. **Conta e plano:** entrar na conta Brevo da contratante; o plano gratuito envia **300 e-mails por dia**; antes de qualquer envio, ligar o rastreamento anônimo, desligar as prévias e pôr a retenção em 1 mês. → [Passo 1](#passo-1--conta-e-plano)
 3. **Domínio:** **Settings → Senders, Domains, IPs → Domains → Add a domain**; mandar os registros (código da Brevo, DKIM e DMARC) a quem administra o DNS da FUNDHAS; conferir com `dig`; concluir a autenticação. → [Passo 2](#passo-2--autenticar-o-domínio-institucional)
 4. **Remetente:** **Settings → Senders, Domains, IPs → Senders → Add a sender**. → [Passo 3](#passo-3--criar-o-remetente)
 5. **Chave de API v3:** **Settings → SMTP & API → API Keys & MCP → Generate API key**, acesso restrito, validade de 1 ano, direto para o gerenciador de senhas; desligar o bloqueio de IP desconhecido. Não é a chave SMTP. → [Passo 4](#passo-4--chave-de-api-v3)
 6. **Medição do link: obrigatória antes de ligar a Brevo.** Um envio de teste por `curl` para o seu e-mail, com link de exemplo; anotar se o link chega reescrito, para qual domínio, se a URL chega inteira e o que fica nos registros. É a condição 1 da D17. **Sem o resultado registrado, não faça a linha 7.** → [Passo 4b](#passo-4b--envio-de-medição-do-link)
 7. **Terraform, só com a linha 6 feita:** `variaveis_web` no `terraform.tfvars` (`Email__Provider = "Brevo"`, remetente e nome; `App__PublicBaseUrl` vem do `dominio_proprio`), `read -rs TF_VAR_brevo_api_key`, `plan` (1 mudança) e `apply`, que reimplanta o `helinho-web`; backup cifrado do estado; deploy verde e `/health/ready` 200. → [Passo 5](#passo-5--variáveis-na-railway-pelo-terraform)
-8. **Webhook (opcional):** segredo no cabeçalho próprio `X-Helinho-Webhook-Secret`, quatro eventos; só depois da Issue do webhook (#265). A variável `brevo_webhook_secret` já existe no Terraform (Issue #229, PR #333). → [Passo 6](#passo-6--webhook-transacional-opcional)
-9. **Teste de fumaça, só depois que os fluxos existirem:** administrador de teste com o seu e-mail, convite, senha, login, redefinição, sempre a partir do e-mail recebido; conferir a fila e **Transactional → Logs**. → [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta)
+8. **Webhook (opcional):** segredo no cabeçalho próprio `X-Helinho-Webhook-Secret`, quatro eventos. A rota e a variável `brevo_webhook_secret` já existem (PRs #354 e #333). Com ele, a lista de administradores e a ficha do aluno mostram "e-mail não entregue" (PR #403). → [Passo 6](#passo-6--webhook-transacional-opcional)
+9. **Teste de fumaça:** administrador de teste com o seu e-mail, convite, senha, login, redefinição, sempre a partir do e-mail recebido; conferir a fila e **Transactional → Logs**. Os fluxos já existem. → [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta)
 10. **Emergência:** `Email__Provider = "Fake"` e novo `apply`. **Chave vazou:** apague-a na Brevo primeiro, depois troque na Railway. → [Operação](#operação) e [Passo 8](#passo-8--rotação-da-chave-e-vazamento)
 
 ## Variável → onde pegar → onde colocar
@@ -43,17 +56,17 @@ Só dados sintéticos em homologação. A única exceção deste runbook é o se
 | ADR-0003 aceito | **Cumprido:** aceito pelo Henrique em 22/11/2026, decisões D1 a D18 (ADR-0003 §16). Na `main` (PR #185) | — |
 | Terraform de `infra/railway/` e homologação no ar | **Na `main`** (PRs #100, #322, #323 e #330); [runbook da Railway](railway-runbook.md), passos 1 a 7 | Não há onde pôr as variáveis |
 | Domínio próprio do painel | `ambientes.homologacao.dominio_proprio` (Issue #220; **na `main`**, PR #330); passo a passo em `docs/operations/railway-dominio.md` | `App__PublicBaseUrl` não é enviada, e os links dos e-mails não têm para onde apontar |
-| Variáveis de e-mail no Terraform: `Email__DailyLimit`, `brevo_webhook_secret` e validações de remetente e de URL com `Brevo` | **Na `main`** (Issue #229, PR #333). Falta o `apply` do Henrique | Até o `apply`: sem teto diário do nosso lado. `Email__DailyLimit` e `Brevo__WebhookSecret` ainda não são lidas pela aplicação (tratador de e-mail e Issue #265) |
+| Variáveis de e-mail no Terraform: `Email__DailyLimit`, `brevo_webhook_secret` e validações de remetente e de URL com `Brevo` | **Na `main`** (Issue #229, PR #333); `Brevo__ApiKey` só vai ao ambiente com `Email__Provider = "Brevo"` (Issue #350, PR #410). Falta o `apply` do Henrique | A aplicação já lê as duas (`Email__DailyLimit` no tratador, PR #346; `Brevo__WebhookSecret` no webhook, PR #354). Até o `apply`: sem teto diário do nosso lado e webhook desligado |
 | Adaptador `BrevoEmailSender`, opções validadas na subida, registro `Fake`/`Brevo` | **Na `main`** (Issues #204 e #209; PRs #210 e #211) | — |
 | Renderizador, layout e modelos dos e-mails | **Na `main`** (Issues #205 e #207; PR #212); caixa de saída de desenvolvimento no PR #283 | — |
 | Chaves do Data Protection no PostgreSQL | **Na `main`** (PR #120; D4 aceita em 22/11/2026) | — |
 | Fila (`QueueJobs`) | **Na `main`:** tabela (#304), porta (#310), contratos do tratador (#311), processador (#316), limites (#321, #325) e o trabalhador em segundo plano (`BackgroundService`; Issue #228, PR #331) | Nada é enviado: todo e-mail passa pela fila |
-| Tratador de e-mail da fila | **Em entrega** (Issues #270, #271 e #272; PR #346 aberto; ADR-0003 §18, item 8b) | A fila enche e ninguém envia |
+| Tratador de e-mail da fila | **Na `main`** (Issues #270, #271 e #272; PR #346; ADR-0003 §18, item 8b): registro em DI e teto diário `Email__DailyLimit` | — |
 | Provedores de token e página `/conta/definir-senha` | **Na `main`** (Issues #239 e #240; PRs #244 e #252). Implementados antes da medição, por decisão do Henrique em 22/11/2026; quem espera a medição é a ligação da Brevo ([Passo 4b](#passo-4b--envio-de-medição-do-link)) | — |
-| Convite de administrador, redefinição de senha, acesso do aluno | **Em entrega** (Issues abertas: convite #266, #268 e #285; redefinição #278, #279 e #280; acesso do aluno #267). O defeito #184, de que a redefinição dependia, já está corrigido (PR #276) | Nenhuma tela dispara e-mail; o [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta) não pode ser feito |
-| Rota `POST /webhooks/brevo` | **Feito no código:** Issues #277 e #265 (item 12). A rota só existe com `Brevo__WebhookSecret` configurado | Sem o segredo configurado, a rota responde 404 e o [Passo 6](#passo-6--webhook-transacional-opcional) não tem efeito |
+| Convite de administrador, redefinição de senha, acesso do aluno | **Na `main`:** convite (#266, #268, #285; PRs #361 e #359), redefinição e aviso de senha alterada (#278, #279, #280; PR #360), acesso do aluno enviado ao responsável (#267; PR #356) e a costura ponta a ponta (#291, #292, #293; PR #359). O defeito #184 foi corrigido (PR #276) | — |
+| Rota `POST /webhooks/brevo` | **Na `main`:** Issues #277 e #265 (PR #354); "e-mail não entregue" na lista de administradores e na ficha do aluno (Issue #290, PR #403). A rota só existe com `Brevo__WebhookSecret` configurado | Sem o segredo configurado, a rota responde 404 e o [Passo 6](#passo-6--webhook-transacional-opcional) não tem efeito |
 
-**A ordem que vale desde 22/11/2026.** A conta e a chave da Brevo ainda não chegaram; o código (tokens, página e fluxos) é implementado antes, com `Email__Provider=Fake`. Quando a chave chegar: [Passo 4b](#passo-4b--envio-de-medição-do-link) primeiro, e **só depois** o [Passo 5](#passo-5--variáveis-na-railway-pelo-terraform). O texto original do ADR-0003 (§8.4, condição 1, e §16) diz que a medição vem antes da Issue dos tokens; a nota de situação de 25/11/2026 no próprio ADR registra a ordem nova (linha 11 de [Diferenças](#diferenças-entre-o-adr-0003-o-terraform-e-o-runbook-da-railway)).
+**A ordem que vale desde 22/11/2026.** A conta e a chave da Brevo ainda não chegaram; o código está todo pronto e roda com `Email__Provider=Fake`. Quando a chave chegar: [Passo 4b](#passo-4b--envio-de-medição-do-link) primeiro, e **só depois** o [Passo 5](#passo-5--variáveis-na-railway-pelo-terraform). O texto original do ADR-0003 (§8.4, condição 1, e §16) diz que a medição vem antes da Issue dos tokens; a nota de situação de 25/11/2026 no próprio ADR registra a ordem nova (linha 11 de [Diferenças](#diferenças-entre-o-adr-0003-o-terraform-e-o-runbook-da-railway)).
 
 **O que dá para adiantar sem esperar código:** os passos 1, 2 e 3 (conta, domínio e remetente) e a medição do link ([Passo 4b](#passo-4b--envio-de-medição-do-link)), assim que houver conta e chave. O domínio é o que mais demora: depende de outra pessoa e de até 48 horas de propagação. **Não deixe a chave da aplicação parada:** chave sem uso por 90 dias é desativada pela Brevo [F8]; a medição já conta como uso.
 
@@ -778,7 +791,7 @@ Resposta 4xx (menos 429) ou 5xx do sistema faz a Brevo **descartar o evento, sem
 
 ## Passo 7 — Teste de fumaça de ponta a ponta
 
-**Só depois que os fluxos existirem** (tratador de e-mail, convite de administrador, redefinição de senha e acesso do aluno, em entrega; a fila e o trabalhador dela, Issues #223 e #228, os tokens e a página `/conta/definir-senha` já estão na `main`). Os nomes de tela e de situação abaixo vêm do ADR-0003 §11 e podem mudar nessas Issues.
+**Os fluxos já estão na `main`** (tratador de e-mail, convite de administrador, redefinição de senha e acesso do aluno, fila e trabalhador, tokens e a página `/conta/definir-senha`); o que falta é a Brevo configurada (Passos 1 a 5). Os nomes de tela e de situação abaixo vêm do ADR-0003 §11 e podem mudar nessas Issues.
 
 Use **um e-mail seu**, de uma caixa que você abre. É o único dado real em homologação: não o escreva no repositório, em Issue nem em PR.
 
@@ -996,7 +1009,7 @@ Guarde a resposta fora do repositório e leve os fatos para o ADR em PR `docs`, 
 | 9 | Mensagens de erro da aplicação na subida com configuração incompleta | Issues #204 e #209 | [5.4](#54-conferir-o-deploy) |
 | 10 | Se a Brevo envia o cabeçalho próprio em toda chamada do webhook, inclusive no teste e nas novas tentativas; rótulos dos eventos no painel; em qual cabeçalho vai o token da opção **Token** (que por isso não é usada) | ADR-0003 §17, item 5 | [Passo 6](#passo-6--webhook-transacional-opcional); pergunta 7 ao suporte |
 | 11 | Nomes finais no Terraform (`brevo_webhook_secret`, `Email__DailyLimit`) e o texto das validações novas | **Confirmado:** Issue #229, PR #333. Os nomes são esses; as mensagens estão em `infra/railway/variables.tf` | [5.1](#51-editar-o-terraformtfvars), [5.3](#53-plan-e-apply), [Passo 6](#passo-6--webhook-transacional-opcional) |
-| 12 | Nomes de tela, de situação, de tabela e de coluna dos fluxos e da fila | Fila e trabalhador na `main` (Issues #223 e #228); fluxos em entrega | [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta) |
+| 12 | Nomes de tela, de situação, de tabela e de coluna dos fluxos e da fila | Fila e trabalhador na `main` (Issues #223 e #228); fluxos na `main` (PRs #346, #356, #359 e #361) | [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta) |
 | 13 | Se `htmlContent` e `textContent` saem juntos; onde o selo "Sent with Brevo" aparece em e-mail enviado pela API | ADR-0003 §17, itens 2 e 8 | [Passo 4b](#passo-4b--envio-de-medição-do-link), itens 4 e 6; [Passo 7](#passo-7--teste-de-fumaça-de-ponta-a-ponta), item 3 |
 | 14 | O que acontece com a fila pendente ao trocar para `Fake` | Issues #223 e #228 | [Desligar o envio em emergência](#desligar-o-envio-em-emergência) |
 | 15 | O que a API responde com a chave desativada por falta de uso ou vencida (supõe-se erro de autenticação) | ADR-0003 §17, item 13 | [4.2](#42-criar-a-chave) |
@@ -1012,7 +1025,7 @@ Encontradas ao escrever a primeira versão deste runbook. O ADR-0003 foi alinhad
 | # | Diferença encontrada | Situação em 22/11/2026 | Onde neste runbook |
 |---|---|---|---|
 | 1 | O ADR pedia "rastreamento desligado" como passo deste runbook; esse controle não existe fora do plano Enterprise | **Decidido:** ADR-0003 §8.4, decisão D17 aceita (manter o link, com cinco condições; plano B: código digitado) | [1.3](#13-rastreamento-de-cliques-e-de-abertura), [Passo 4b](#passo-4b--envio-de-medição-do-link), [perguntas ao suporte](#perguntas-para-o-suporte-da-brevo) |
-| 2 | `Email__DailyLimit` e `Brevo__WebhookSecret` não existiam em `infra/railway/variables.tf` | **Resolvido no Terraform:** Issue #229, PR #333; falta o `apply` antes de qualquer envio em volume | Tabela de variáveis; [1.2](#12-plano-e-limite-diário); [5.1](#51-editar-o-terraformtfvars) |
+| 2 | `Email__DailyLimit` e `Brevo__WebhookSecret` não existiam em `infra/railway/variables.tf` | **Resolvido:** Terraform na Issue #229 (PR #333) e leitura pela aplicação nos PRs #346 e #354; falta o `apply` antes de qualquer envio em volume | Tabela de variáveis; [1.2](#12-plano-e-limite-diário); [5.1](#51-editar-o-terraformtfvars) |
 | 3 | `App__PublicBaseUrl` era preenchida à mão | **Resolvido no Terraform:** vem de `dominio_proprio` (Issue #220, PR #330); o valor explícito em `variaveis_web` vence. Derivá-la do domínio `*.up.railway.app` ficou fora do escopo da Issue #229 | [5.1](#51-editar-o-terraformtfvars) |
 | 4 | O Terraform validava só a chave; remetente ou URL pública faltando passavam no `plan` e derrubavam o deploy | **Resolvido no Terraform:** validações da Issue #229, PR #333 | [5.3](#53-plan-e-apply), [5.4](#54-conferir-o-deploy) |
 | 5 | O bloqueio de IP se liga sozinho depois de 30 dias sem IP novo; a chave é desativada depois de 90 dias sem uso | **Decidido:** ADR-0003 §13.1 e ameaça T19 | [4.2](#42-criar-a-chave), [4.3](#43-bloqueio-por-ip), [O que vigiar](#o-que-vigiar) |
