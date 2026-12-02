@@ -126,6 +126,113 @@ run "recusa_provedor_de_ia_desconhecido" {
   expect_failures = [var.variaveis_web]
 }
 
+# Issue #350: a chave fica exportada no shell, mas só vai ao ambiente cujo provedor a usa.
+run "chaves_nao_vao_a_provedor_que_nao_as_usa" {
+  command = plan
+
+  variables {
+    variaveis_web = { Ai__Provider = "Off" }
+    ai_api_key    = "chave-sintetica"
+    brevo_api_key = "chave-sintetica"
+  }
+
+  assert {
+    condition     = length(setintersection(["Ai__ApiKey", "Brevo__ApiKey"], output.ambientes["homologacao"].variaveis_web)) == 0
+    error_message = "Com IA em Off e e-mail em Fake, Ai__ApiKey e Brevo__ApiKey não podem ser enviadas."
+  }
+}
+
+# Mesmo terraform.tfvars nos dois estados (ADR-0008): Anthropic no bloco da homologação não chega à produção.
+run "anthropic_so_na_homologacao_pelo_ambiente" {
+  command = plan
+
+  variables {
+    ambientes     = { homologacao = { seed_enabled = true, ai_provider = "Anthropic" } }
+    variaveis_web = { Ai__Model = "modelo-sintetico-1" }
+    ai_api_key    = "chave-sintetica"
+  }
+
+  assert {
+    condition     = output.ambientes["homologacao"].provedor_ia == "Anthropic" && contains(output.ambientes["homologacao"].variaveis_web, "Ai__ApiKey")
+    error_message = "ambientes.homologacao.ai_provider = Anthropic liga a IA real e envia a chave."
+  }
+}
+
+run "producao_continua_off_e_sem_chave" {
+  command = plan
+
+  variables {
+    ambientes     = { producao = {} }
+    variaveis_web = { Ai__Model = "modelo-sintetico-1" }
+    ai_api_key    = "chave-sintetica"
+  }
+
+  assert {
+    condition     = output.ambientes["producao"].provedor_ia == "Off" && !contains(output.ambientes["producao"].variaveis_web, "Ai__ApiKey")
+    error_message = "Sem ai_provider próprio, a produção fica em Off e sem a chave, mesmo com a chave exportada."
+  }
+}
+
+run "recusa_anthropic_de_variaveis_web_em_producao" {
+  command = plan
+
+  variables {
+    ambientes     = { producao = {} }
+    variaveis_web = { Ai__Provider = "Anthropic", Ai__Model = "modelo-sintetico-1" }
+    ai_api_key    = "chave-sintetica"
+  }
+
+  expect_failures = [var.variaveis_web]
+}
+
+# O ai_provider do ambiente vence variaveis_web e libera a produção da recusa acima; com Fake, a chave não vai.
+run "provedor_do_ambiente_vence_variaveis_web" {
+  command = plan
+
+  variables {
+    ambientes     = { producao = { ai_provider = "Fake" } }
+    variaveis_web = { Ai__Provider = "Anthropic", Ai__Model = "modelo-sintetico-1" }
+    ai_api_key    = "chave-sintetica"
+  }
+
+  assert {
+    condition     = output.ambientes["producao"].provedor_ia == "Fake" && !contains(output.ambientes["producao"].variaveis_web, "Ai__ApiKey")
+    error_message = "ambientes.<nome>.ai_provider vence variaveis_web.Ai__Provider, e a chave não vai com Fake."
+  }
+}
+
+run "recusa_anthropic_do_ambiente_sem_chave" {
+  command = plan
+
+  variables {
+    ambientes     = { homologacao = { seed_enabled = true, ai_provider = "Anthropic" } }
+    variaveis_web = { Ai__Model = "modelo-sintetico-1" }
+  }
+
+  expect_failures = [var.ai_api_key]
+}
+
+run "recusa_anthropic_do_ambiente_sem_modelo" {
+  command = plan
+
+  variables {
+    ambientes  = { homologacao = { seed_enabled = true, ai_provider = "Anthropic" } }
+    ai_api_key = "chave-sintetica"
+  }
+
+  expect_failures = [var.variaveis_web]
+}
+
+run "recusa_provedor_de_ambiente_desconhecido" {
+  command = plan
+
+  variables {
+    ambientes = { homologacao = { seed_enabled = true, ai_provider = "Real" } }
+  }
+
+  expect_failures = [var.ambientes]
+}
+
 run "brevo_completa_com_webhook" {
   command = plan
 

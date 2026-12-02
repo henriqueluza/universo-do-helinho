@@ -542,6 +542,13 @@ Regras:
 
 Faltam declarar `Ai__DailyQuotaPerAdmin`, `Ai__DailyGlobalLimit` e `Ai__TimeoutSeconds`.
 
+**Chave e provedor por ambiente no Terraform (decisão de 01/12/2026, Issue #350, sob a delegação do ADR-0007; sugestões S2 e S3 da revisão do PR #344):**
+
+- **Chave só para quem usa.** `Ai__ApiKey` só é enviada ao ambiente cujo provedor efetivo é `Anthropic`; `Brevo__ApiKey`, só com `Email__Provider = "Brevo"`. Escolhida em vez de recusar no `plan`: não quebra quem deixa a chave exportada no shell, e a chave deixa de ficar guardada em serviço que não a usa.
+- **Provedor por ambiente.** Campo opcional `ambientes.<nome>.ai_provider`, que vence `variaveis_web.Ai__Provider`, que vence o padrão da D9. Com um estado por ambiente (ADR-0008), o `terraform.tfvars` pode ser o mesmo nos dois: o campo fica no bloco do ambiente e não acompanha a troca de `homologacao` para `producao`.
+- **Trava de produção.** O `plan` recusa `variaveis_web.Ai__Provider = "Anthropic"` em `producao` sem `ambientes.producao.ai_provider` preenchido: em produção, a IA paga só liga pelo campo do ambiente.
+- **E-mail:** entra só a regra da chave. Provedor de e-mail por ambiente fica de fora: a Brevo em produção é o estado desejado (README, "Produção"), e não há custo por engano a evitar.
+
 ## 15. Telas e fluxos
 
 O desenho é o da entrega Recreio (`telas.html:271-296`, guia §3.3 e §3.3.1); lilás só em elemento de IA. Este ADR fixa o comportamento.
