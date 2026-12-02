@@ -1,6 +1,7 @@
 @page "{id:guid}"
 @model Helinho.Web.Pages.Missoes.EditarModel
 @using Helinho.Domain
+@using Helinho.Domain.Entities
 @{
     ViewData["Title"] = "Editar missão";
     var titleErr = Model.Error("Title");
@@ -42,6 +43,15 @@
             <input class="input" asp-for="Input.RewardXp" type="number" min="1" inputmode="numeric"
                    aria-invalid="@(rewardErr is null ? null : "true")" aria-describedby="@(rewardErr is null ? null : "Input_RewardXp-erro")" />
             @if (rewardErr is not null) { <p id="Input_RewardXp-erro" class="field-error">@rewardErr</p> }
+        </div>
+        <div class="field full">
+            <label for="Input_Kind">Tipo de missão</label>
+            <select class="select select-lg" asp-for="Input.Kind">
+                @foreach (var k in Enum.GetValues<QuestKind>())
+                {
+                    <option value="@k" selected="@(Model.Input.Kind == k)">@Helinho.Web.Pages.Missoes.EditarModel.KindLabel(k)</option>
+                }
+            </select>
         </div>
         <div class="field full">
             <label for="Input_QuizType">Tipo de quiz</label>

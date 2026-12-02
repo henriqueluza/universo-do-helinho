@@ -13,7 +13,7 @@ public sealed class StudentAccessJobs(AppDbContext db) : IStudentAccessJobs
         var from = since.ToUniversalTime();
         var recent = await jobs.CountAsync(j => j.CreatedAt >= from && j.Status != QueueJobStatus.Cancelled, cancellationToken);
         var last = await jobs.OrderByDescending(j => j.CreatedAt)
-            .Select(j => new { j.Status, j.CreatedAt, j.FinishedAt })
+            .Select(j => new { j.Status, j.CreatedAt, j.FinishedAt, j.Feedback })
             .FirstOrDefaultAsync(cancellationToken);
         if (last is null)
         {
@@ -22,6 +22,7 @@ public sealed class StudentAccessJobs(AppDbContext db) : IStudentAccessJobs
 
         var status = last.Status switch
         {
+            QueueJobStatus.Succeeded when last.Feedback != null => DeliveryStatus.Undelivered,
             QueueJobStatus.Succeeded => DeliveryStatus.Sent,
             QueueJobStatus.Failed => DeliveryStatus.Failed,
             QueueJobStatus.Cancelled => DeliveryStatus.Cancelled,

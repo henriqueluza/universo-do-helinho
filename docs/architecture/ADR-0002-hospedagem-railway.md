@@ -168,7 +168,7 @@ O provider não cria banco gerenciado (L1). As duas alternativas possíveis:
 
 Detalhes que a Issue do Terraform precisa respeitar:
 
-- Serviço chamado `Postgres` (o nome é o namespace das referências `${{Postgres.*}}`), `source_image = "postgres:17.<minor>"` com a tag de minor fixada na Issue.
+- Serviço chamado `Postgres` (o nome é o namespace das referências `${{Postgres.*}}`), `source_image = "postgres:17.<minor>"` com a tag de minor fixada na Issue. Desde a #319, minor + digest (`postgres:17.<minor>@sha256:<64 hex>`).
 - Volume montado em `/var/lib/postgresql/data` e `PGDATA=/var/lib/postgresql/data/pgdata` (o ponto de montagem não nasce vazio; o PostgreSQL exige um subdiretório).
 - A imagem oficial inicia como root e troca para o usuário `postgres`, então não precisa de `RAILWAY_RUN_UID`.
 - Variáveis do serviço: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST=${{RAILWAY_PRIVATE_DOMAIN}}`, `PGPORT=5432`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.

@@ -34,6 +34,10 @@ internal sealed class DailyQuestConfiguration : IEntityTypeConfiguration<DailyQu
         b.HasKey(x => x.Id);
         b.Property(x => x.Title).HasMaxLength(120);
         b.Property(x => x.QuizType).HasConversion<string>().HasMaxLength(20);
+        // Texto minúsculo (`answer`, `correct`, `streak`), padrão `answer` (P21).
+        b.Property(x => x.Kind)
+            .HasConversion(k => k.ToString().ToLowerInvariant(), v => Enum.Parse<QuestKind>(v, true))
+            .HasMaxLength(20).HasDefaultValue(QuestKind.Answer).IsRequired();
     }
 }
 
