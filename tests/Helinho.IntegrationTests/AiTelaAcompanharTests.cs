@@ -146,4 +146,55 @@ public partial class AiTelaAcompanharTests(PostgresFixture postgres)
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", raw);
         Assert.DoesNotContain(" style=", raw);
     }
+
+    [Fact]
+    public async Task Gerando_traz_o_polling_com_JavaScript_e_o_refresh_so_dentro_de_noscript()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var client = factory.CreateClientAs(RoleNames.Admin);
+        var id = await SeedJobAsync(factory, j => j.Start(DateTimeOffset.UtcNow));
+
+        var html = await client.GetStringAsync($"/Questoes/Ia/{id}", Ct);
+
+        Assert.Contains($"data-status-url=\"/Questoes/Ia/{id}?handler=Status\"", html, StringComparison.Ordinal);
+        Assert.Contains("/js/ia-status.js", html, StringComparison.Ordinal);
+        Assert.Matches("<noscript><meta http-equiv=\"refresh\" content=\"5\" ?/></noscript>", html);
+    }
+
+    [Fact]
+    public async Task Handler_Status_devolve_so_estado_e_contadores_sem_cache()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var client = factory.CreateClientAs(RoleNames.Admin);
+        var suggestions = new[] { new AiQuestionSuggestion(Guid.NewGuid(), 0, $"Enunciado {Xss}", Four, 1, "Explicação secreta.") };
+        var id = await SeedJobAsync(factory, j => Succeed(j, 1), suggestions: suggestions);
+        var running = await SeedJobAsync(factory, j => j.Start(DateTimeOffset.UtcNow));
+
+        using var done = await client.GetAsync($"/Questoes/Ia/{id}?handler=Status", Ct);
+        var body = await done.Content.ReadAsStringAsync(Ct);
+        using var pending = await client.GetAsync($"/Questoes/Ia/{running}?handler=Status", Ct);
+        var pendingBody = await pending.Content.ReadAsStringAsync(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.Contains("no-store", done.Headers.CacheControl?.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"final\":true", body, StringComparison.Ordinal);
+        Assert.Contains("\"status\":\"Succeeded\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enunciado", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Explicação", body, StringComparison.Ordinal);
+        Assert.Contains("\"final\":false", pendingBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Handler_Status_exige_login_e_responde_404_para_pedido_inexistente()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var anonymous = factory.CreateAnonymousClient();
+        using var admin = factory.CreateClientAs(RoleNames.Admin);
+
+        using var denied = await anonymous.GetAsync($"/Questoes/Ia/{Guid.NewGuid()}?handler=Status", Ct);
+        using var missing = await admin.GetAsync($"/Questoes/Ia/{Guid.NewGuid()}?handler=Status", Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
 }
