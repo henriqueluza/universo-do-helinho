@@ -18,6 +18,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 | `modules/ambiente/` | Os recursos de um ambiente: projeto, `Postgres`, `helinho-web`, variáveis e domínio |
 | `tests/validacoes.tftest.hcl` | `terraform test` das validações, com providers simulados |
 | `tests/provedores.tftest.hcl` | `terraform test` dos provedores de e-mail e de IA (Fake, Brevo, Off, Anthropic) |
+| `tests/auto_deploy.tftest.hcl` | `terraform test` da trava que mantém `producao` sem auto-deploy |
 | `tests/sensiveis.tftest.hcl` | `terraform test` do `nonsensitive()` de `local.nomes_web`: as saídas trazem só os nomes das variáveis, nenhum segredo |
 | `terraform.tfvars.example` | Modelo de `terraform.tfvars` (o arquivo real é ignorado pelo git) |
 | `.terraform.lock.hcl` | Hashes dos providers para `linux_amd64`, `darwin_arm64` e `darwin_amd64`; fica versionado |
@@ -259,13 +260,15 @@ Acrescentar o domínio a um ambiente que já existe muda `railway_variable_colle
 
 O provider não tem atributo para ligar ou desligar o auto-deploy. Com `auto_deploy = false` (padrão), o serviço web recebe o watch pattern `/.auto-deploy-desligado`, que nenhum arquivo do repositório casa: a Railway ignora os pushes e a publicação é manual, pelo painel (`Cmd+K` → **Deploy Latest Commit**). Não crie arquivo com esse nome na raiz do repositório.
 
-Com `auto_deploy = true` a lista fica vazia e todo push em `main` implanta. Ative também **Wait for CI** nas configurações do serviço, que o provider não alcança: com ele a Railway só publica depois de `validate` e `security` verdes no commit (o `validate.yml` roda também em push na `main`, Issue #225; passo a passo no runbook, 5.8). Não é uma barreira contra o código ruim que já entrou: quem segura isso antes do merge é a proteção da `main` (ADR-0002 §7.5).
+Com `auto_deploy = true` a lista fica vazia e todo push em `main` implanta, menos em `producao` (seção Produção, abaixo). Ative também **Wait for CI** nas configurações do serviço, que o provider não alcança: com ele a Railway só publica depois de `validate` e `security` verdes no commit (o `validate.yml` roda também em push na `main`, Issue #225; passo a passo no runbook, 5.8). Não é uma barreira contra o código ruim que já entrou: quem segura isso antes do merge é a proteção da `main` (ADR-0002 §7.5).
 
 A homologação roda com `auto_deploy = true` no `terraform.tfvars` (ADR-0002 §7.5, decisão D3). O padrão da variável continua `false`.
 
 ## Produção
 
 `producao` existe no código e nasce desligada: o padrão de `ambientes` só tem `homologacao`. Declarar a chave `producao`, no estado de produção, cria outro projeto Railway (`helinho-producao`) com o mesmo módulo. Produção é um estado à parte: `ambientes` só com `producao`, `estado/producao.s3.tfbackend` e a chave do bucket de produção (ADR-0008); o `plan` recusa os dois ambientes no mesmo estado. Antes disso o ADR-0002 §5.2 exige ADR próprio para dado real, resposta sobre região e fornecedores e teto de gasto. O seed é recusado em produção.
+
+`auto_deploy` é uma variável única do root, e o `true` que a homologação usa não vale para a produção: em `producao` o Terraform nunca liga o auto-deploy, qualquer que seja o valor da variável (`main.tf`), e a publicação é manual. A trava só cobre o que o Terraform controla: o que for ligado à mão no painel da Railway fica fora dela. Ligar auto-deploy em produção exige ADR e mudança de código (ADR-0002 §7.5 e §12, D1, item 6). O caso está em `tests/auto_deploy.tftest.hcl`.
 
 Provedores em produção: a IA nasce em `Off`. **O e-mail nasce em `Fake` e o Terraform não barra isso:** com `Fake`, convite e redefinição de senha não chegam a ninguém (ADR-0003 §7). Ligue a Brevo antes de abrir a produção a usuários.
 

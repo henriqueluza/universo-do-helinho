@@ -239,7 +239,7 @@ O que a escolha implica:
 
 - **Toda migração mergeada roda sozinha em homologação**, pelo pre-deploy (7.3), sem ninguém acompanhar e, hoje, sem que a Railway espere build e testes do commit publicado. A regra de migração compatível com a versão anterior (expand/contract) passa a valer a cada merge.
 - **O `apply` deixa de ser o único momento em que o ambiente muda**: cada merge em `main` também muda.
-- **Em produção o padrão continua desligado.** Hoje `auto_deploy` é uma variável única do root, não por ambiente: ao ligar `producao`, ela precisa de `terraform.tfvars` próprio (estado separado, seção 5.2) sem `auto_deploy = true`, ou a variável passa a ser por ambiente. Isso se resolve antes de ligar a produção.
+- **Em produção o padrão continua desligado.** Hoje `auto_deploy` é uma variável única do root, não por ambiente: ao ligar `producao`, ela precisa de `terraform.tfvars` próprio (estado separado, seção 5.2) sem `auto_deploy = true`, ou a variável passa a ser por ambiente. Isso se resolve antes de ligar a produção. Desde a Issue #326 o `infra/railway/main.tf` passa `auto_deploy = false` ao ambiente `producao`, qualquer que seja o valor da variável: o `true` da homologação não chega à produção. A trava só cobre o que o Terraform controla; o que for ligado à mão no painel da Railway fica fora dela.
 
 **Wait for CI (achado da revisão do PR #101; resolvido pela Issue #225 em 01/12/2026).** O `validate.yml` (format, build e testes) passou a rodar também em push na `main`, além de `pull_request`. Comportamento confirmado em fonte (docs da Railway, "Controlling GitHub Autodeploys" (https://docs.railway.com/guides/github-autodeploys), lidas em 01/12/2026): com Wait for CI, o deploy fica em `WAITING` até todas as check suites do GitHub Actions do commit terminarem; o que vale é a conclusão de cada workflow, não de cada job; workflow que **falha** pula o deploy na hora; **skipped** ou **neutral** nunca bloqueia; **cancelled** só bloqueia se nenhum outro workflow do mesmo commit passou; depois de **duas horas** sem todos terminarem, o deploy é pulado. O workflow precisa disparar em `push`; os que só rodam em `pull_request` não contam. Consequência: na homologação, a Railway espera `validate` (build e testes) e `security` antes de publicar e não publica se um deles falhar. A primeira conferência num merge real fica no runbook da Railway (5.8).
 
@@ -379,7 +379,7 @@ A produção não é ligada agora. A lista fica como registro para quando ela fo
 3. **E-mails reais para convite e redefinição de senha** (Sprint 3), ou um caminho manual.
 4. **Pré-requisitos de dado real do ADR-0001 §7**: proteção em repouso de CPF/RG, retenção, consentimento, auditoria e MFA do master.
 5. **Domínio** (ver "Pendências", abaixo).
-6. **`auto_deploy` por ambiente** (acréscimo da revisão): hoje a variável é única no root; o `true` da homologação não pode valer para a produção (7.5).
+6. **`auto_deploy` por ambiente** (acréscimo da revisão): hoje a variável é única no root; o `true` da homologação não pode valer para a produção (7.5). Atendido no Terraform pela Issue #326 (trava em `infra/railway/main.tf`, caso em `infra/railway/tests/auto_deploy.tftest.hcl`); o que for ligado à mão no painel fica fora da trava.
 
 Somam-se os itens já listados na seção 5.2.
 
