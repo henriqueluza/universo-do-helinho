@@ -1,6 +1,8 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Identidade;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
+using Helinho.Infrastructure.Identidade;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +48,10 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
             studentPassword = password;
         }
 
+        // #369: a senha do seed segue a política das contas (as que já foram gravadas continuam valendo).
+        DentroDaPolitica(password, PasswordVariable);
+        DentroDaPolitica(studentPassword, StudentPasswordVariable);
+
         var north = await EnsureUnitAsync(NorthUnitName, cancellationToken);
         var south = await EnsureUnitAsync(SouthUnitName, cancellationToken);
 
@@ -85,6 +91,15 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
         {
             db.Roles.Add(new IdentityRole<Guid>(role) { Id = Guid.NewGuid(), NormalizedName = role.ToUpperInvariant() });
             await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private static void DentroDaPolitica(string password, string variable)
+    {
+        if (password.Length < PoliticaDeSenha.MinLength || PoliticaDeSenhaValidator.Recusas(password, []).Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"A senha de {variable} está fora da política: de {PoliticaDeSenha.MinLength} a {PoliticaDeSenha.MaxLength} caracteres e fora da lista de senhas comuns.");
         }
     }
 

@@ -24,6 +24,7 @@ public static class Panel
                 options.User.RequireUniqueEmail = false;
             })
             .AddAppIdentityStores()
+            .AddPoliticaDeSenha()
             .AddClaimsPrincipalFactory<UnitClaimsPrincipalFactory>();
 
         services.ConfigureApplicationCookie(options =>
