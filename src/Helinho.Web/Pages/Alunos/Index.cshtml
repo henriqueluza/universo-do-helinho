@@ -104,7 +104,6 @@ else
                             }
                             else if (Model.IsMaster)
                             {
-                                @* Master não edita aluno; a exclusão (LGPD, #373) é a única ação dele aqui. *@
                                 <td class="actions"><a class="link-btn" href="@Url.Page("/Alunos/Excluir", new { id = s.Id })" aria-label="Excluir @s.FullName">Excluir</a></td>
                             }
                         </tr>
