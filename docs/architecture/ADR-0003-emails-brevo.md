@@ -14,6 +14,7 @@ Este ADR não muda código. Ele fecha as decisões da Sprint 3 para que as Issue
 > - **§13, Terraform.** `Email__Provider`, `Brevo__SenderEmail`, `Brevo__SenderName`, `App__PublicBaseUrl` e `brevo_api_key` já estão na `main`, e a URL pública é derivada de `dominio_proprio` (PR #330), não preenchida à mão. `Email__DailyLimit`, `brevo_webhook_secret` e as validações de remetente e de URL também estão na `main` (Issue #229, PR #333).
 > - **Já na `main`:** adaptador da Brevo (#210), opções e registro `Fake`/`Brevo` (#211), modelos (#212), caixa de saída de desenvolvimento (#283), provedores de token (#244), página `/conta/definir-senha` (#252), fila (tabela, porta, contratos, processador e limites: #304, #310, #311, #314, #316, #321, #325), o `BackgroundService` da fila (Issue #228, PR #331) e e-mail do responsável no cadastro do aluno (#312). Chaves do Data Protection: #120.
 > - **Em entrega** (PRs e Issues abertos, sem data): o tratador de e-mail (PR #346), o convite de administrador, a redefinição de senha, o acesso do aluno e a rota do webhook.
+> - **Atualização de 03/12/2026:** a entrega acima está na `main`; a homologação usa `Email__Provider=Brevo` e a medição do link foi feita (§8.4). O teste de fumaça está pendente.
 
 **Este ADR revisa um ponto do ADR-0001** (aceito): o parágrafo "Dados" diz que "não há caso para consistência eventual, cache distribuído ou fila" (`docs/architecture/ADR-0001-stack.md:23`). Agora há caso para fila. A revisão está na seção 5 e foi aceita pelo Henrique em 22/11/2026 (seção 16, D15).
 
@@ -558,6 +559,20 @@ Por que A e não C agora: a diferença de confidencialidade é pequena (nos dois
 
 Esboço de C, para não começar do zero: link `…/conta/definir-senha?usuario=<id>`, sem segredo; código de 10 caracteres sem letras ambíguas, mostrado em dois grupos de cinco; no banco só um resumo com chave do servidor, com validade e uso único (a tabela `AspNetUserTokens` do Identity já existe e talvez dispense migração; a confirmar); limite de tentativas por conta e por IP; mesmas validades da D4.
 
+**Medição do link (condição 1), feita pelo Henrique em 03/12/2026** com o comando do Passo 4b do runbook, no plano gratuito, remetente no domínio autenticado e link fictício de 379 caracteres:
+
+| # | Pergunta | Resultado |
+|---|---|---|
+| 1–2 | O link do HTML é reescrito? Para onde? | **Sim**, para um redirecionador num domínio de rastreamento da Brevo (`*.sendibt3.com`) |
+| 3 | O link do texto puro é reescrito? | **Não**: chega como foi enviado |
+| 4 | Saem as duas partes? | **Sim**: `text/plain` e `text/html` juntos (responde a §17, item 2) |
+| 5 | O redirecionamento preserva a URL? | **Sim**: o destino chegou idêntico ao enviado, caractere por caractere |
+| 6 | Selo "Sent with Brevo" | Não apareceu nesse envio |
+| 7 | Autenticação | SPF, DKIM e DMARC com `pass` |
+| 8–10 | O destino aparece nos registros da Brevo? | **Com o rastreamento anônimo em "Não", sim:** o registro do clique mostra o destinatário e, em "Links clicados", a URL inteira com o token; o olho mostra a prévia. **Com o rastreamento anônimo em "Sim" e "Nunca armazenar pré-visualizações" salvos, não:** destinatário anônimo, sem "Links clicados" e sem prévia |
+
+A parte HTML também recebe um pixel de abertura da Brevo, que não leva o token. **Resultado: opção A confirmada, `Email__Provider=Brevo` liberado.** Uma condição ficou mais forte: o rastreamento anônimo **tem de estar salvo**, conferido na tela, antes de qualquer envio com token. Na primeira tentativa ele não estava, e o registro guardou a URL com o token (de exemplo, apagado em seguida). As condições 4 e 5 continuam abertas.
+
 **O que o e-mail diz e mostra (vale para A):**
 
 - **O botão tem texto de ação** ("Definir minha senha"), nunca uma URL. Um endereço escrito que não bate com o destino real é o padrão do phishing, e filtros de e-mail penalizam isso.
@@ -878,7 +893,7 @@ D4, D5, D6, D7, D9, D12, D14 e D17 **dependem ainda do Marcos**; as perguntas es
 4. **Corpo das respostas 401 e 403 e o comportamento em 5xx**: não documentados. A referência (F1) também lista um cabeçalho `Authorization` (OAuth) como obrigatório ao lado de `api-key`; os exemplos oficiais usam só `api-key`, que é o que adotamos.
 5. **Webhook:** se a Brevo envia os cabeçalhos próprios em toda chamada, inclusive no teste e nas repetições; em qual cabeçalho vai o token da opção "Token" (que por isso não usamos); o `Content-Type`; qual resposta ela considera sucesso; o tempo limite. Que dá para configurar autenticação e cabeçalhos pelo painel está confirmado (F29).
 6. **Bloqueio de IP:** se já nasce ligado em conta nova, qual erro a API devolve e se volta a se ligar depois de desativado à mão. Confirmado: liga-se sozinho depois de 30 dias sem IP novo (F24).
-7. **Rastreamento de cliques** (seção 8.4): se o link do e-mail transacional enviado pela API chega mesmo reescrito nesta conta, no HTML e no texto puro; se o rastreamento anônimo muda isso; em que domínio fica o redirecionador e se o subdomínio de marca vale para transacional; se desligar continua restrito ao Enterprise (a fonte é fórum de 2024); o que a Brevo guarda do destino do link e por quanto tempo; se o redirecionamento preserva a URL inteira.
+7. **Respondido em 03/12/2026 pela medição da seção 8.4**, exceto se o rastreamento anônimo muda a reescrita (a medição não registra os dois modos em separado), o subdomínio de marca no transacional, o desligamento fora do Enterprise e por quanto tempo a Brevo guarda o destino do link. Pergunta original: **rastreamento de cliques** (seção 8.4): se o link do e-mail transacional enviado pela API chega mesmo reescrito nesta conta, no HTML e no texto puro; se o rastreamento anônimo muda isso; em que domínio fica o redirecionador e se o subdomínio de marca vale para transacional; se desligar continua restrito ao Enterprise (a fonte é fórum de 2024); o que a Brevo guarda do destino do link e por quanto tempo; se o redirecionamento preserva a URL inteira.
 8. **Resolvido:** o plano gratuito sempre põe o selo "Sent with Brevo" (F22). Resta ver, no teste de fumaça, onde ele aparece no e-mail enviado pela API.
 9. **Resolvido em parte:** código de verificação em `TXT`, DKIM em 1 `TXT` ou 2 `CNAME` conforme a conta, DMARC em `TXT`; SPF e MX não são exigidos para autenticar o domínio, só com IP dedicado (F31). Os nomes e valores exatos são os que o painel mostrar.
 10. **Resolvido em parte:** os registros ficam guardados sem prazo por padrão, com regra de 1 a 24 meses (F25). O artigo se contradiz sobre o padrão das prévias, e nenhuma fonte lida diz onde os dados ficam.

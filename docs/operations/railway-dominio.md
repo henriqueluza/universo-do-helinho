@@ -107,6 +107,12 @@ Cadastre os dois no provedor de DNS da zona, copiando `nome` e `valor` como vier
 
 Os dois são obrigatórios [D1]. `nome` é relativo à `zona`: se o seu provedor pede o nome completo, junte os dois (`paineladm.example.org`). **Confira:** os mesmos registros aparecem no painel (`helinho-web` → **Settings** → **Public Networking** → o domínio); se o painel mostrar nome ou valor diferente da saída, vale o painel, e isso vira Issue.
 
+**No Registro.br** (visto em 02/12/2026): o modo automático do DNS não aceita `CNAME`; é preciso ativar o **modo avançado** em **Configurar zona DNS**. Essa troca:
+
+- **muda os servidores de nome** de `*.auto.dns.br` para `*.sec.dns.br`. Ao conferir com `dig` direto no servidor (Passo 5), use os novos (`dig NS <zona>` mostra quais são): os antigos continuam respondendo a zona velha;
+- **apaga os registros de proteção** que o modo automático publicava num domínio sem e-mail: `TXT` `v=spf1 -all`, `TXT` `_dmarc` com `p=reject` e o `MX` nulo. Recrie o SPF e o DMARC na mesma edição: sem o DMARC, o domínio fica sem proteção contra e-mail falso;
+- leva cerca de uma hora para publicar, e o campo **Nome** é relativo à zona (`painel`, não o nome completo).
+
 Na Cloudflare, crie o `CNAME` como **DNS only** (nuvem cinza) até o domínio ser verificado. Se depois ligar o proxy (nuvem laranja), o modo SSL/TLS tem de ser **Full**; **Full (Strict) não funciona** [D1].
 
 ## Passo 5 — Conferir a propagação

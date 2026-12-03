@@ -154,9 +154,24 @@ terraform version
 
 `infra/railway/.tflint.hcl` exige `tflint` 0.66 ou maior.
 
+O `tflint` saiu do Homebrew (conferido em 02/12/2026: `No available formula with the name "tflint"`). Instale pelo binário oficial, conferindo o checksum, e o resto pelo Homebrew:
+
 ```sh
-brew install tflint jq age
+brew install jq age
 ```
+
+```sh
+(
+  TMP="$(mktemp -d)" && cd "$TMP" &&
+  gh release download v0.66.0 --repo terraform-linters/tflint --pattern 'tflint_darwin_arm64.zip' --pattern 'checksums.txt' &&
+  grep ' tflint_darwin_arm64.zip$' checksums.txt | shasum -a 256 -c - &&
+  unzip -q tflint_darwin_arm64.zip &&
+  mkdir -p ~/.local/bin && mv tflint ~/.local/bin/ &&
+  rm -rf "$TMP"
+)
+```
+
+A linha do `shasum` tem de imprimir `OK`; com `FAILED`, o bloco para sem instalar. O `checksums.txt` vem do mesmo release: a conferência pega download corrompido, não um release adulterado. O `gh` precisa estar autenticado (`gh auth status`). Para outra versão, troque o `v0.66.0`; em Mac Intel, troque `darwin_arm64` por `darwin_amd64`. `~/.local/bin` precisa estar no `PATH`.
 
 ```sh
 tflint --version
@@ -164,7 +179,7 @@ tflint --version
 
 **✔ Confira:** `TFLint version 0.66.x` ou maior. `jq --version` e `age --version` respondem.
 
-**Se der errado:** versão menor que 0.66 → `brew upgrade tflint`.
+**Se der errado:** versão menor que 0.66 → baixe a versão nova pelo mesmo bloco.
 
 ### 2.4 O conflito do nome `RAILWAY_TOKEN`
 
@@ -554,7 +569,11 @@ Faça **logo depois do primeiro `apply`** (ADR-0002 §7.5). O provider não alca
 >
 > Histórico: em 22/11/2026 o Henrique aceitou publicar sem a Railway esperar build e testes. A Issue #225 (01/12/2026) fechou essa lacuna: o `validate` roda no commit que chega à `main`.
 
-**✔ Confira:** o botão fica ligado, e o ruleset da `main` lista os quatro checks.
+**Ligar não basta: aplique com Deploy Changes** (visto em 02/12/2026). O botão entra como mudança pendente: o topo do painel mostra **Apply 1 change** e o serviço ganha a etiqueta **Edited**. Em **Details** a mudança aparece como **Check Suites: `false` → `true`**. Clique em **Deploy Changes**; a Railway publica de novo o mesmo commit, e só então o Wait for CI vale. É configuração só de painel: o Terraform não a lê nem a desfaz.
+
+**Se aparecer "Could not load branches"** na seção **Source**, com o aviso de aceitar as permissões novas do GitHub: confira em `https://github.com/settings/installations` se a Railway App tem pedido pendente e clique em **Retry** na Railway. Em 02/12/2026 o **Retry** resolveu sozinho.
+
+**✔ Confira:** o botão fica ligado, a faixa **Apply 1 change** some, e o ruleset da `main` lista os quatro checks.
 
 **Se der errado:** o ruleset não exige os checks, ou a `main` aceita push direto → **não deixe o auto-deploy ligado**: é a única barreira. Desligue-o ([Deixar a homologação parada](#deixar-a-homologação-parada-para-o-teste-do-jogo)) e avise o Henrique.
 
