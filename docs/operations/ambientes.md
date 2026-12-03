@@ -8,7 +8,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 
 | | Homologação | Produção |
 |---|---|---|
-| Situação | `<a preencher: no ar desde DD/MM/AAAA>` | **Desligada.** Não existe na Railway |
+| Situação | No ar desde 02/12/2026 | **Desligada.** Não existe na Railway |
 | Para quê | Validar o que foi mergeado; integração com o jogo Unity; demonstração | Usuários reais |
 | Dados | Só sintéticos (seed) | Reais; depende de ADR próprio |
 
@@ -18,9 +18,9 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 
 | Item | Valor |
 |---|---|
-| Painel | `<a preencher: https://<subdomínio>.up.railway.app>` (saída `url_publica` do Terraform) |
+| Painel | `https://helinho-homologacao.up.railway.app` (saída `url_publica` do Terraform). Também responde no domínio próprio (`dominio_proprio` no `terraform.tfvars`, fora do git), com certificado da Let's Encrypt desde 03/12/2026 |
 | Tela de login do painel | `<URL do painel>/entrar` |
-| API do jogo (URL base, já com `/api`) | `<a preencher: https://<subdomínio>.up.railway.app/api>` (saída `url_api`) |
+| API do jogo (URL base, já com `/api`) | `https://helinho-homologacao.up.railway.app/api` (saída `url_api`), ou o domínio próprio seguido de `/api` |
 | Saúde | `<URL do painel>/health` (processo vivo) e `<URL do painel>/health/ready` (banco) |
 | Contrato da API | [`docs/context/rotas-api.md`](../context/rotas-api.md) |
 
@@ -35,7 +35,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
 | Seed | Ligado (`Seed__Enabled=true`); roda no pre-deploy `migrate` |
-| E-mail e IA | `Email__Provider=Fake`, `Ai__Provider=Fake` |
+| E-mail e IA | `Email__Provider=Brevo` desde 03/12/2026, com a medição do link feita (ADR-0003 §8.4) e o remetente "não responda" no domínio próprio, autenticado na Brevo (DKIM e DMARC). `Ai__Provider=Anthropic` desde 02/12/2026, modelo em `Ai__Model`. **Exceção temporária ao IA-4 do ADR-0007, decidida pelo Henrique em 02/12/2026:** a chave da IA é de uma conta pessoal dele, num workspace só do projeto com limite de US$ 10 por mês; troca para a conta da contratante antes da produção. O teste de fumaça do envio real (Passo 7 do `brevo-runbook.md`) está pendente |
 | Sessões do painel | Persistem entre deploys: D4 aceita pelo Henrique em 22/11/2026 (tabela no PostgreSQL com o pacote oficial, PR #120, já na `main`) |
 | Publicação | **Automática** a cada merge na `main` (`auto_deploy = true` no `terraform.tfvars`, decisão D3 do Henrique em 22/11/2026). **Wait for CI espera build e testes** (o `validate` roda também no commit que chega à `main`, Issue #225, 01/12/2026; a conferência no primeiro merge fica no [runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)). Como voltar atrás: commit quebrado publicado → [runbook, 8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior); parar a publicação automática → [Deixar a homologação parada](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 | Infraestrutura como código | `infra/railway/` (Terraform); `plan` e `apply` só pelo Henrique |
@@ -76,13 +76,13 @@ A senha do aluno não abre o painel: quem recebe a credencial de aluno não rece
 
 | Item | Valor |
 |---|---|
-| Plano do workspace (Hobby ou Pro) | `<a preencher>` |
-| Papel do Henrique no workspace | `<a preencher>` |
+| Plano do workspace (Hobby ou Pro) | Plano pago, no workspace do Henrique (não é o da contratante, como o runbook previa). Nome do plano a confirmar no painel |
+| Papel do Henrique no workspace | Dono |
 | Teto de gasto combinado com a contratante | `<a preencher>` |
-| Alerta de gasto por e-mail | `<a preencher: valor e data, ou "não configurado">` |
-| Limite rígido de gasto do workspace | `<a preencher: "não configurado" ou valor decidido pelo Igor>` |
-| Agenda de backup do volume do `Postgres` | `<a preencher: "não configurada" ou diária/semanal/mensal>` |
-| Auto-deploy | Ligado (`auto_deploy = true`). `<a preencher: Wait for CI ligado em DD/MM/AAAA, conferido no runbook 5.8>`. Para congelar: [runbook](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
+| Alerta de gasto por e-mail | US$ 10, desde 02/12/2026 |
+| Limite rígido de gasto do workspace | Não configurado |
+| Agenda de backup do volume do `Postgres` | Diária, desde 02/12/2026. O aviso de PITR da aba **Backups** (trocar a imagem por `postgres-ssl`) foi ignorado de propósito: a imagem é do Terraform, e PITR é assunto do ADR de produção |
+| Auto-deploy | Ligado (`auto_deploy = true`). Wait for CI ligado e aplicado com **Deploy Changes** em 02/12/2026 ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)); falta conferir o `WAITING` no primeiro merge. Para congelar: [runbook](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 
 ### Registro de mudanças
 
@@ -90,7 +90,10 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 
 | Data | O que mudou | Quem |
 |---|---|---|
-| `<a preencher>` | Primeiro `apply` e primeiro deploy | Henrique |
+| 02/12/2026 | Primeiro `apply` (7 recursos) e primeiro deploy; estado no bucket do ADR-0008, com backup cifrado | Henrique |
+| 02/12/2026 | Domínio próprio do painel (`apply` com 1 recurso novo e as variáveis do web) | Henrique |
+| 02/12/2026 | IA real: `ai_provider = "Anthropic"` e `Ai__Model` (`apply` só nas variáveis do web) | Henrique |
+| 03/12/2026 | E-mail real: `Email__Provider = "Brevo"`, remetente e chave (`apply` só nas variáveis do web) | Henrique |
 
 ## Produção
 

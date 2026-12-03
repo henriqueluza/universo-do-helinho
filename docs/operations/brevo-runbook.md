@@ -169,6 +169,8 @@ Com isso, os eventos "Opened" e "Clicked" dos registros deixam de mostrar o ende
 
 **✔ Confira:** ao reabrir a tela de **Tracking**, a opção continua em **Yes**.
 
+**Confira de novo antes do Passo 4b e antes de ligar o envio real** (visto em 03/12/2026). Na primeira medição a opção estava em **No**, sem ninguém ter mudado de propósito. Com ela em **No**, o registro do clique mostrou o destinatário e, em **Links clicados**, a URL inteira com o token. Se acontecer: ponha em **Yes**, salve, reabra para conferir, apague o registro (**Excluir log**) e repita o envio. Salve também de novo a tela de **Retention rules** do [1.4](#14-retenção-dos-registros-na-brevo): a prévia só sumiu depois disso.
+
 **Confira:** a documentação não diz se o rastreamento anônimo também impede a reescrita do link [F16]. O [Passo 4b](#passo-4b--envio-de-medição-do-link) mede isso.
 
 ### 1.4 Retenção dos registros na Brevo
