@@ -161,14 +161,17 @@ brew install jq age
 ```
 
 ```sh
-TMP="$(mktemp -d)" && cd "$TMP"
-gh release download v0.66.0 --repo terraform-linters/tflint --pattern 'tflint_darwin_arm64.zip' --pattern 'checksums.txt'
-grep ' tflint_darwin_arm64.zip$' checksums.txt | shasum -a 256 -c -
-unzip -q tflint_darwin_arm64.zip && mv tflint ~/.local/bin/
-cd - && rm -rf "$TMP"
+(
+  TMP="$(mktemp -d)" && cd "$TMP" &&
+  gh release download v0.66.0 --repo terraform-linters/tflint --pattern 'tflint_darwin_arm64.zip' --pattern 'checksums.txt' &&
+  grep ' tflint_darwin_arm64.zip$' checksums.txt | shasum -a 256 -c - &&
+  unzip -q tflint_darwin_arm64.zip &&
+  mkdir -p ~/.local/bin && mv tflint ~/.local/bin/ &&
+  rm -rf "$TMP"
+)
 ```
 
-A linha do `shasum` tem de imprimir `OK`; com `FAILED`, pare sem instalar. Em Mac Intel, troque `darwin_arm64` por `darwin_amd64`. `~/.local/bin` precisa estar no `PATH`.
+A linha do `shasum` tem de imprimir `OK`; com `FAILED`, o bloco para sem instalar. O `checksums.txt` vem do mesmo release: a conferência pega download corrompido, não um release adulterado. O `gh` precisa estar autenticado (`gh auth status`). Para outra versão, troque o `v0.66.0`; em Mac Intel, troque `darwin_arm64` por `darwin_amd64`. `~/.local/bin` precisa estar no `PATH`.
 
 ```sh
 tflint --version
