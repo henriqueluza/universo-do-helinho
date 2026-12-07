@@ -343,6 +343,8 @@ Essa tabela **é o registro de uso por job** que a Issue pede (tokens, modelo, q
 
 ### 9.3 Transições
 
+> **Nota (07/12/2026, ADR-0009 §2):** além de aprovar uma a uma, haverá "Aprovar todas" por pedido, com confirmação da quantidade e as mesmas validações abaixo por sugestão.
+
 - **Aprovar** uma sugestão: em uma transação, cria a `Question` pelo construtor do domínio (que valida de novo, `Question.cs:18-26`) com `Origin = Ai` e a proveniência, chama `Approve()`, e marca a sugestão `Approved` com quem e quando.
 - **Editar:** abre o criador preenchido com a sugestão. **Nada é gravado ao abrir.** Ao salvar, `SaveQuestion` cria a `Question` em rascunho com `Origin = Ai` e a sugestão vira `Edited`, na mesma transação. Se a pessoa cancelar, a sugestão continua `Pending`.
 - **Descartar:** a sugestão vira `Discarded` com quem e quando. Some da lista de revisão.
