@@ -1,4 +1,4 @@
-# Propostas de contrato da API (P1–P23)
+# Propostas de contrato da API (P1–P24)
 
 **Status: pendente de aceite do desenvolvedor Unity.**
 
@@ -7,6 +7,8 @@ Aprovadas por Henrique em 09/11/2026 **para o MVP, como PROPOSTA**. Fecham as la
 Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 
 **Revisão de 01/12/2026 (ADR-0006):** `rotas-api.md` passou à versão de 30/11/2026 do desenvolvedor Unity. P1 e P10 mudaram; P17–P22 são novas e respondem às lacunas 5.6, 5.6b, 5.7 e 5.8, à regra 1.9 e à rota `GET /curiosities`. P17–P20 são PROPOSTA aprovada por Henrique para implementação, pendente de aceite da contratante. P21, P22 e P23 foram decididas no ADR-0007 (01/12/2026).
+
+**Revisão de 07/12/2026 (ADR-0010):** P24 é nova e define o push real por FCM: quando o jogo registra o token e o que chega no payload da notificação. P9 não muda de forma. PROPOSTA pendente de aceite do desenvolvedor Unity e do aceite do ADR-0010.
 
 | # | Tema | Proposta |
 |---|---|---|
@@ -18,7 +20,7 @@ Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 | P6 | Missão genérica em `GET /quests/daily` | `quiz_type: ""`, nunca `null` |
 | P7 | Datas | Sempre texto ISO 8601 em UTC com sufixo `Z` |
 | P8 | Sessão de quiz | O servidor mantém a sessão por aluno e tipo de quiz. `GET /quiz/random` devolve a pergunta corrente da sessão, com `position` e `total`. Responder de novo a mesma pergunta devolve o mesmo resultado, sem somar XP |
-| P9 | `POST /devices/push-token` | `{ "token": "...", "platform": "android" }`. Responde 204. Só registra; não há envio no MVP |
+| P9 | `POST /devices/push-token` | `{ "token": "...", "platform": "android" }`. Responde 204. Só registra; não há envio no MVP. Envio real e semântica do registro: P24 |
 | P10 | `POST /user/inventory` | Responde 200 com a seleção gravada, no formato do GET, com `slot` (atende a lacuna 5.6b e a regra 1.9) |
 | P11 | `GET /user/badges` | Parâmetro `?page=1`; tamanho de página fixo no servidor: 24 (182 conquistas = 8 páginas). `page` ausente vale 1; inválida (menor que 1, não numérica ou fora de `int`) responde 400 `invalid_page`; além do fim devolve `badges: []` |
 | P12 | Catálogo de customização | Fixo no jogo; não há rota |
@@ -33,6 +35,7 @@ Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 | P21 | Quantidade de missões em `GET /quests/daily` | **Decidido (ADR-0007):** no máximo três missões cadastradas; o painel recusa a quarta, e o jogo trava a expectativa em três. Cada missão tem tipo interno (`answer`, `correct`, `streak`), que não vai no payload. Tempo esgotado não soma em nenhum tipo |
 | P22 | Arte e paginação das conquistas (lacuna 5.6) | **Decidido (ADR-0007):** opção 1 do jogo. As conquistas são as seis com arte (`amigo-da-natureza`, `cem-perguntas`, `curioso-do-mes`, `leitor-da-lia`, `nivel-10`, `visitou-o-atelie`), o `id` é o identificador de arte e `visual` repete o `id`. O Perfil mostra a página 1, que traz as seis. Regras de desbloqueio no ADR-0007 §2.1 |
 | P23 | `POST /forgot-password` (seção 6) | **Decidido (ADR-0007):** rota anônima, corpo `{ "username": "..." }` (matrícula, usuário ou e-mail). Responde **sempre 204 sem corpo**, exista a conta ou não. Se o aluno existe, está aprovado e tem e-mail do responsável, a API envia ao responsável o e-mail de troca de senha (ou de primeiro acesso, se não há senha). Mesmo limite de taxa do login (`Api:Auth:LoginRateLimit`/`LoginRateWindow`, por IP, contagem separada); estourado, 429. Implementado na #368: reaproveita o trabalho `email.student-access` do botão "Enviar acesso", não duplica se há envio pendente e respeita 3 por hora por aluno; corpo inválido, outro Content-Type, conta de administrador e aluno não aprovado também dão 204 |
+| P24 | Push real (ADR-0010) | **PROPOSTA (ADR-0010 §10), pendente de aceite do desenvolvedor Unity.** `POST /devices/push-token` não muda de forma. O jogo chama depois de todo login e sempre que o SDK do Firebase entregar token novo; repetir com o mesmo token atualiza a data de registro, e token sem novo registro em 90 dias é descartado. No iPhone vai o token de registro do FCM (não o do APNs), com `platform: "ios"`. O token pertence ao último aluno que o registrou. A notificação traz `notification` (título e corpo) e `data` com quatro campos de texto, sempre presentes: `type` (`event_new`, `event_ending`, `daily_quests`, `badge_unlocked`, `notice`), `screen` (`home`, `quests`, `profile`), `quiz_type` (tipo do evento ou `""`) e `ref` (id do evento, código da conquista, id do aviso ou `""`). Nenhum campo nem texto leva id, nome ou matrícula do aluno. Do lado do jogo: só o pacote de Messaging do Firebase, sem Analytics; permissão pedida depois do login |
 
 ## Códigos de erro (P4)
 
