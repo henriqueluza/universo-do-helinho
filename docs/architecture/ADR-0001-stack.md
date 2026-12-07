@@ -170,7 +170,9 @@ Deploy planejado para a fase final.
 
 Também valem: antiforgery nos formulários do painel, cookies `HttpOnly` e `SameSite`, autorização por papel em toda página e rota, HTTPS obrigatório quando houver ambiente publicado.
 
-**Fica para antes de receber dado real** (ADR próprio): proteção em repouso de CPF e RG, política de retenção e exclusão, registro de consentimento do responsável com histórico, auditoria completa, MFA para master.
+> **Nota (07/12/2026, ADR-0009):** CPF e RG saíram do cadastro do aluno; a proteção em repouso deles deixa de ser necessária. Ver `ADR-0009-decisoes-07-12-2026.md`.
+
+**Fica para antes de receber dado real** (ADR próprio): ~~proteção em repouso de CPF e RG~~ (obsoleta, ADR-0009), política de retenção e exclusão, registro de consentimento do responsável com histórico, auditoria completa, MFA para master.
 
 ### Risco R3 — cláusula contratual de IA
 

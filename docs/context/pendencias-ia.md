@@ -24,6 +24,6 @@ Os identificadores `IA-n` são próprios deste arquivo; não se confundem com as
 | IA-2 | 30 dias para o texto descartado e, na mesma purga, para o assunto do pedido (#337) |
 | IA-3 | "Editada a partir da IA" também para sugestão editada na revisão (#342); o selo aparece só no painel |
 | IA-4 | Claude Haiku, conta da contratante, limite de US$ 10 por mês. Chave criada pelo Henrique |
-| IA-5 | Regras da seção 7 do ADR-0004. Antes de ligar em produção, a equipe pedagógica revisa uma amostra no próprio fluxo de revisão do painel, que já exige aprovação humana de cada questão |
+| IA-5 | Regras da seção 7 do ADR-0004. Antes de ligar em produção, a equipe pedagógica revisa uma amostra no próprio fluxo de revisão do painel. **Atualizada em 07/12/2026 (ADR-0009 §2):** além da aprovação individual, haverá "Aprovar todas" por pedido, gesto de uma pessoa autenticada, com confirmação que diz quantas questões serão aprovadas e as mesmas validações da individual. Risco aceito pelo Henrique: questão aprovada sem leitura individual |
 | IA-6 | Pode: até 80 enunciados do mesmo tipo e faixa, sem nenhum dado de pessoa |
 | IA-7 | Funcionalidade pronta; `Off` em produção até a chave existir, e ligar é só configuração |
