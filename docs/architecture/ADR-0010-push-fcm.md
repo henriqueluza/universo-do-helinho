@@ -1,11 +1,11 @@
 # ADR-0010 — Push real por FCM (Android e iPhone) e os cinco gatilhos de notificação
 
 **Data:** 07/12/2026 · **Status:** proposto (aguarda aceite do Henrique no PR) · **Autor:** agente de implementação, Issue #440 · **Decisor:** Henrique (provedor, contas e gatilhos decididos por ele em 07/12/2026; o resto é proposta deste ADR)
-**Base:** ADR-0001 §2 (provedores atrás de portas, fake em `Infrastructure`), ADR-0002 §10 (variáveis), ADR-0003 §5 e §6 (fila `QueueJobs`, `IJobHandler`, idempotência, retenção), ADR-0004 §6.4 (SDK oficial × `HttpClient` tipado), ADR-0007 §2.1 (conquistas) e §6 (LGPD, "fornecedor novo exige ADR"), ADR-0008 (estado remoto do Terraform), PRD §6, discovery §16, `docs/context/propostas-contrato-api.md` (P9, P17), Issue #440.
+**Base:** ADR-0001 §2 (provedores atrás de portas, fake em `Infrastructure`), ADR-0002 §10 (variáveis), ADR-0003 §5 e §6 (fila `QueueJobs`, `IJobHandler`, idempotência, retenção), ADR-0004 §6.4 (SDK oficial × `HttpClient` tipado), ADR-0007 §2.1 (conquistas) e §6 (LGPD, "fornecedor novo exige ADR"), ADR-0008 (estado remoto do Terraform, `ADR-0008-estado-remoto-terraform.md`), PRD §6, discovery §16, `docs/context/propostas-contrato-api.md` (P9, P17), Issue #440.
 
 **Nível de arquitetura:** `clean`. Este ADR não muda o nível.
 
-**Este PR é só documentação.** Nenhum código, migração ou pacote entra aqui. A seção 14 lista as fatias que viram Issues depois do aceite.
+**Este PR é só documentação.** Nenhum código, migração ou pacote entra aqui. A seção 16, a última, lista as fatias que viram Issues depois do aceite.
 
 ---
 
@@ -36,7 +36,7 @@ Decisões do Henrique em 07/12/2026, registradas aqui:
 | F5 | api.nuget.org (registro dos pacotes) e api.osv.dev | `FirebaseAdmin` 3.7.1, publicado em 12/11/2026, Apache-2.0, dependências `Google.Api.Gax.Rest` ≥ 4.15.2, `Google.Apis.Auth` ≥ 1.77.0 e `System.Collections.Immutable`; `Google.Apis.Auth` puxa `Google.Apis`, `Google.Apis.Core` (→ `Newtonsoft.Json` ≥ 13.0.4) e `System.Management`. Licenças Apache-2.0 e BSD-3-Clause. **Nenhuma vulnerabilidade conhecida no OSV** para `FirebaseAdmin` 3.7.1, `Google.Api.Gax.Rest` 4.15.2, `Google.Apis.Auth` 1.77.0, `Newtonsoft.Json` 13.0.4 e `System.Management` 7.0.2 |
 | F6 | docs.cloud.google.com/dotnet/docs/reference/Google.Apis (`CredentialFactory`, `GoogleCredential`) | `GoogleCredential.FromFile` está obsoleto por risco de segurança; a recomendação é `CredentialFactory`, que cria a credencial **do tipo pedido** a partir do JSON. `GoogleCredential.FromJson` ainda existe, com aviso sobre configuração não validada |
 
-O que não foi conferido e fica para a Issue do adaptador (seção 14): a assinatura exata de `CredentialFactory.FromJson<ServiceAccountCredential>(…)` na versão que o `FirebaseAdmin` 3.7.1 resolve, e se `FirebaseMessaging.SendAsync` aceita `CancellationToken` (confirmar no Context7, regra `00-engineering.md`).
+O que não foi conferido e fica para a Issue do adaptador (seção 16): a assinatura exata de `CredentialFactory.FromJson<ServiceAccountCredential>(…)` na versão que o `FirebaseAdmin` 3.7.1 resolve, e se `FirebaseMessaging.SendAsync` aceita `CancellationToken` (confirmar no Context7, regra `00-engineering.md`).
 
 ## 3. Decisão (resumo)
 
@@ -76,7 +76,7 @@ Regras do uso do SDK:
 - **Escopo do token** só `https://www.googleapis.com/auth/firebase.messaging`, não `cloud-platform`.
 - **Envio individual** (`SendAsync` de uma mensagem por token), sem `SendEach`/multicast: a fila já dá um trabalho por aparelho (seção 8) e o resultado por token fica exato.
 - O log do `HttpClient` do SDK fica em `Warning` (cabeçalho `Authorization` com o token OAuth nunca vai para log), como a Brevo (ADR-0003 §4.4).
-- **Caminho de volta:** se a auditoria do pacote (seção 14, fatia 1) reprovar, vale B. A porta não muda.
+- **Caminho de volta:** se a auditoria do pacote (seção 16, fatia 1) reprovar, vale B. A porta não muda.
 
 ### 4.2 Classificação das respostas
 
@@ -213,7 +213,7 @@ O índice único de `IdempotencyKey` faz o relógio ser seguro com duas réplica
 
 ### 8.4 Limpeza
 
-- `PushTokens`: apagado no `TokenInvalid`, na exclusão do aluno (cascata que já existe) e **90 dias sem novo registro** (`RegisteredAt` passa a ser atualizado a cada `POST /devices/push-token` do mesmo aluno, seção 10). O FCM recomenda descartar token parado; 90 dias é a proposta conservadora (o FCM invalida sozinho em 270).
+- `PushTokens`: apagado no `TokenInvalid`, na exclusão do aluno (cascata que já existe) e **90 dias sem novo registro** (`RegisteredAt` passa a ser atualizado a cada `POST /devices/push-token` do mesmo aluno, seção 10). O FCM recomenda descartar token parado (F3); 90 dias é a proposta conservadora deste ADR.
 - `PushNotifications`: apagadas **30 dias** depois de criadas (limite e não repetição só precisam do dia e do evento).
 - `PushNotices`: texto apagado em 30 dias (seção 7).
 - A limpeza roda na limpeza diária que o worker já faz (ADR-0003 §5.6).
@@ -237,7 +237,7 @@ Nenhum gatilho enfileira nada, o relógio não roda e a tela de avisos mostra "E
   - `variaveis_web.Push__Fcm__ProjectId` (opcional, validado com `^[a-z][a-z0-9-]{4,28}[a-z0-9]$`);
   - `variable "fcm_service_account_json"`, `sensitive = true`, `default = ""`, validada com `can(jsondecode(...))` e `type == "service_account"`, e enviada em `segredos_web` **só** ao ambiente com `Fcm` (vazio não é enviado);
   - validação cruzada: `Fcm` exige o id do projeto e o segredo.
-- **Estado do Terraform:** o valor sensível fica no estado remoto (ADR-0008), cifrado no bucket e acessível só ao Henrique, como `brevo_api_key` e `ai_api_key` já ficam.
+- **Estado do Terraform:** o valor sensível fica no estado remoto (`ADR-0008-estado-remoto-terraform.md`), cifrado no bucket e acessível só ao Henrique, como `brevo_api_key` e `ai_api_key` já ficam.
 - Agentes só escrevem o Terraform e rodam `fmt`, `init -backend=false`, `validate` e `tflint`. Criar o projeto Firebase, a conta de serviço, a chave, a chave do APNs e preencher os valores é do Henrique (CLAUDE.md).
 
 ## 10. Contrato do jogo (proposta P24)
@@ -286,32 +286,14 @@ Este ADR é o "ADR próprio" que a regra do contrato congelado (CLAUDE.md) exige
 
 | Ameaça | Impacto | Como o desenho trata |
 |---|---|---|
-| **Vazamento da credencial da conta de serviço** (repositório, log, imagem, estado do Terraform, captura de tela) | Quem tem a chave manda push arbitrário para qualquer aparelho do app: golpe ou conteúdo impróprio para crianças | Só em variável sensível da Railway e no estado remoto cifrado (ADR-0008); nunca em repositório, log ou mensagem de erro; `gitleaks` e `security-scan.sh` no CI. Conta de serviço com **um papel só** ("Firebase Cloud Messaging API Admin"), sem `Editor` nem `Owner`. Rotação a cada 90 dias e revogação imediata no console do Google Cloud se houver suspeita (runbook da fatia de infra). Credencial aceita só como conta de serviço (seção 4.1) |
+| **Vazamento da credencial da conta de serviço** (repositório, log, imagem, estado do Terraform, captura de tela) | Quem tem a chave manda push arbitrário para qualquer aparelho do app: golpe ou conteúdo impróprio para crianças | Só em variável sensível da Railway e no estado remoto cifrado (`ADR-0008-estado-remoto-terraform.md`); nunca em repositório, log ou mensagem de erro; `gitleaks` e `security-scan.sh` no CI. Conta de serviço com **um papel só** ("Firebase Cloud Messaging API Admin"), sem `Editor` nem `Owner`. Rotação a cada 90 dias e revogação imediata no console do Google Cloud se houver suspeita (runbook da fatia de infra). Credencial aceita só como conta de serviço (seção 4.1) |
 | **Abuso do aviso manual** (administrador mal-intencionado ou conta de painel tomada) | Mensagem imprópria, golpe ou pedido de dado chegando a centenas de crianças | Só master e administrador da própria unidade (política do painel + filtro de unidade); antiforgery do Razor Pages; texto curto, sem link, e-mail, telefone nem sequência de dígitos; título fixo; 2 por unidade por dia; atraso de 5 minutos cancelável por outro administrador ou pelo master; autoria e horário gravados e visíveis na lista. As contas de painel já têm a política de senha do ADR-0007 §3 |
 | **Vazamento de dado da criança no texto** | Nome, nota ou matrícula na tela bloqueada de um aparelho compartilhado e nos registros do Google e da Apple | Texto automático fixo no código; título do evento (texto livre) fora do push; só rótulo de tipo e título do catálogo; validação do aviso manual; `data` sem id de aluno; teste por gatilho que confere o texto contra uma lista de proibidos (nome e matrícula do aluno do teste) |
 | **Excesso de notificações** (defeito no relógio ou gatilho em laço) | Spam para crianças; o FCM limita o aparelho | Limite diário com índice único no banco; `IdempotencyKey` por gatilho e referência; janela de envio |
 | **Token de outro aluno** (aparelho compartilhado) | Aviso de conquista de A aparece com B logado | Texto sem dado do aluno; o token é do último que registrou (seção 10) |
 | **Token ou texto em log** | Vazamento por log | Log só com id do trabalho, tipo, tentativa, classe do resultado e código; `HttpClient` do SDK em `Warning` |
 
-## 14. Fatias de implementação
-
-Cada fatia cabe em até 400 linhas (código e testes; gerados e documentação fora da conta). As Issues são abertas depois do aceite deste ADR, sem `agent:authorized` até o Henrique autorizar.
-
-| # | Fatia | Tipo | Tamanho estimado | Depende de |
-|---|---|---|---|---|
-| 1 | Adicionar `FirebaseAdmin` 3.7.1 (Central Package Management) com `supply-chain-risk-auditor` e `dotnet list package --vulnerable --include-transitive`; conferir no Context7 as APIs da seção 2 | chore(deps) | xs | aceite deste ADR |
-| 2 | Migração do push (seção 12): `LiveEvents.CreatedAt`, `PushNotifications`, `PushNotices`, entidades e configurações; atualizar a lista fixa de migrações dos testes de esquema | feat(dados) | s | aceite deste ADR; última migração em fila (ADR-0009) |
-| 3 | Porta nova `IPushSender` + `PushMessage`/`PushSendResult`, opções `Push` com validação na subida, registro `Fake`/`Fcm`/`Off` em `Composition/Areas/Push.cs`, adaptador `FcmPushSender` com a classificação da seção 4.2, testes com `HttpMessageHandler` falso | feat(push) | m | 1 |
-| 4 | Tratadores `push.fanout` e `push.deliver`, `PushRules` (janela, limite, prioridade, textos), apagar token inválido, limpeza da seção 8.4, `PushToken` com `RegisteredAt` atualizado no P9 | feat(push) | m | 2, 3 |
-| 5 | Gatilhos 1 (evento novo, em `ManageLiveEvents`) e 4 (conquista, em `BadgeRules`), na mesma transação | feat(push) | s | 4 |
-| 6 | Relógio do push (seção 8.3) com gatilhos 2 e 3 | feat(push) | s | 4 |
-| 7 | Tela `/Avisos` do painel (gatilho 5): formulário, regras de conteúdo, prévia, cancelamento, lista com autoria; protocolo de design e capturas | feat(painel) | m | 4 |
-| 8 | Terraform: `Push__Provider`, `push_provider` por ambiente, `Push__Fcm__ProjectId`, `fcm_service_account_json` com validações; runbook `docs/operations/push-runbook.md` (projeto Firebase, conta de serviço com papel mínimo, chave do APNs, rotação, teste de fumaça com aparelho de teste) | chore(infra) | s | 3 (pode correr em paralelo com 4–7) |
-| 9 | Contrato: enviar P24 ao desenvolvedor Unity (comunicação da #36, com o Henrique) | — | — | aceite deste ADR |
-
-Ordem: 1 e 2 em paralelo; 3 depois de 1; 4 depois de 2 e 3; 5, 6 e 7 em paralelo depois de 4; 8 depois de 3. **Ligar `Fcm` na homologação** depende das fatias 1–8, da conta e da chave criadas pelo Henrique e do aceite da P24.
-
-## 15. Consequências
+## 14. Consequências
 
 **Positivas**
 - Os cinco gatilhos contratados cabem na fila que já existe: sem broker, sem biblioteca de agendamento, sem segundo worker.
@@ -319,20 +301,20 @@ Ordem: 1 e 2 em paralelo; 3 depois de 1; 4 depois de 2 e 3; 5, 6 e 7 em paralelo
 - `Fake` mantém desenvolvimento, testes e homologação sem conta nem credencial; ligar `Fcm` é configuração.
 
 **Negativas e riscos**
-- **Pacote novo com 7 transitivos** (incluindo `Newtonsoft.Json`), mantido pelo Google. Mitigação: auditoria na fatia 1 e caminho de volta (seção 4.1, B).
+- **Pacote novo com 7 transitivos** (incluindo `Newtonsoft.Json`), mantido pelo Google. Mitigação: auditoria na fatia 1 (seção 16) e caminho de volta (seção 4.1, B).
 - **Contas da Rock:** a FUNDHAS depende da Rock para o push enquanto o projeto Firebase e a equipe Apple forem dela; a troca exige build novo do jogo (seção 11).
 - **Regras de produto decididas sem a contratante:** janela, limite, prioridade, horário do lembrete (17h), textos e regras do aviso. São constantes marcadas PROPOSTA; mudar é um PR pequeno, sem migração. Se a contratante pedir outro horário ou mais de uma notificação por dia, o índice único do limite precisa de migração.
 - **Suspensão por erro do APNs para o laço inteiro**, inclusive Android (seção 4.2). Aceito: é configuração quebrada que precisa de gente.
 - **Aparelho compartilhado** continua recebendo avisos do último aluno até outro entrar.
 - **P24 precisa chegar ao desenvolvedor Unity** (comunicação da #36), junto com a integração do SDK do Firebase no jogo, que é trabalho do lado de lá.
 
-## 16. Decisões tomadas sem humano (07/12/2026)
+## 15. Decisões tomadas sem humano (07/12/2026)
 
 Registradas para o aceite; todas reversíveis por PR.
 
 - Número do ADR: 0010 (o 0009 está no PR #441).
 - SDK oficial em vez de cliente próprio (seção 4.1), seguindo o precedente do ADR-0004 D4.
-- Janela 9h–19h todos os dias, uma automática por dia, prioridade 1 > 2 > 4 > 3 (evento novo, evento terminando, conquista, lembrete), adiamento só do evento novo (seção 6).
+- Janela 9h–19h todos os dias, uma automática por dia, prioridade evento novo > evento terminando > conquista > lembrete (ordem 1 a 4 da seção 6), adiamento só do evento novo (seção 6).
 - Lembrete às 17h; "não jogou" = nenhuma resposta no dia de Brasília.
 - "Respondeu no evento" = respondeu ao tipo do evento desde a criação dele, com `LiveEvents.CreatedAt` novo.
 - Título do evento fora do push; textos fixos da seção 5.
@@ -340,3 +322,23 @@ Registradas para o aceite; todas reversíveis por PR.
 - Token sem novo registro em 90 dias é descartado.
 - P9 sem mudança de forma; payload com `type`, `screen`, `quiz_type` e `ref` (P24).
 - O ADR-0007 §6 não foi editado aqui (o PR #441 mexe nele); a lista de fornecedores passa a valer por este ADR.
+
+## 16. Fatias de implementação
+
+Cada fatia cabe em até 400 linhas (código e testes; gerados e documentação fora da conta). As Issues são abertas depois do aceite deste ADR, sem `agent:authorized` até o Henrique autorizar.
+
+| # | Fatia | Tipo | Tamanho estimado | Depende de |
+|---|---|---|---|---|
+| 1 | Adicionar `FirebaseAdmin` 3.7.1 (Central Package Management) com `supply-chain-risk-auditor` e `dotnet list package --vulnerable --include-transitive`; conferir no Context7 as APIs da seção 2 | chore(deps) | xs | aceite deste ADR |
+| 2 | Migração do push (seção 12): `LiveEvents.CreatedAt`, `PushNotifications`, `PushNotices`, entidades e configurações; atualizar a lista fixa de migrações dos testes de esquema | feat(dados) | s | aceite deste ADR; última migração em fila (ADR-0009) |
+| 3a | Porta nova `IPushSender` + `PushMessage`/`PushSendResult`, `FakePushSender` ajustado, opções `Push` com validação na subida e registro `Fake`/`Fcm`/`Off` em `Composition/Areas/Push.cs` (com `Fcm` ainda recusado na subida até a 3b) | feat(push) | s | aceite deste ADR |
+| 3b | Adaptador `FcmPushSender` com a classificação da seção 4.2 e testes com `HttpMessageHandler` falso; libera `Fcm` no registro | feat(push) | m (250 a 350) | 1, 3a |
+| 4a | `PushRules` (janela, limite, prioridade, textos) e tratador `push.fanout` (destinatários, `PushNotifications`, criação dos `push.deliver`) | feat(push) | m | 2, 3a |
+| 4b | Tratador `push.deliver` (monta a mensagem, chama a porta, apaga token inválido), limpeza da seção 8.4 e `RegisteredAt` atualizado no P9 | feat(push) | s | 4a |
+| 5 | Gatilhos 1 (evento novo, em `ManageLiveEvents`) e 4 (conquista, em `BadgeRules`), na mesma transação | feat(push) | s | 4a |
+| 6 | Relógio do push (seção 8.3) com gatilhos 2 e 3 | feat(push) | s | 4a |
+| 7 | Tela `/Avisos` do painel (gatilho 5): formulário, regras de conteúdo, prévia, cancelamento, lista com autoria; protocolo de design e capturas | feat(painel) | m | 4a |
+| 8 | Terraform: `Push__Provider`, `push_provider` por ambiente, `Push__Fcm__ProjectId`, `fcm_service_account_json` com validações; runbook `docs/operations/push-runbook.md` (projeto Firebase, conta de serviço com papel mínimo, chave do APNs, rotação, teste de fumaça com aparelho de teste) | chore(infra) | s | 3a (pode correr em paralelo com 3b–7) |
+| 9 | Contrato: enviar P24 ao desenvolvedor Unity (comunicação da #36, com o Henrique) | — | — | aceite deste ADR |
+
+Ordem: 1, 2 e 3a em paralelo; 3b depois de 1 e 3a; 4a depois de 2 e 3a; 4b, 5, 6 e 7 em paralelo depois de 4a; 8 depois de 3a. Nenhuma passa de 400 linhas na estimativa; se uma crescer, fatia de novo pela regra de `small-prs.md`. **Ligar `Fcm` na homologação** depende de todas as fatias, da conta e da chave criadas pelo Henrique e do aceite da P24.
