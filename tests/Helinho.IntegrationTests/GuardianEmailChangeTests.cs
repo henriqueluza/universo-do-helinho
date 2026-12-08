@@ -136,7 +136,7 @@ public class GuardianEmailChangeTests(PostgresFixture postgres) : IAsyncLifetime
         {
             var user = new AppUser { UserName = "troca-legado", UnitId = _unit.Id, SecurityStamp = "carimbo-original" };
             db.Users.Add(user); // o id nasce ao entrar no contexto
-            var legacy = new Student(user.Id, _unit.Id, "TRO-0001", "Aluno Fictício", "11.111.111-1", "111.111.111-11",
+            var legacy = new Student(user.Id, _unit.Id, "TRO-0001", "Aluno Fictício",
                 "Rua Sintética, 1", new DateOnly(2018, 5, 20), "Responsável Fictício", "5A", new DateOnly(2026, 11, 22));
             db.Students.Add(legacy);
             await db.SaveChangesAsync(Ct);

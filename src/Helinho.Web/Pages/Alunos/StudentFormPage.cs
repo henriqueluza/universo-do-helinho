@@ -9,10 +9,6 @@ public sealed class StudentInput
 {
     public string? FullName { get; set; }
 
-    public string? Rg { get; set; }
-
-    public string? Cpf { get; set; }
-
     public string? Address { get; set; }
 
     public DateOnly? BirthDate { get; set; }
@@ -25,13 +21,11 @@ public sealed class StudentInput
 
     public bool GuardianApproved { get; set; }
 
-    public StudentForm ToForm() => new(FullName, Rg, Cpf, Address, BirthDate, GuardianName, GuardianEmail, ClassName, GuardianApproved);
+    public StudentForm ToForm() => new(FullName, Address, BirthDate, GuardianName, GuardianEmail, ClassName, GuardianApproved);
 
     public static StudentInput From(StudentForm f) => new()
     {
         FullName = f.FullName,
-        Rg = f.Rg,
-        Cpf = f.Cpf,
         Address = f.Address,
         BirthDate = f.BirthDate,
         GuardianName = f.GuardianName,

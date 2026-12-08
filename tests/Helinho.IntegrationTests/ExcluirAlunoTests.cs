@@ -73,7 +73,7 @@ public class ExcluirAlunoTests(PostgresFixture postgres, ExcluirAlunoTests.Share
         await users.SetAuthenticationTokenAsync(user, "sintetico", "token", tag);
 
         var db = sp.GetRequiredService<AppDbContext>();
-        var student = new Student(user.Id, shared.UnitId, enrollment, name, "33.333.333-3", "333.333.333-33",
+        var student = new Student(user.Id, shared.UnitId, enrollment, name,
             "Rua Sintética, 3", new DateOnly(2017, 3, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 22));
         student.ApproveByGuardian();
         var question = await db.Questions.AsNoTracking().FirstAsync(Ct);
@@ -86,6 +86,8 @@ public class ExcluirAlunoTests(PostgresFixture postgres, ExcluirAlunoTests.Share
             new QueueJob(new JobRequest("email.student-access", student.Id, new JobPayload(), TimeSpan.FromHours(72)), now),
             new QueueJob(new JobRequest("email.password-reset", user.Id, new JobPayload(), TimeSpan.FromHours(1)), now));
         await db.SaveChangesAsync(Ct);
+        // Aluno gravado pela versão anterior, com CPF e RG (sintéticos): a exclusão segue igual (ADR-0009, etapa expandir).
+        await db.Database.ExecuteSqlAsync($"UPDATE \"Students\" SET \"Cpf\" = '000.000.000-00', \"Rg\" = 'FICT-RG-00' WHERE \"Id\" = {student.Id}", Ct);
         return new Created(student.Id, user.Id, enrollment, name);
     }
 

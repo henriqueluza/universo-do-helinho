@@ -89,7 +89,7 @@ public partial class DashboardRecreioCalorFeedTests(PostgresFixture postgres, Da
         {
             var user = new AppUser { UserName = "feed-" + Guid.NewGuid().ToString("N")[..8], UnitId = unit.Id };
             db.Users.Add(user);
-            var student = new Student(user.Id, unit.Id, "FEED-" + name[..3], name, "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+            var student = new Student(user.Id, unit.Id, "FEED-" + name[..3], name, "Rua Sintética, 1",
                 new DateOnly(2018, 3, 1), "Responsável Fictício", "5A", today);
             db.Students.Add(student);
             await db.SaveChangesAsync(Ct);

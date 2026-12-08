@@ -91,7 +91,7 @@ public class UserStatsTests(PostgresFixture postgres)
         db.Users.Add(user);
         db.Units.Add(unit);
         var student = new Student(
-            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "Rua Sintética, 1",
             new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
         db.Students.Add(student);
         var now = DateTimeOffset.UtcNow;

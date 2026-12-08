@@ -88,7 +88,7 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
         {
             var user = new AppUser { UserName = enrollment.ToLowerInvariant(), UnitId = UnitId };
             db.Users.Add(user);
-            var student = new Student(user.Id, UnitId, enrollment, "Aluno Sintético da Tela", "22.222.222-2", "222.222.222-22",
+            var student = new Student(user.Id, UnitId, enrollment, "Aluno Sintético da Tela",
                 "Rua Sintética, 2", new DateOnly(2017, 3, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 22));
             if (guardianEmail is not null)
             {
@@ -244,8 +244,6 @@ public class AcessoAlunoTelaTests(PostgresFixture postgres, AcessoAlunoTelaTests
     private static Dictionary<string, string> Fields(string fullName, string guardianEmail) => new()
     {
         ["Input.FullName"] = fullName,
-        ["Input.Rg"] = "33.333.333-3",
-        ["Input.Cpf"] = "529.982.247-25",
         ["Input.Address"] = "Rua Sintética, 3",
         ["Input.BirthDate"] = "2017-03-01",
         ["Input.ClassName"] = "5A",

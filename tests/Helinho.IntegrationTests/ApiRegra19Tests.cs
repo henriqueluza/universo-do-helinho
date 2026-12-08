@@ -123,7 +123,7 @@ public class ApiRegra19Tests(PostgresFixture postgres)
         var unit = new Unit($"Unidade {tag}");
         db.Units.Add(unit);
         var student = new Student(
-            user.Id, unit.Id, $"M{tag}", "Aluno Sintético", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
+            user.Id, unit.Id, $"M{tag}", "Aluno Sintético", "Rua Fictícia, 1",
             Birth, "Responsável Sintético", "5A", new DateOnly(2026, 11, 10));
         student.ApproveByGuardian();
         db.Students.Add(student);

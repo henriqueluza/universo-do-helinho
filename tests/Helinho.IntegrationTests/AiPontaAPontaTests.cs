@@ -108,7 +108,7 @@ public partial class AiPontaAPontaTests(PostgresFixture postgres, AiHostDeTeste 
         var user = new AppUser { UserName = $"aluno{suffix}", UnitId = unit.Id };
         db.Users.Add(user); // o Add gera o id do usuário
         db.Units.Add(unit);
-        var student = new Student(user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+        var student = new Student(user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "Rua Sintética, 1",
             new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
         db.Students.Add(student);
         await db.SaveChangesAsync(Ct);

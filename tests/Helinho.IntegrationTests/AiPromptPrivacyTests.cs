@@ -34,7 +34,7 @@ public class AiPromptPrivacyTests(PostgresFixture postgres)
 
         string?[] values =
         [
-            .. students.SelectMany(s => new[] { s.FullName, s.Enrollment, s.Rg, s.Cpf, s.Address, s.GuardianName, s.Id.ToString(), s.UserId.ToString() }),
+            .. students.SelectMany(s => new[] { s.FullName, s.Enrollment, s.Address, s.GuardianName, s.Id.ToString(), s.UserId.ToString() }),
             .. users.SelectMany(u => new[] { u.UserName, u.Email, u.PhoneNumber, u.Id.ToString() }),
             .. units.SelectMany(u => new[] { u.Name, u.Id.ToString() }),
         ];

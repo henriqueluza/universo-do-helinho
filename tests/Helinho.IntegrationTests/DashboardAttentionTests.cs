@@ -228,7 +228,7 @@ public class DashboardAttentionTests(PostgresFixture postgres) : IAsyncLifetime
     private static Student NewStudent(AppDbContext db, Unit unit, string name, string className, DateOnly birth)
     {
         var user = db.Users.Add(new AppUser { UserName = $"attention-{name}" }).Entity; // o Add gera o Id
-        var student = new Student(user.Id, unit.Id, $"ATT-{name}", name, "00.000.000-0", "000.000.000-00", "Rua Sintética, 1", birth,
+        var student = new Student(user.Id, unit.Id, $"ATT-{name}", name, "Rua Sintética, 1", birth,
             "Responsável Fictício", className, DateOnly.FromDateTime(Now.UtcDateTime));
         db.Students.Add(student);
         return student;
