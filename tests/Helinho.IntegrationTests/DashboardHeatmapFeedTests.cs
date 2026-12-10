@@ -21,7 +21,7 @@ public class DashboardHeatmapFeedTests(PostgresFixture postgres) : IAsyncLifetim
     private static readonly DateTimeOffset Now = At(10, 20);
     private static readonly DashboardQuery Week = new(null, 7, null);
     private static readonly string[] Forbidden =
-        ["Souza", "Lima", "Ferreira", "Pereira", "MAT-", "11.111.111-1", "222.222.222-22", "Rua Sintética", "Responsável", "@", "5A"];
+        ["Souza", "Lima", "Ferreira", "Pereira", "MAT-", "Rua Sintética", "Responsável", "@", "5A"];
     private readonly string _database = $"calor_{Guid.NewGuid():N}";
     private readonly Unit _unitA = new("Unidade A");
     private readonly Unit _unitB = new("Unidade B");
@@ -278,6 +278,6 @@ public class DashboardHeatmapFeedTests(PostgresFixture postgres) : IAsyncLifetim
             .Options, user);
 
     private static Student NewStudent(Guid userId, Guid unitId, string name, DateOnly birth) =>
-        new(userId, unitId, $"MAT-{name[..3]}", name, "11.111.111-1", "222.222.222-22", "Rua Sintética, 1", birth,
+        new(userId, unitId, $"MAT-{name[..3]}", name, "Rua Sintética, 1", birth,
             "Responsável Fictício", "5A", DateOnly.FromDateTime(Now.UtcDateTime));
 }

@@ -76,7 +76,7 @@ public partial class DashboardRecreioTiposTests(PostgresFixture postgres, Dashbo
         };
         db.Users.AddRange(users);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        Student Novo(AppUser u, Unit unit, string name, string turma) => new(u.Id, unit.Id, $"TIP-{name}", name, "00.000.000-0", "000.000.000-00",
+        Student Novo(AppUser u, Unit unit, string name, string turma) => new(u.Id, unit.Id, $"TIP-{name}", name,
             "Rua Sintética, 1", new DateOnly(2018, 3, 1), "Responsável Fictício", turma, today);
         Student sa = Novo(users[0], a, "Ana", "5A"), sb = Novo(users[1], b, "Caio", "5A");
         db.Students.AddRange(sa, sb, Novo(users[2], a, "Beto", "3B"));

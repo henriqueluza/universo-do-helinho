@@ -98,5 +98,5 @@ public class PersistenceTests(PostgresFixture postgres)
     }
 
     private static Student NewStudent(Guid userId, Guid unitId, string enrollment) =>
-        new(userId, unitId, enrollment, "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1", new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Today);
+        new(userId, unitId, enrollment, "Aluno Fictício", "Rua Sintética, 1", new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Today);
 }

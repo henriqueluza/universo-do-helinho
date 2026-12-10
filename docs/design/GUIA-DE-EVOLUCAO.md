@@ -46,7 +46,7 @@ Ordem das camadas CSS: `tokens → base → components → screens → motion`. 
 5. **IA sugere, a equipe decide.** Todo conteúdo gerado nasce **Rascunho** e passa por **Pedir → Revisar → Aprovar**. Só aprovado chega ao jogo. Editar um aprovado devolve a rascunho (mesma regra que já existe para questões).
 6. **Contraste AA.** Texto pequeno ≥ 4,5:1 nos dois temas. `--ink-3` é o cinza mais claro permitido para texto.
 7. **Movimento com função e opcional.** Toda animação nova entra em `@layer motion` dentro de `@media (prefers-reduced-motion: no-preference)`.
-8. **Sem dado pessoal em lista.** CPF, RG e endereço só aparecem no formulário de edição do aluno (os testes verificam isso).
+8. **Sem dado pessoal em lista.** Endereço e demais dados cadastrais (CPF e RG saíram do cadastro, ADR-0009) só aparecem no formulário de edição do aluno (os testes verificam isso).
 
 ---
 

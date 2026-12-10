@@ -32,7 +32,7 @@ public partial class DashboardRecreioTests(PostgresFixture postgres)
         var users = new[] { new AppUser { UserName = "recreio-a", UnitId = a.Id }, new AppUser { UserName = "recreio-b", UnitId = b.Id } };
         db.Users.AddRange(users);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        Student Novo(AppUser u, Unit unit, string name) => new(u.Id, unit.Id, $"REC-{name}", name, "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+        Student Novo(AppUser u, Unit unit, string name) => new(u.Id, unit.Id, $"REC-{name}", name, "Rua Sintética, 1",
             new DateOnly(2018, 3, 1), "Responsável Fictício", "5A", today);
         Student sa = Novo(users[0], a, "Ana"), sb = Novo(users[1], b, "Caio");
         db.Students.AddRange(sa, sb);
