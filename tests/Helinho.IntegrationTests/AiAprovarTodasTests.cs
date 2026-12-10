@@ -118,7 +118,7 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         using var response = await AprovarTodasAsync(client, job, 3);
         var html = await FollowAsync(client, response);
 
-        Assert.Contains("1 sugestão aprovada; 2 ficaram pendentes: 2 repetem questões que já existem.", html, StringComparison.Ordinal);
+        Assert.Contains("1 sugestão aprovada; 2 ficaram pendentes: 1 repete uma questão que já existe e 1 repete outra sugestão deste pedido aprovada agora.", html, StringComparison.Ordinal);
         var (questions, suggestions) = await ReadAsync(factory);
         Assert.Equal("Boa sugestão sintética?", Assert.Single(questions).Statement);
         Assert.Equal([AiSuggestionStatus.Pending, AiSuggestionStatus.Approved, AiSuggestionStatus.Pending], suggestions.Select(s => s.Status));
@@ -155,6 +155,30 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Sugestao_que_o_dominio_recusa_continua_pendente_e_a_tela_diz_que_o_conteudo_e_invalido()
+    {
+        await using var factory = await NewFactoryAsync();
+        using var client = factory.CreateFormClientAs(RoleNames.Admin);
+        var (job, ids) = await SeedAsync(factory, "Primeira sugestão sintética?", "Segunda sugestão sintética?");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            // O construtor da sugestão recusa índice fora de 0..3; direto no banco, a linha existe e nenhuma alternativa fica certa.
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var broken = await db.AiQuestionSuggestions.SingleAsync(x => x.Id == ids[1], Ct);
+            db.Entry(broken).Property(x => x.CorrectIndex).CurrentValue = 9;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var response = await AprovarTodasAsync(client, job, 2);
+        var html = await FollowAsync(client, response);
+
+        Assert.Contains("1 sugestão aprovada; 1 ficou pendente: 1 tem conteúdo inválido.", html, StringComparison.Ordinal);
+        var (questions, suggestions) = await ReadAsync(factory);
+        Assert.Equal("Primeira sugestão sintética?", Assert.Single(questions).Statement);
+        Assert.Equal([AiSuggestionStatus.Approved, AiSuggestionStatus.Pending], suggestions.Select(x => x.Status));
+    }
+
+    [Fact]
     public async Task So_entram_as_pendentes_do_pedido_e_quem_nao_pode_revisar_nao_aprova()
     {
         await using var factory = await NewFactoryAsync();
@@ -165,13 +189,17 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         var (other, _) = await SeedAsync(factory, "Outra sugestão sintética A?", "Outra sugestão sintética B?");
         using var discard = await admin.PostAsync($"/Questoes/Ia/{job}?handler=Descartar&id={ids[2]}", await FormAsync(admin, job), Ct);
 
+        // A autorização roda antes da checagem do token: 403 e redirect de login provam a recusa por papel, não por 400.
         using var denied = await student.PostAsync($"/Questoes/Ia/{job}?handler=AprovarTodas", new FormUrlEncodedContent([new("expected", "2")]), Ct);
         using var login = await anonymous.PostAsync($"/Questoes/Ia/{job}?handler=AprovarTodas", new FormUrlEncodedContent([new("expected", "2")]), Ct);
+        Assert.Empty((await ReadAsync(factory)).Questions);
+
         using var approved = await AprovarTodasAsync(admin, job, 2);
         using var missing = await admin.PostAsync($"/Questoes/Ia/{Guid.NewGuid()}?handler=AprovarTodas", await FormAsync(admin, job, ("expected", "2")), Ct);
 
-        Assert.NotEqual(HttpStatusCode.OK, denied.StatusCode);
-        Assert.NotEqual(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Contains("/Entrar", login.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, approved.StatusCode);
         var (questions, suggestions) = await ReadAsync(factory);
@@ -180,5 +208,47 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
             [AiSuggestionStatus.Approved, AiSuggestionStatus.Approved, AiSuggestionStatus.Discarded],
             suggestions.Where(s => s.JobId == job).Select(s => s.Status));
         Assert.All(suggestions.Where(s => s.JobId == other), s => Assert.Equal(AiSuggestionStatus.Pending, s.Status));
+    }
+}
+
+/// <summary>Issue #438: com a IA desligada, "Aprovar todas" responde 404 e nada é aprovado. Um host por classe.</summary>
+[Collection(PostgresCollection.Name)]
+public partial class AiAprovarTodasDesligadaTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex Token();
+
+    [Fact]
+    public async Task Com_a_IA_desligada_responde_404_e_nao_aprova_nada()
+    {
+        await using var factory = new HelinhoWebFactory(postgres, configure: services => services.Configure<AiOptions>(o => o.Provider = AiOptions.Off));
+        await factory.EnsureDatabaseAsync();
+        using var admin = factory.CreateFormClientAs(RoleNames.Admin);
+        Guid job;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var seeded = new AiGenerationJob(AiJobKind.Batch, QuizType.Esportivo, AgeBand.Age8To10, 2, null, Guid.NewGuid(), DateTimeOffset.UtcNow.AddSeconds(-30));
+            seeded.Succeed(new AiJobUsage("Fake", "fake-v1", "gerar-questoes.v1", 10, 20, TimeSpan.FromSeconds(1)), new AiJobCounts(2, 2, 0, 0), DateTimeOffset.UtcNow);
+            db.AiGenerationJobs.Add(seeded);
+            db.AiQuestionSuggestions.AddRange(
+                new AiQuestionSuggestion(seeded.Id, 0, "Primeira sugestão sintética?", ["Um", "Dois", "Três", "Quatro"], 1, "Explicação sintética."),
+                new AiQuestionSuggestion(seeded.Id, 1, "Segunda sugestão sintética?", ["Um", "Dois", "Três", "Quatro"], 1, "Explicação sintética."));
+            await db.SaveChangesAsync(Ct);
+            job = seeded.Id;
+        }
+
+        // O token vem de outra tela do painel (a do pedido também é 404 com a IA desligada).
+        var token = Token().Match(await admin.GetStringAsync("/Questoes", Ct)).Groups[1].Value;
+        using var response = await admin.PostAsync($"/Questoes/Ia/{job}?handler=AprovarTodas",
+            new FormUrlEncodedContent([new("expected", "2"), new("__RequestVerificationToken", token)]), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await using var check = factory.Services.CreateAsyncScope();
+        var checkDb = check.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Empty(await checkDb.Questions.AsNoTracking().Where(q => q.Origin == QuestionOrigin.Ai).ToListAsync(Ct));
+        Assert.All(await checkDb.AiQuestionSuggestions.AsNoTracking().ToListAsync(Ct), x => Assert.Equal(AiSuggestionStatus.Pending, x.Status));
     }
 }

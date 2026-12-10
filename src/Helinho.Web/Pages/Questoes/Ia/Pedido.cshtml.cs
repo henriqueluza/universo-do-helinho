@@ -98,9 +98,14 @@ public sealed class PedidoModel(GetAiDraftJob getJob, ReviewAiDrafts review, ICl
         }
 
         var reasons = new List<string>();
-        if (r.Duplicates > 0)
+        if (r.DuplicatesInDatabase > 0)
         {
-            reasons.Add(r.Duplicates == 1 ? "1 repete uma questão que já existe" : $"{r.Duplicates} repetem questões que já existem");
+            reasons.Add(r.DuplicatesInDatabase == 1 ? "1 repete uma questão que já existe" : $"{r.DuplicatesInDatabase} repetem questões que já existem");
+        }
+
+        if (r.DuplicatesInBatch > 0)
+        {
+            reasons.Add(r.DuplicatesInBatch == 1 ? "1 repete outra sugestão deste pedido aprovada agora" : $"{r.DuplicatesInBatch} repetem outras sugestões deste pedido aprovadas agora");
         }
 
         if (r.Invalid > 0)

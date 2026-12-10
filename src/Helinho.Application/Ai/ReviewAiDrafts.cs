@@ -37,11 +37,12 @@ public enum AiBulkApprovalStatus
 }
 
 /// <param name="Approved">Questões criadas.</param>
-/// <param name="Duplicates">Ficaram pendentes por repetir questão existente ou outra do mesmo lote.</param>
+/// <param name="DuplicatesInDatabase">Ficaram pendentes por repetir uma questão que já existe.</param>
+/// <param name="DuplicatesInBatch">Ficaram pendentes por repetir outra sugestão aprovada neste mesmo lote.</param>
 /// <param name="Invalid">Ficaram pendentes por o domínio recusar o conteúdo.</param>
-public sealed record AiBulkApproval(AiBulkApprovalStatus Status, int Approved = 0, int Duplicates = 0, int Invalid = 0)
+public sealed record AiBulkApproval(AiBulkApprovalStatus Status, int Approved = 0, int DuplicatesInDatabase = 0, int DuplicatesInBatch = 0, int Invalid = 0)
 {
-    public int Remaining => Duplicates + Invalid;
+    public int Remaining => DuplicatesInDatabase + DuplicatesInBatch + Invalid;
 }
 
 /// <summary>
@@ -100,16 +101,23 @@ public sealed class ReviewAiDrafts(IAppDbContext db, IClock clock, ICurrentUser 
             return new AiBulkApproval(AiBulkApprovalStatus.Changed);
         }
 
-        var seen = (await QuestionDraftValidator.ListExistingStatementsAsync(db, job.QuizType, job.AgeBand, cancellationToken))
+        var existing = (await QuestionDraftValidator.ListExistingStatementsAsync(db, job.QuizType, job.AgeBand, cancellationToken))
             .Select(QuestionDraftValidator.Normalize).ToHashSet(StringComparer.Ordinal);
-        var (approved, duplicates, invalid) = (0, 0, 0);
+        var inBatch = new HashSet<string>(StringComparer.Ordinal);
+        var (approved, duplicatesInDatabase, duplicatesInBatch, invalid) = (0, 0, 0, 0);
         var now = clock.UtcNow;
         foreach (var suggestion in pending)
         {
             var key = QuestionDraftValidator.Normalize(suggestion.Statement);
-            if (seen.Contains(key))
+            if (existing.Contains(key))
             {
-                duplicates++;
+                duplicatesInDatabase++;
+                continue;
+            }
+
+            if (inBatch.Contains(key))
+            {
+                duplicatesInBatch++;
                 continue;
             }
 
@@ -130,14 +138,14 @@ public sealed class ReviewAiDrafts(IAppDbContext db, IClock clock, ICurrentUser 
             db.Questions.Add(question);
             question.Approve();
             suggestion.Approve(userId, question.Id, now);
-            seen.Add(key);
+            inBatch.Add(key);
             approved++;
         }
 
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return new AiBulkApproval(AiBulkApprovalStatus.Done, approved, duplicates, invalid);
+            return new AiBulkApproval(AiBulkApprovalStatus.Done, approved, duplicatesInDatabase, duplicatesInBatch, invalid);
         }
         catch (DbUpdateConcurrencyException)
         {
