@@ -101,6 +101,18 @@
                 <h2 id="t-rev">Sugestões para revisar</h2>
                 <p id="ia-contador" role="status">@job.ReviewedCount de @total revisadas</p>
             </div>
+            @if (Model.PendingCount >= 2)
+            {
+                var pendentes = Model.PendingCount;
+                <details class="bulk" id="ia-aprovar-todas">
+                    <summary class="btn btn-primary"><svg aria-hidden="true"><use href="#i-ok"/></svg>Aprovar todas (@pendentes)</summary>
+                    <form method="post" asp-page="Pedido" asp-page-handler="AprovarTodas" asp-route-jobId="@job.Id" class="bulk-confirm">
+                        <p><b>Aprovar @pendentes questões de uma vez?</b> Elas entram no jogo sem leitura individual. Repetidas ou inválidas não são aprovadas e continuam pendentes.</p>
+                        <input type="hidden" name="expected" value="@pendentes" />
+                        <button class="btn btn-primary" type="submit">Confirmar: aprovar @pendentes</button>
+                    </form>
+                </details>
+            }
             <div class="review">
                 @foreach (var draft in job.Drafts)
                 {

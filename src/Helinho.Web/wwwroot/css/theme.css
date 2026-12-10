@@ -320,6 +320,11 @@
   .ai-steps li { counter-increment: s; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: var(--r-pill); background: var(--stage); border: 2px solid var(--rule); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); }
   .ai-steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ai); color: var(--stage); font-size: var(--fs-xs); }
   .ai-steps li[aria-current] { border-color: var(--ai); color: var(--ai-ink); }
+  .bulk { margin-bottom: var(--sp-4); display: grid; gap: var(--sp-3); justify-items: start; }
+  .bulk > summary { list-style: none; cursor: pointer; }
+  .bulk > summary::-webkit-details-marker { display: none; }
+  .bulk[open] > summary { margin-bottom: var(--sp-3); }
+  .bulk-confirm { display: grid; gap: var(--sp-3); justify-items: start; padding: var(--sp-4); border: 2px solid var(--rule); border-radius: var(--r-md); background: var(--stage); }
   .review { display: grid; gap: var(--sp-4); }
   .rcard { border: 2px solid var(--rule); border-radius: var(--r-lg); background: var(--stage); padding: var(--sp-5); display: grid; gap: var(--sp-3); min-width: 0; }
   .rcard:hover { border-color: oklch(from var(--ai) l c h / .45); }

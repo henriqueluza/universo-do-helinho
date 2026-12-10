@@ -24,6 +24,26 @@ public enum AiDraftDecisionStatus
 /// <param name="QuestionId">A questão criada, ao aprovar ou ao salvar a edição.</param>
 public sealed record AiDraftDecision(AiDraftDecisionStatus Status, Guid? QuestionId = null);
 
+public enum AiBulkApprovalStatus
+{
+    /// <summary>A decisão foi tomada (pode ter aprovado zero, se todas eram repetidas ou inválidas).</summary>
+    Done,
+    NotFound,
+    Disabled,
+    Forbidden,
+
+    /// <summary>A quantidade pendente já não é a que a pessoa confirmou (outra decisão, envio repetido): nada foi aprovado.</summary>
+    Changed,
+}
+
+/// <param name="Approved">Questões criadas.</param>
+/// <param name="Duplicates">Ficaram pendentes por repetir questão existente ou outra do mesmo lote.</param>
+/// <param name="Invalid">Ficaram pendentes por o domínio recusar o conteúdo.</param>
+public sealed record AiBulkApproval(AiBulkApprovalStatus Status, int Approved = 0, int Duplicates = 0, int Invalid = 0)
+{
+    public int Remaining => Duplicates + Invalid;
+}
+
 /// <summary>
 /// Revisão humana das sugestões (ADR-0004 §9.3): é o único caminho pelo qual texto gerado por IA vira
 /// <see cref="Question"/>. Cada decisão é uma gravação só e só vale a partir de <see cref="AiSuggestionStatus.Pending"/>.
@@ -48,6 +68,83 @@ public sealed class ReviewAiDrafts(IAppDbContext db, IClock clock, ICurrentUser 
             suggestion.Approve(userId, question.Id, now);
             return new AiDraftDecision(AiDraftDecisionStatus.Done, question.Id);
         }, cancellationToken);
+
+    /// <summary>
+    /// "Aprovar todas" (ADR-0009 §2): cada sugestão pendente do pedido passa pela regra da aprovação individual
+    /// (<see cref="Question.FromAi"/>, deduplicação contra o banco e contra as já aprovadas neste lote). A repetida ou
+    /// inválida continua pendente. Uma gravação só; se outra decisão chegar no meio, nada é aprovado.
+    /// </summary>
+    /// <param name="expectedPending">Quantas a pessoa viu na confirmação; se mudou, nada é aprovado.</param>
+    public async Task<AiBulkApproval> ApproveAllAsync(Guid jobId, int expectedPending, CancellationToken cancellationToken)
+    {
+        if (!options.Value.IsEnabled)
+        {
+            return new AiBulkApproval(AiBulkApprovalStatus.Disabled);
+        }
+
+        if (AiAccess.Reviewer(user) is not { } userId)
+        {
+            return new AiBulkApproval(AiBulkApprovalStatus.Forbidden);
+        }
+
+        if (await db.AiGenerationJobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == jobId && j.Kind == AiJobKind.Batch, cancellationToken) is not { } job)
+        {
+            return new AiBulkApproval(AiBulkApprovalStatus.NotFound);
+        }
+
+        var pending = await db.AiQuestionSuggestions
+            .Where(s => s.JobId == jobId && s.Status == AiSuggestionStatus.Pending && s.ContentPurgedAt == null)
+            .OrderBy(s => s.Position).ToListAsync(cancellationToken);
+        if (pending.Count != expectedPending || pending.Count == 0)
+        {
+            return new AiBulkApproval(AiBulkApprovalStatus.Changed);
+        }
+
+        var seen = (await QuestionDraftValidator.ListExistingStatementsAsync(db, job.QuizType, job.AgeBand, cancellationToken))
+            .Select(QuestionDraftValidator.Normalize).ToHashSet(StringComparer.Ordinal);
+        var (approved, duplicates, invalid) = (0, 0, 0);
+        var now = clock.UtcNow;
+        foreach (var suggestion in pending)
+        {
+            var key = QuestionDraftValidator.Normalize(suggestion.Statement);
+            if (seen.Contains(key))
+            {
+                duplicates++;
+                continue;
+            }
+
+            Question question;
+            try
+            {
+                question = Question.FromAi(job.QuizType, job.AgeBand, suggestion.Statement, suggestion.Explanation,
+                    [.. suggestion.Options.Select((label, index) => (label, index == suggestion.CorrectIndex))], job.Id,
+                    job.PromptVersion ?? throw new InvalidOperationException("Pedido de IA sem versão do prompt."),
+                    job.FinishedAt ?? throw new InvalidOperationException("Pedido de IA sem hora de conclusão."));
+            }
+            catch (DomainException)
+            {
+                invalid++;
+                continue;
+            }
+
+            db.Questions.Add(question);
+            question.Approve();
+            suggestion.Approve(userId, question.Id, now);
+            seen.Add(key);
+            approved++;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return new AiBulkApproval(AiBulkApprovalStatus.Done, approved, duplicates, invalid);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Outra pessoa decidiu alguma das sugestões ao mesmo tempo: a gravação é recusada inteira.
+            return new AiBulkApproval(AiBulkApprovalStatus.Changed);
+        }
+    }
 
     public Task<AiDraftDecision> DiscardAsync(Guid suggestionId, CancellationToken cancellationToken) =>
         DecideAsync(suggestionId, (suggestion, _, userId, now) =>
