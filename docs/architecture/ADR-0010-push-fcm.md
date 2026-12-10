@@ -1,7 +1,7 @@
 # ADR-0010 — Push real por FCM (Android e iPhone) e os cinco gatilhos de notificação
 
 **Data:** 07/12/2026 · **Status:** proposto (aguarda aceite do Henrique no PR) · **Autor:** agente de implementação, Issue #440 · **Decisor:** Henrique (provedor, contas e gatilhos decididos por ele em 07/12/2026; o resto é proposta deste ADR)
-**Base:** ADR-0001 §2 (provedores atrás de portas, fake em `Infrastructure`), ADR-0002 §10 (variáveis), ADR-0003 §5 e §6 (fila `QueueJobs`, `IJobHandler`, idempotência, retenção), ADR-0004 §6.4 (SDK oficial × `HttpClient` tipado), ADR-0007 §2.1 (conquistas) e §6 (LGPD, "fornecedor novo exige ADR"), ADR-0008 (estado remoto do Terraform, `ADR-0008-estado-remoto-terraform.md`), PRD §6, discovery §16, `docs/context/propostas-contrato-api.md` (P9, P17), Issue #440.
+**Base:** ADR-0001 §2 (provedores atrás de portas, fake em `Infrastructure`), ADR-0002 §10 (variáveis), ADR-0003 §5 e §6 (fila `QueueJobs`, `IJobHandler`, idempotência, retenção), ADR-0004 §6.4 (SDK oficial × `HttpClient` tipado), ADR-0007 §2.1 (conquistas) e §6 (LGPD, "fornecedor novo exige ADR"), ADR-0008 (estado remoto do Terraform, `ADR-0008-estado-remoto-terraform.md`), ADR-0009 (fila de migrações e nota no ADR-0007 §6), PRD §6, discovery §16, `docs/context/propostas-contrato-api.md` (P9, P17), Issue #440.
 
 **Nível de arquitetura:** `clean`. Este ADR não muda o nível.
 
@@ -14,7 +14,7 @@
 Envio real de push e seus gatilhos estão no escopo contratado (PRD §6, "Fora do MVP, dentro do contrato"; discovery §16). Hoje:
 
 - O jogo registra o token do aparelho em `POST /devices/push-token` (P9). `RegisterPushToken` grava `PushTokens (UserId, Token, Platform, RegisteredAt)`; um token pertence a um único usuário (aparelho compartilhado: o registro de outro aluno passa o token para ele).
-- O envio é o `FakePushSender` (`src/Helinho.Infrastructure/Fakes/FakePushSender.cs`), registrado sem opção (`InfrastructureExtensions.cs:15`). A porta `IPushSender.SendAsync(deviceToken, title, body, ct)` não devolve resultado e ninguém a chama.
+- O envio é o `FakePushSender` (`src/Helinho.Infrastructure/Fakes/FakePushSender.cs`), registrado sem opção (`src/Helinho.Infrastructure/DependencyInjection/InfrastructureExtensions.cs:15`). A porta `IPushSender.SendAsync(deviceToken, title, body, ct)` não devolve resultado e ninguém a chama.
 - A fila persistente do ADR-0003 (`QueueJobs`, `IJobHandler`, `JobPolicy`, `JobResult`) está na `main` e já atende e-mail e IA.
 
 Decisões do Henrique em 07/12/2026, registradas aqui:
@@ -163,13 +163,13 @@ Alternativa descartada: segurar os automáticos para um horário único do dia, 
 
 | Item | Decisão |
 |---|---|
-| Quem envia | **Master**: para todas as unidades ou para uma. **Administrador**: só para a própria unidade (o filtro de unidade do `AppDbContext` já restringe; o caso de uso confere de novo). Aluno nunca |
+| Quem envia | **Master**: para todas as unidades ou para uma. **Administrador**: só para a própria unidade (o filtro de unidade do `AppDbContext` já restringe; o caso de uso confere de novo). Na criação e no cancelamento, a unidade do administrador vem do usuário autenticado, nunca do formulário; a Issue da tela testa o acesso a aviso de outra unidade (IDOR). Aluno nunca |
 | Tela | Página nova no painel (`/Avisos`), com lista dos avisos da unidade (quem, quando, para quantos alunos, situação) e formulário. Segue o tema Recreio e o protocolo de design (`10-ui-design.md`) na Issue da tela |
 | Tamanho | Corpo de **1 a 140 caracteres** depois de `Trim`, numa linha só. Título fixo (seção 5) |
-| Regras de conteúdo (validadas no servidor, com mensagem no campo) | Texto puro: sem quebra de linha, sem caractere de controle nem invisível (categorias Unicode `Cc`, `Cf`, `Co`). **Sem link** (`http`, `www.`, domínio com ponto seguido de 2 a 6 letras), **sem e-mail** (`@`), **sem telefone nem sequência de 5 ou mais dígitos** (parece matrícula ou CPF). O formulário lembra: "Não escreva nome de aluno, notas nem dados pessoais. O recado aparece na tela bloqueada do aparelho, que pode ser compartilhado" |
+| Regras de conteúdo (validadas no servidor, com mensagem no campo) | Antes de validar, o texto é normalizado (Unicode NFKC) e dígito é qualquer `\p{Nd}`. O filtro é defesa em profundidade e pode ser contornado (número por extenso, homóglifos); os controles reais são o atraso cancelável e a autoria. Texto puro: sem quebra de linha, sem caractere de controle nem invisível (categorias Unicode `Cc`, `Cf`, `Co`). **Sem link** (`http`, `www.`, domínio com ponto seguido de 2 a 6 letras), **sem e-mail** (`@`), **sem telefone nem sequência de 5 ou mais dígitos** (parece matrícula ou CPF). O formulário lembra: "Não escreva nome de aluno, notas nem dados pessoais. O recado aparece na tela bloqueada do aparelho, que pode ser compartilhado" |
 | Regras editoriais (orientação na tela, não validáveis) | Linguagem para 6 a 14 anos; nada de compra, propaganda ou pedido de dado; nada de urgência artificial ("só hoje!") nem medo; recado é sobre a atividade da unidade e do jogo |
 | Confirmação | Prévia do aviso como aparece no celular, com o número de alunos que recebem, e botão "Enviar recado" |
-| Atraso e cancelamento | O aviso sai **5 minutos depois** da confirmação (ou às 9h, fora da janela). Até sair, o autor, o master ou outro administrador da mesma unidade pode **cancelar**. Depois de sair, não há como apagar dos aparelhos |
+| Atraso e cancelamento | O aviso sai **5 minutos depois** da confirmação (ou às 9h, fora da janela). Até sair, o autor, o master ou outro administrador da mesma unidade pode **cancelar**. O cancelamento e o início da distribuição são atômicos entre si: vale o que gravar primeiro. Depois de sair, não há como apagar dos aparelhos |
 | Registro | `PushNotices`: autor (`AuthorUserId`), unidade (`UnitId`, nulo = todas), texto, `CreatedAt`, `SendAt`, `CancelledAt`/`CancelledBy`, `SentAt`, `RecipientCount`. Tela de lista mostra autor e horários |
 | Retenção | O **texto** é apagado 30 dias depois do envio ou do cancelamento (igual ao assunto de pedido de IA, ADR-0007 §6); autor, datas e contagem ficam como registro de quem enviou o quê e quando |
 | Limite | 2 por unidade por dia (seção 6) |
@@ -230,7 +230,8 @@ Nenhum gatilho enfileira nada, o relógio não roda e a tela de avisos mostra "E
 | `Push__Fcm__ProjectId` | id do projeto Firebase da Rock | vazio | não |
 | `Push__Fcm__ServiceAccountJson` | JSON da chave da conta de serviço, inteiro, numa linha | vazio | **sim** |
 
-- **Validação na subida** (`ValidateOnStart`): com `Fcm`, `ProjectId` e o JSON são obrigatórios; o JSON precisa ser de `"type": "service_account"`, com `client_email` e `private_key`. Erro de configuração derruba a subida com mensagem que nunca repete o valor.
+- **Validação na subida** (`ValidateOnStart`): com `Fcm`, `ProjectId` e o JSON são obrigatórios; o JSON precisa ser de `"type": "service_account"`, com `client_email` e `private_key`. Erro de configuração derruba a subida com mensagem que nunca repete o valor. As opções `Push` nunca são escritas em log (nem o objeto inteiro).
+- **Projeto Firebase dedicado** ao Universo do Helinho, sem outro produto da Rock no mesmo projeto.
 - **Nada no repositório:** nem JSON de exemplo com chave, nem `google-services.json`/`GoogleService-Info.plist` (esses são do jogo, não do servidor).
 - **Terraform** (`infra/railway`), na mesma forma que a IA (Issue #350):
   - `ambientes.<nome>.push_provider` (opcional) vence `variaveis_web.Push__Provider`, que vence o padrão `{ homologacao = "Fake", producao = "Off" }`;
@@ -267,6 +268,7 @@ Nenhum gatilho enfileira nada, o relógio não roda e a tela de avisos mostra "E
   - A FUNDHAS é a **controladora**; a Rock é **operadora**; Google e Apple passam a ser **suboperadores contratados pela Rock**. O contrato de tratamento de dados entre FUNDHAS e Rock (pendente, ADR-0007 §6 e #37) precisa **autorizar suboperadores** e nomear Google (Firebase) e Apple, com a transferência internacional.
   - A Rock aceita, no console do Firebase, os termos de tratamento de dados do Firebase (Data Processing and Security Terms) e mantém a conta Apple Developer em dia.
   - **Saída do contrato:** os tokens e o identificador do remetente estão presos ao projeto Firebase da Rock, e a chave do APNs à equipe Apple da Rock (o bundle id do app iPhone precisa estar nessa equipe). Se a FUNDHAS quiser assumir, é preciso um projeto Firebase dela, um build novo do jogo com os arquivos novos e o re-registro dos tokens. Isso entra no plano de migração para o repositório da contratante (PRD §6).
+- **Termo de consentimento:** o termo de matrícula da FUNDHAS (ADR-0007 §6) precisa citar Google e Apple (#37).
 - **Retenção:** seção 8.4. Registros do lado do Firebase seguem a política do Firebase; o sistema não manda nada que identifique o aluno além do token.
 - **Antes do primeiro push real com dado real:** contrato de tratamento com a FUNDHAS cobrindo os suboperadores e o registro dos fornecedores, com o Henrique (#37). Até lá, `Fcm` só na homologação, com aparelhos de teste e alunos sintéticos.
 
@@ -280,7 +282,7 @@ Este ADR é o "ADR próprio" que a regra do contrato congelado (CLAUDE.md) exige
 | `PushNotifications`: `Id`, `StudentId` (FK, cascata), `Trigger` (`varchar(20)`), `RefKey` (`varchar(80)`), `LocalDay` (`date`), `CreatedAt`; único `(StudentId, Trigger, RefKey)`; único parcial `(StudentId, LocalDay) WHERE Trigger <> 'notice'` | não repetição e limite diário |
 | `PushNotices`: `Id`, `AuthorUserId`, `UnitId` (nulo = todas), `Body` (`varchar(140)`, anulável pela limpeza), `CreatedAt`, `SendAt`, `SentAt`, `CancelledAt`, `CancelledBy`, `RecipientCount` | aviso manual, autoria e retenção |
 
-`PushTokens` não muda de esquema: `RegisteredAt` passa a ser atualizado por um método da entidade, sem coluna nova. A migração vem depois da última da fila do ADR-0009 (PR #441), seguindo a ordem do ADR-0007 §8: uma migração por vez no snapshot.
+`PushTokens` não muda de esquema: `RegisteredAt` passa a ser atualizado por um método da entidade, sem coluna nova. A migração do push vem depois das duas migrações do ADR-0009 §1 (expandir e contrair CPF e RG): como no ADR-0007 §8, há uma migração por vez no snapshot, e a Issue dela leva `Depende de` da última Issue dessas etapas ainda aberta. Se a etapa de contrair ainda esperar o deploy quando o push for implementado, a ordem entre as duas pode ser trocada na Issue, desde que não fiquem duas no snapshot.
 
 ## 13. Modelo de ameaças (OWASP)
 
@@ -305,14 +307,15 @@ Este ADR é o "ADR próprio" que a regra do contrato congelado (CLAUDE.md) exige
 - **Contas da Rock:** a FUNDHAS depende da Rock para o push enquanto o projeto Firebase e a equipe Apple forem dela; a troca exige build novo do jogo (seção 11).
 - **Regras de produto decididas sem a contratante:** janela, limite, prioridade, horário do lembrete (17h), textos e regras do aviso. São constantes marcadas PROPOSTA; mudar é um PR pequeno, sem migração. Se a contratante pedir outro horário ou mais de uma notificação por dia, o índice único do limite precisa de migração.
 - **Suspensão por erro do APNs para o laço inteiro**, inclusive Android (seção 4.2). Aceito: é configuração quebrada que precisa de gente.
-- **Aparelho compartilhado** continua recebendo avisos do último aluno até outro entrar.
+- **Aparelho compartilhado** continua recebendo avisos do último aluno até outro entrar, inclusive conquista e "não jogou hoje". Risco a aceitar junto com este ADR; a saída é uma rota de desvincular no logout (seção 10), que muda o contrato e pede Issue própria.
+- **Evento com menos de 24 horas** não tem o gatilho 2; se o gatilho 1 for descartado ou perder a vaga, o aluno não recebe aviso desse evento.
 - **P24 precisa chegar ao desenvolvedor Unity** (comunicação da #36), junto com a integração do SDK do Firebase no jogo, que é trabalho do lado de lá.
 
 ## 15. Decisões tomadas sem humano (07/12/2026)
 
 Registradas para o aceite; todas reversíveis por PR.
 
-- Número do ADR: 0010 (o 0009 está no PR #441).
+- Número do ADR: 0010 (o 0009 é o das decisões de 07/12/2026, já aceito).
 - SDK oficial em vez de cliente próprio (seção 4.1), seguindo o precedente do ADR-0004 D4.
 - Janela 9h–19h todos os dias, uma automática por dia, prioridade evento novo > evento terminando > conquista > lembrete (ordem 1 a 4 da seção 6), adiamento só do evento novo (seção 6).
 - Lembrete às 17h; "não jogou" = nenhuma resposta no dia de Brasília.
@@ -321,7 +324,7 @@ Registradas para o aceite; todas reversíveis por PR.
 - Aviso manual: 140 caracteres, título fixo, 2 por unidade por dia, atraso de 5 minutos cancelável, texto apagado em 30 dias.
 - Token sem novo registro em 90 dias é descartado.
 - P9 sem mudança de forma; payload com `type`, `screen`, `quiz_type` e `ref` (P24).
-- O ADR-0007 §6 não foi editado aqui (o PR #441 mexe nele); a lista de fornecedores passa a valer por este ADR.
+- O ADR-0007 §6 não é editado aqui: este ADR só acrescenta Google e Apple à lista de fornecedores dele (§11), e a lista passa a valer por este ADR. A nota que o ADR-0009 pôs no §6 trata dos dados mínimos e não muda.
 
 ## 16. Fatias de implementação
 
@@ -330,7 +333,7 @@ Cada fatia cabe em até 400 linhas (código e testes; gerados e documentação f
 | # | Fatia | Tipo | Tamanho estimado | Depende de |
 |---|---|---|---|---|
 | 1 | Adicionar `FirebaseAdmin` 3.7.1 (Central Package Management) com `supply-chain-risk-auditor` e `dotnet list package --vulnerable --include-transitive`; conferir no Context7 as APIs da seção 2 | chore(deps) | xs | aceite deste ADR |
-| 2 | Migração do push (seção 12): `LiveEvents.CreatedAt`, `PushNotifications`, `PushNotices`, entidades e configurações; atualizar a lista fixa de migrações dos testes de esquema | feat(dados) | s | aceite deste ADR; última migração em fila (ADR-0009) |
+| 2 | Migração do push (seção 12): `LiveEvents.CreatedAt`, `PushNotifications`, `PushNotices`, entidades e configurações; atualizar a lista fixa de migrações dos testes de esquema | feat(dados) | s | aceite deste ADR; depois das migrações do ADR-0009 (seção 12) |
 | 3a | Porta nova `IPushSender` + `PushMessage`/`PushSendResult`, `FakePushSender` ajustado, opções `Push` com validação na subida e registro `Fake`/`Fcm`/`Off` em `Composition/Areas/Push.cs` (com `Fcm` ainda recusado na subida até a 3b) | feat(push) | s | aceite deste ADR |
 | 3b | Adaptador `FcmPushSender` com a classificação da seção 4.2 e testes com `HttpMessageHandler` falso; libera `Fcm` no registro | feat(push) | m (250 a 350) | 1, 3a |
 | 4a | `PushRules` (janela, limite, prioridade, textos) e tratador `push.fanout` (destinatários, `PushNotifications`, criação dos `push.deliver`) | feat(push) | m | 2, 3a |
