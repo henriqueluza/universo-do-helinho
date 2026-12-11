@@ -83,6 +83,9 @@ public class FcmPushSenderTests
         var options = Options.Create(new PushOptions { Provider = "Fcm", ProjectId = "projeto-sintetico", ServiceAccountJson = ServiceAccountJson });
         using var sender = new FcmPushSender(options, new FixedTime(), factory);
 
+        var credential = FirebaseAdmin.FirebaseApp.GetInstance(FcmPushSender.AppName).Options.Credential.UnderlyingCredential;
+        Assert.Equal([FcmPushSender.Scope], Assert.IsType<Google.Apis.Auth.OAuth2.ServiceAccountCredential>(credential).Scopes);
+        Assert.Null(FirebaseAdmin.FirebaseApp.DefaultInstance);
         var result = await sender.SendAsync(Message, TestContext.Current.CancellationToken);
 
         // Nada de token, texto, credencial nem mensagem do FCM no resultado (o adaptador não loga).

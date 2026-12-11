@@ -17,6 +17,7 @@ namespace Helinho.IntegrationTests;
 public class PushProviderTests(PostgresFixture postgres)
 {
     private const string Key = "chave-privada-sintetica";
+    private const string NotServiceAccount = "Push:Fcm:ServiceAccountJson é obrigatório com Push:Provider=Fcm e precisa ser o JSON de uma conta de serviço (type service_account, com client_email e private_key).";
 
     private static ServiceProvider Compose(params (string Key, string Value)[] settings) =>
         new ServiceCollection().AddLogging()
@@ -52,15 +53,15 @@ public class PushProviderTests(PostgresFixture postgres)
 
     [Theory]
     [InlineData("{\"type\":\"service_account\",\"client_email\":\"envio@example.org\",\"private_key\":\"" + Key + "\"}", PushArea.FcmCredentialUnusable)]
-    [InlineData("{\"type\":\"authorized_user\",\"private_key\":\"" + Key + "\"}", null)]
-    public void Fcm_com_credencial_inutilizavel_derruba_a_subida_sem_repetir_o_segredo(string json, string? expected)
+    [InlineData("{\"type\":\"authorized_user\",\"private_key\":\"" + Key + "\"}", NotServiceAccount)]
+    public void Fcm_com_credencial_inutilizavel_derruba_a_subida_sem_repetir_o_segredo(string json, string expected)
     {
         using var provider = Compose(("Push:Provider", "Fcm"), ("Push:Fcm:ProjectId", "projeto-sintetico"), ("Push:Fcm:ServiceAccountJson", json));
 
         var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
 
         var message = Assert.Single(failure.Failures);
-        Assert.Equal(expected ?? message, message);
+        Assert.Equal(expected, message);
         Assert.StartsWith("Push:Fcm:ServiceAccountJson", message, StringComparison.Ordinal);
         Assert.DoesNotContain(Key, failure.Message, StringComparison.Ordinal);
     }
@@ -94,6 +95,7 @@ public class PushProviderTests(PostgresFixture postgres)
         var message = new PushMessage("token-sintetico", "ios", "titulo", "corpo", new Dictionary<string, string>(), "evento", DateTimeOffset.UnixEpoch);
 
         Assert.False(scope.ServiceProvider.GetRequiredService<IPushAvailability>().IsEnabled);
+        Assert.Equal("Warning", factory.Services.GetRequiredService<IConfiguration>()["Logging:LogLevel:System.Net.Http.HttpClient"]); // #453
         Assert.IsType<DisabledPushSender>(sender);
         Assert.IsType<PushSendResult.AccountProblem>(await sender.SendAsync(message, TestContext.Current.CancellationToken));
     }

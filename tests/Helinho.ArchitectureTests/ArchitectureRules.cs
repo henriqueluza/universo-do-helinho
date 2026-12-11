@@ -65,6 +65,7 @@ public class ArchitectureRules
         var adaptador = Types.InAssembly(typeof(AppDbContext).Assembly).That().HaveName("FcmPushSender");
         Assert.Single(adaptador.GetTypes());
         Assert.All(sdk, prefixo => Assert.False(adaptador.ShouldNot().HaveDependencyOn(prefixo).GetResult().IsSuccessful));
+        Assert.True(adaptador.ShouldNot().HaveDependencyOn("Microsoft.Extensions.Logging").GetResult().IsSuccessful); // não loga token nem texto
     }
 
     /// <summary>
