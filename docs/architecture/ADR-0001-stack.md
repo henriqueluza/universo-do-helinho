@@ -155,7 +155,7 @@ Deploy planejado para a fase final.
 
 ## 7. Segurança
 
-**Ativos:** dados cadastrais de menores (nome, RG, CPF, endereço, nascimento, responsável); credenciais e sessões; banco de questões; integridade de XP e progresso.
+**Ativos:** dados cadastrais de menores (nome, endereço, nascimento, responsável); credenciais e sessões; banco de questões; integridade de XP e progresso.
 
 **Superfícies:** login do painel e da API; rotas autenticadas da API; formulários do painel; seed e credenciais de demonstração; CI e dependências.
 
@@ -164,13 +164,15 @@ Deploy planejado para a fase final.
 | T1 | Administrador de uma unidade lê ou altera aluno de outra (IDOR) | Filtro por unidade aplicado em `Application` a partir de `ICurrentUser`, reforçado por filtro global de consulta no EF; teste de integração por rota e por página |
 | T2 | Sessão do aluno anterior reutilizada em tablet compartilhado | Token opaco com hash no servidor, validade de 8 h, `POST /logout` revoga; `token_expired` distinguível de `invalid_credentials` |
 | T3 | Força bruta no login (matrícula é previsível) | Bloqueio por tentativas do Identity, limite de taxa nas rotas de login, mesma resposta para usuário inexistente e senha errada |
-| T4 | Vazamento de dado pessoal por log, erro ou resposta da API | DTOs explícitos (a API do jogo não devolve dado cadastral), ProblemDetails sem stack trace, logs estruturados sem CPF, RG, senha ou token |
+| T4 | Vazamento de dado pessoal por log, erro ou resposta da API | DTOs explícitos (a API do jogo não devolve dado cadastral), ProblemDetails sem stack trace, logs estruturados sem dado cadastral, senha ou token |
 | T5 | Dado real ou segredo no repositório ou em prompt de IA | Seed 100% sintético, segredos só por variável de ambiente, varredura de segredos antes de cada PR |
 | T6 | XP inflado por reenvio de resposta | Resposta de quiz idempotente por sessão e pergunta (P8); XP calculado só no servidor |
 
 Também valem: antiforgery nos formulários do painel, cookies `HttpOnly` e `SameSite`, autorização por papel em toda página e rota, HTTPS obrigatório quando houver ambiente publicado.
 
 > **Nota (07/12/2026, ADR-0009):** CPF e RG saíram do cadastro do aluno; a proteção em repouso deles deixa de ser necessária. Ver `ADR-0009-decisoes-07-12-2026.md`.
+>
+> **Nota (11/12/2026, #439):** a migração `DropStudentCpfRg` apaga as colunas `Students.Cpf` e `Students.Rg` (etapa contrair do ADR-0009). CPF e RG deixam de ser ativo: o dado não existe mais no banco nem nos backups novos.
 
 **Fica para antes de receber dado real** (ADR próprio): ~~proteção em repouso de CPF e RG~~ (obsoleta, ADR-0009), política de retenção e exclusão, registro de consentimento do responsável com histórico, auditoria completa, MFA para master.
 

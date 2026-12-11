@@ -86,8 +86,6 @@ public class ExcluirAlunoTests(PostgresFixture postgres, ExcluirAlunoTests.Share
             new QueueJob(new JobRequest("email.student-access", student.Id, new JobPayload(), TimeSpan.FromHours(72)), now),
             new QueueJob(new JobRequest("email.password-reset", user.Id, new JobPayload(), TimeSpan.FromHours(1)), now));
         await db.SaveChangesAsync(Ct);
-        // Aluno gravado pela versão anterior, com CPF e RG (sintéticos): a exclusão segue igual (ADR-0009, etapa expandir).
-        await db.Database.ExecuteSqlAsync($"UPDATE \"Students\" SET \"Cpf\" = '000.000.000-00', \"Rg\" = 'FICT-RG-00' WHERE \"Id\" = {student.Id}", Ct);
         return new Created(student.Id, user.Id, enrollment, name);
     }
 

@@ -87,42 +87,6 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Aluno_novo_e_gravado_com_cpf_e_rg_nulos()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var user = new FakeUser(RoleNames.Admin, _unitA.Id);
-        await using var db = NewContext(user);
-
-        var result = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid(), ct);
-
-        Assert.True(result.Succeeded);
-        await using var read = NewContext(user);
-        var columns = await read.Students.Where(s => s.Id == result.StudentId)
-            .Select(s => new { Cpf = EF.Property<string?>(s, "Cpf"), Rg = EF.Property<string?>(s, "Rg") })
-            .SingleAsync(ct);
-        Assert.Null(columns.Cpf);
-        Assert.Null(columns.Rg);
-    }
-
-    [Fact]
-    public async Task Aluno_cadastrado_com_cpf_e_rg_continua_abrindo_e_editando()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var user = new FakeUser(RoleNames.Admin, _unitB.Id);
-        await using var db = NewContext(user);
-        // Linha gravada pela versão anterior (ADR-0009, etapa expandir): os dois campos preenchidos, com valor sintético.
-        await db.Database.ExecuteSqlAsync($"UPDATE \"Students\" SET \"Cpf\" = '000.000.000-00', \"Rg\" = 'FICT-RG-00' WHERE \"Id\" = {_studentB}", ct);
-
-        var loaded = await SaveStudent.LoadAsync(db, _studentB, ct);
-        var saved = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), _studentB, Valid() with { FullName = "Caio Lima" }, ct);
-
-        Assert.Equal("Caio", loaded!.FullName);
-        Assert.True(saved!.Succeeded);
-        await using var read = NewContext(user);
-        Assert.Equal("Caio Lima", (await SaveStudent.LoadAsync(read, _studentB, ct))!.FullName);
-    }
-
-    [Fact]
     public async Task Cadastro_com_campos_vazios_e_idade_fora_de_6_a_14_e_rejeitado()
     {
         var ct = TestContext.Current.CancellationToken;

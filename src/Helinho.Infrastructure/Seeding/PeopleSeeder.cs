@@ -12,7 +12,7 @@ namespace Helinho.Infrastructure.Seeding;
 
 /// <summary>
 /// Seed sintético de pessoas: 2 unidades, 1 master, 2 administradores e 10 alunos. Idempotente.
-/// Tudo fictício: nomes inventados, sem CPF nem RG (ADR-0009), e-mails em helinho.example.
+/// Tudo fictício: nomes inventados, e-mails em helinho.example.
 /// A senha vem de HELINHO_SEED_PASSWORD; nunca é escrita em código ou log. Com HELINHO_SEED_STUDENT_PASSWORD
 /// definida, os alunos usam essa outra senha (a credencial entregue ao jogo não abre o painel); sem ela, usam a mesma.
 /// </summary>

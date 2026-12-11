@@ -2,7 +2,6 @@ namespace Helinho.Domain.Entities;
 
 /// <summary>
 /// Dados cadastrais e de progresso do aluno; a credencial fica no usuário do Identity (<see cref="UserId"/>).
-/// Sem CPF nem RG (ADR-0009).
 /// </summary>
 public class Student
 {

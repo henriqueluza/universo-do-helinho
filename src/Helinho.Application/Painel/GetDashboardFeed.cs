@@ -9,7 +9,7 @@ public enum FeedEventKind { QuizCompleted, BadgeUnlocked }
 
 /// <summary>
 /// Um item de "Acabou de acontecer". Privacidade (T4 do ADR-0001; os alunos são crianças): do aluno saem só o primeiro
-/// nome e o nome da unidade. Nunca nome completo, matrícula, CPF, RG, endereço, responsável ou identificador.
+/// nome e o nome da unidade. Nunca nome completo, matrícula, endereço, responsável ou identificador.
 /// <c>QuizType</c> é nulo em selo (selo não tem tipo de quiz); <c>At</c> é o instante em UTC.
 /// </summary>
 public sealed record FeedEvent(FeedEventKind Kind, string FirstName, string UnitName, string Text, QuizType? QuizType, DateTimeOffset At);
