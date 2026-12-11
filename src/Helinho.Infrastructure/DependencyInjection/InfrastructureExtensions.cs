@@ -12,7 +12,6 @@ public static class InfrastructureExtensions
     {
         services.AddSingleton<IClock, SystemClock>();
         services.AddEmailSender();
-        services.AddSingleton<IPushSender, FakePushSender>();
         services.AddScoped<ICurrentUser, AnonymousCurrentUser>();
         services.AddSingleton<IApiSessionValidator, RejectAllSessionValidator>();
         services.AddScoped<DatabaseSeeder>();

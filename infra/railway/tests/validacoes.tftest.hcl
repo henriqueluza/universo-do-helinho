@@ -30,7 +30,7 @@ run "padrao_cria_so_homologacao" {
     condition = toset(output.ambientes["homologacao"].variaveis_web) == toset([
       "ASPNETCORE_ENVIRONMENT", "PORT", "ConnectionStrings__Default", "Proxy__TrustForwardedHeaders",
       "Seed__Enabled", "HELINHO_SEED_PASSWORD", "HELINHO_SEED_STUDENT_PASSWORD", "Email__Provider", "Email__DailyLimit", "Ai__Provider",
-      "Ai__TimeoutSeconds", "Ai__DailyQuotaPerAdmin", "Ai__DailyGlobalLimit",
+      "Ai__TimeoutSeconds", "Push__Provider", "Ai__DailyQuotaPerAdmin", "Ai__DailyGlobalLimit",
       "Api__Auth__TokenLifetime", "Api__Auth__MaxFailedAttempts", "Api__Auth__LockoutDuration",
       "Api__Auth__LoginRateLimit", "Api__Auth__LoginRateWindow",
     ])
