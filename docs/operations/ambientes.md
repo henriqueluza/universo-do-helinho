@@ -30,7 +30,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`) |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`). Desde a #471 o Terraform declara `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (ADR-0011 §5.2): o próximo `apply` troca a imagem e reimplanta o banco, com backup de volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)) |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
@@ -82,7 +82,7 @@ A senha do aluno não abre o painel: quem recebe a credencial de aluno não rece
 | Teto de gasto combinado com a contratante | `<a preencher>` |
 | Alerta de gasto por e-mail | US$ 10, desde 02/12/2026 |
 | Limite rígido de gasto do workspace | Não configurado |
-| Agenda de backup do volume do `Postgres` | Diária, desde 02/12/2026. O aviso de PITR da aba **Backups** (trocar a imagem por `postgres-ssl`) foi ignorado de propósito: a imagem é do Terraform, e PITR é assunto do ADR de produção |
+| Agenda de backup do volume do `Postgres` | Diária, desde 02/12/2026. O aviso de PITR da aba **Backups** (trocar a imagem por `postgres-ssl`) foi ignorado de propósito: a imagem é do Terraform, e PITR é assunto do ADR de produção. O ADR-0011 decidiu a troca, e a #471 a pôs no Terraform; o PITR liga pelo painel depois do `apply`, e o Terraform não apaga as variáveis `WAL_ARCHIVE_*` que ele grava ([README do Terraform](../../infra/railway/README.md#pitr-e-as-variáveis-que-a-railway-grava-no-banco)) |
 | Auto-deploy | Ligado (`auto_deploy = true`). Wait for CI ligado e aplicado com **Deploy Changes** em 02/12/2026 ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)); falta conferir o `WAITING` no primeiro merge. Para congelar: [runbook](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 
 ### Registro de mudanças
