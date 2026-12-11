@@ -63,6 +63,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options, ICurre
 
     public DbSet<PushToken> PushTokens => Set<PushToken>();
 
+    public DbSet<PushNotification> PushNotifications => Set<PushNotification>();
+
+    public DbSet<PushNotice> PushNotices => Set<PushNotice>();
+
     public DbSet<AiGenerationJob> AiGenerationJobs => Set<AiGenerationJob>();
 
     public DbSet<AiQuestionSuggestion> AiQuestionSuggestions => Set<AiQuestionSuggestion>();
@@ -80,5 +84,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options, ICurre
 
         // T1: administrador só enxerga a própria unidade; master enxerga todas; anônimo não enxerga nenhuma.
         builder.Entity<Student>().HasQueryFilter(s => SeesAllUnits || s.UnitId == CurrentUnitId);
+        // Aviso para todas as unidades (UnitId nulo) só o master vê (ADR-0010 §7); o "!= null" evita nulo == nulo sem unidade.
+        builder.Entity<PushNotice>().HasQueryFilter(n => SeesAllUnits || (n.UnitId != null && n.UnitId == CurrentUnitId));
     }
 }

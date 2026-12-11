@@ -56,7 +56,7 @@ public static class CreateLiveEvent
             throw new DomainException("O término deve estar no futuro.");
         }
 
-        var liveEvent = new LiveEvent(title ?? "", subtitle?.Trim() ?? "", quizType, endsAt.ToUniversalTime());
+        var liveEvent = new LiveEvent(title ?? "", subtitle?.Trim() ?? "", quizType, endsAt.ToUniversalTime(), clock.UtcNow);
         db.LiveEvents.Add(liveEvent);
         await db.SaveChangesAsync(cancellationToken);
         return liveEvent.Id;

@@ -68,8 +68,8 @@ public class PainelEventosTests(PostgresFixture postgres)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.LiveEvents.Add(new LiveEvent("Festival Ativo", "", QuizType.Esportivo, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero)));
-            db.LiveEvents.Add(new LiveEvent("Festival Antigo", "", QuizType.Cultural, new DateTimeOffset(2020, 1, 10, 2, 30, 0, TimeSpan.Zero)));
+            db.LiveEvents.Add(new LiveEvent("Festival Ativo", "", QuizType.Esportivo, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero), DateTimeOffset.UtcNow));
+            db.LiveEvents.Add(new LiveEvent("Festival Antigo", "", QuizType.Cultural, new DateTimeOffset(2020, 1, 10, 2, 30, 0, TimeSpan.Zero), new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero)));
             await db.SaveChangesAsync(Ct);
         }
 
@@ -165,6 +165,23 @@ public class PainelEventosTests(PostgresFixture postgres)
         Assert.Equal("Escolha um tipo de quiz.", error.Message);
         Assert.False(await db.LiveEvents.AnyAsync(Ct));
     }
+
+    [Fact]
+    public async Task Caso_de_uso_grava_o_instante_do_relogio_em_CreatedAt()
+    {
+        await using var factory = await NewFactoryAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var clock = new FixedClock(new DateTimeOffset(2090, 3, 4, 5, 6, 7, TimeSpan.FromHours(-3)));
+
+        var id = await CreateLiveEvent.HandleAsync(
+            db, clock, "Relógio fixo", "", QuizType.Esportivo, clock.UtcNow.AddDays(1), Ct);
+
+        var saved = await db.LiveEvents.AsNoTracking().SingleAsync(e => e.Id == id, Ct);
+        Assert.Equal(clock.UtcNow.ToUniversalTime(), saved.CreatedAt);
+    }
+
+    private sealed record FixedClock(DateTimeOffset UtcNow) : IClock;
 
     [Fact]
     public async Task Evento_criado_aponta_para_exatamente_um_tipo_de_quiz()
