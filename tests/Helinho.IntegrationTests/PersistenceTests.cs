@@ -3,6 +3,9 @@ using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Helinho.IntegrationTests;
 
@@ -42,19 +45,41 @@ public class PersistenceTests(PostgresFixture postgres)
         // AddDailyQuestKind (Issue #370, ADR-0007 §8): o tipo da missão diária (P21);
         // AddUniqueEmailIndex (Issue #274, ADR-0007 §4): e-mail único nas contas;
         // AddStudentGuardianApprovalRecord (Issues #374 e #425, ADR-0007): quem e quando aprovou o responsável;
-        // StudentCpfRgNullable (Issue #437, ADR-0009 §1): CPF e RG anuláveis, etapa expandir.
+        // StudentCpfRgNullable (Issue #437, ADR-0009 §1): CPF e RG anuláveis, etapa expandir;
+        // DropStudentCpfRg (Issue #439, ADR-0009 §1): CPF e RG apagados, etapa contrair.
         Assert.Equal(
             ["20261110034535_InitialCreate", "20261119015853_AddDataProtectionKeys", "20261122233915_AddQueueJobs",
                 "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126",
                 "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex", "20261202035600_AddStudentGuardianApprovalRecord",
-                "20261208031221_StudentCpfRgNullable"],
+                "20261208031221_StudentCpfRgNullable", "20261211084112_DropStudentCpfRg"],
             db.Database.GetMigrations());
-        // Expandir, não contrair: as colunas continuam no banco, só deixam de ser obrigatórias.
-        var cpfRg = await db.Database.SqlQuery<string>(
-                $"SELECT column_name || ':' || is_nullable AS \"Value\" FROM information_schema.columns WHERE table_name = 'Students' AND column_name IN ('Cpf', 'Rg') ORDER BY column_name")
-            .ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["Cpf:YES", "Rg:YES"], cpfRg);
+        // Contrair: as colunas não existem mais no banco.
+        Assert.Empty(await CpfRgColumnsAsync(db, TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task Contrair_apaga_cpf_e_rg_e_o_down_recria_as_colunas_anulaveis_e_vazias()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = NewContext("contrair-cpf-rg", new FakeUser(null, null));
+        var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+        await migrator.MigrateAsync("StudentCpfRgNullable", ct);
+        Assert.Equal(["Cpf:YES", "Rg:YES"], await CpfRgColumnsAsync(db, ct));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Empty(await CpfRgColumnsAsync(db, ct));
+
+        await migrator.MigrateAsync("StudentCpfRgNullable", ct);
+        Assert.Equal(["Cpf:YES", "Rg:YES"], await CpfRgColumnsAsync(db, ct));
+        Assert.Equal(0, await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*)::int AS \"Value\" FROM \"Students\" WHERE \"Cpf\" IS NOT NULL OR \"Rg\" IS NOT NULL")
+            .SingleAsync(ct));
+    }
+
+    private static Task<List<string>> CpfRgColumnsAsync(AppDbContext db, CancellationToken ct) =>
+        db.Database.SqlQuery<string>(
+                $"SELECT column_name || ':' || is_nullable AS \"Value\" FROM information_schema.columns WHERE table_name = 'Students' AND column_name IN ('Cpf', 'Rg') ORDER BY column_name")
+            .ToListAsync(ct);
 
     [Fact]
     public async Task Filtro_global_isola_alunos_por_unidade()

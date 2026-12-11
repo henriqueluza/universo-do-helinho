@@ -6,7 +6,7 @@ namespace Helinho.Application.Painel;
 
 public sealed record StudentListQuery(Guid? UnitId, string? ClassName, AgeBand? AgeBand, int Page);
 
-/// <summary>Linha da listagem. Não carrega CPF, RG nem endereço: dado sensível não sai na tabela.</summary>
+/// <summary>Linha da listagem. Não carrega endereço: dado sensível não sai na tabela.</summary>
 public sealed record StudentRow(
     Guid Id, string FullName, string Enrollment, string UnitName, string ClassName, AgeBand? Band, bool GuardianApproved);
 

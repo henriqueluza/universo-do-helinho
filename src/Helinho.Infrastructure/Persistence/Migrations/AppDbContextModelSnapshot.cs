@@ -17,7 +17,7 @@ namespace Helinho.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -618,10 +618,6 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<string>("Cpf")
-                        .HasMaxLength(14)
-                        .HasColumnType("character varying(14)");
-
                     b.Property<string>("Enrollment")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -653,10 +649,6 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                     b.Property<string>("PreviousGuardianEmail")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
-
-                    b.Property<string>("Rg")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
 
                     b.Property<Guid>("UnitId")
                         .HasColumnType("uuid");

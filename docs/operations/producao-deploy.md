@@ -87,4 +87,8 @@ O pre-deploy `migrate` roda **antes** do healthcheck, e o rollback não desfaz o
 - **Renomear** é expandir (coluna nova + cópia), trocar o código, e contrair num deploy seguinte.
 - **Índice único em tabela com dado** (por exemplo, e-mail único das contas, Issue #274): rode antes a consulta de duplicatas de `email-unico.md`; a migração falha se houver duplicata e não apaga nada.
 
+Contrações já feitas (cada uma só sobe depois de a expansão estar ativa na homologação):
+
+- `DropStudentCpfRg` (#439) apaga `Students.Cpf` e `Students.Rg`. Publique só depois de `StudentCpfRgNullable` (#437) estar ativa na homologação.
+
 Na dúvida, revise o `Up` da migração no PR procurando `DropColumn`, `RenameColumn`, `AlterColumn` para `nullable: false` e `DropTable`. Qualquer um deles pede o deploy em duas etapas.

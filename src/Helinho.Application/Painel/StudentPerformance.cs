@@ -31,7 +31,7 @@ public sealed record StudentPerformance(
 
 /// <summary>
 /// Desempenho do aluno no painel. O escopo de unidade vem do filtro global de <c>Student</c>: aluno de outra unidade
-/// some da listagem e o detalhe devolve null (404), inclusive por URL direta. Não carrega CPF, RG nem endereço.
+/// some da listagem e o detalhe devolve null (404), inclusive por URL direta. Não carrega endereço.
 /// A lista traz respostas e acertos de cada aluno na mesma consulta paginada, contados só dos alunos visíveis pelo filtro de unidade.
 /// </summary>
 public static class StudentPerformanceQueries
