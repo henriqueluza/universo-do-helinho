@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Push;
 using Helinho.Infrastructure.Fakes;
 using Helinho.Infrastructure.Push;
 using Microsoft.Extensions.Options;
@@ -37,6 +38,8 @@ public static class PushArea
             provider.GetRequiredService<IOptionsMonitor<PushOptions>>().CurrentValue.IsOff
                 ? provider.GetRequiredService<DisabledPushSender>()
                 : provider.GetRequiredService<FakePushSender>());
+        // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
+        services.AddScoped<IJobHandler, PushFanoutJob>();
         return services;
     }
 

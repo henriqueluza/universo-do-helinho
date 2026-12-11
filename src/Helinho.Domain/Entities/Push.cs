@@ -67,4 +67,11 @@ public class PushNotice
     public DateTimeOffset? CancelledAt { get; private set; }
     public Guid? CancelledBy { get; private set; }
     public int? RecipientCount { get; private set; }
+
+    /// <summary>A distribuição saiu (§7): quando e para quantos alunos.</summary>
+    public void MarkSent(DateTimeOffset now, int recipientCount)
+    {
+        SentAt = now.ToUniversalTime();
+        RecipientCount = recipientCount >= 0 ? recipientCount : throw new DomainException("Contagem de alunos inválida.");
+    }
 }
