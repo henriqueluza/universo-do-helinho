@@ -1,5 +1,5 @@
 # Pilha do teste de carga (Issue #473): só local. Imagem de produção do web, banco e k6 com os limites do
-# ADR-0011 §7 (1 vCPU / 1 GB por serviço). Nada aqui aponta para homologação ou produção.
+# ADR-0011 §7 (1 vCPU / 1 GB por serviço; CARGA_WEB_CPUS, CARGA_DB_CPUS, CARGA_*_MEM para comparar outros). Nada aqui aponta para homologação ou produção.
 # Uso: tests/load/rodar.sh (gera as senhas, sobe a pilha, roda o roteiro e mede CPU e memória).
 name: helinho-carga
 
@@ -33,8 +33,10 @@ services:
   db:
     image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     environment: *banco
-    cpus: 1.0
-    mem_limit: 1g
+    # pg_stat_statements: o rodar.sh grava as consultas mais caras de cada execução (consultas.txt).
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    cpus: ${CARGA_DB_CPUS:-1.0}
+    mem_limit: ${CARGA_DB_MEM:-1g}
     tmpfs:
       - /var/lib/postgresql/data # banco descartável: cada execução começa do zero
     healthcheck:
@@ -64,8 +66,8 @@ services:
 
   web:
     <<: *web
-    cpus: 1.0
-    mem_limit: 1g
+    cpus: ${CARGA_WEB_CPUS:-1.0}
+    mem_limit: ${CARGA_WEB_MEM:-1g}
     ports:
       - "127.0.0.1:18080:8080"
     depends_on:

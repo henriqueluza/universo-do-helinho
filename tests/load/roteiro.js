@@ -10,6 +10,8 @@ const BASE = __ENV.BASE_URL || 'http://web:8080/api';
 const ALUNOS = Number(__ENV.ALUNOS || 500);
 const SENHA = __ENV.SENHA_ALUNO;
 const CENARIO = __ENV.CENARIO || 'pico';
+// Contas fixas (só para a repetição na homologação, com os alunos do seed): USUARIOS=aluno01,aluno02,...
+const USUARIOS = (__ENV.USUARIOS || '').split(',').filter((u) => u);
 const TIPOS = ['ambiental', 'conhecimento', 'esportivo', 'cultural', 'diversidade'];
 
 // pico: todos os alunos entram no primeiro minuto do evento e jogam por 5 minutos.
@@ -50,6 +52,11 @@ export function setup() {
   if (!SENHA) {
     throw new Error('Defina SENHA_ALUNO (rode pelo tests/load/rodar.sh).');
   }
+  // Trava: fora da pilha local, só com ALVO_REMOTO=homologacao, posto pelo Henrique (nunca produção).
+  const host = BASE.replace(/^https?:\/\//, '').split(/[/:]/)[0];
+  if (!['web', 'localhost', '127.0.0.1'].includes(host) && __ENV.ALVO_REMOTO !== 'homologacao') {
+    throw new Error(`Alvo ${host} não é local. Só o Henrique repete na homologação (ALVO_REMOTO=homologacao).`);
+  }
 }
 
 let token = null; // estado por VU: o app guarda o token só em memória (rotas-api.md §3.1)
@@ -86,7 +93,9 @@ function pausa(min, max) {
 
 function entrar() {
   const id = exec.vu.idInTest;
-  const usuario = `carga${String(((id - 1) % ALUNOS) + 1).padStart(4, '0')}`;
+  const usuario = USUARIOS.length
+    ? USUARIOS[(id - 1) % USUARIOS.length]
+    : `carga${String(((id - 1) % ALUNOS) + 1).padStart(4, '0')}`;
   const res = chamar('POST', '/login', 'POST /login', { username: usuario, password: SENHA }, 200);
   token = res.status === 200 ? res.json('token') : null;
   if (!token) {
