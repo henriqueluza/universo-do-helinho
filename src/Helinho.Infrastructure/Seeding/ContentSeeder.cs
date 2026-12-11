@@ -57,12 +57,12 @@ public sealed class ContentSeeder(AppDbContext db, IClock clock) : ISeeder
         var now = clock.UtcNow;
         if (!await db.LiveEvents.AnyAsync(e => e.Title == ActiveEventTitle, ct))
         {
-            db.LiveEvents.Add(new LiveEvent(ActiveEventTitle, "Quizzes ambientais valem mais esta semana", QuizType.Ambiental, now.AddDays(5)));
+            db.LiveEvents.Add(new LiveEvent(ActiveEventTitle, "Quizzes ambientais valem mais esta semana", QuizType.Ambiental, now.AddDays(5), now));
         }
 
         if (!await db.LiveEvents.AnyAsync(e => e.Title == EndedEventTitle, ct))
         {
-            db.LiveEvents.Add(new LiveEvent(EndedEventTitle, "Campeonato de quizzes esportivos", QuizType.Esportivo, now.AddDays(-10)));
+            db.LiveEvents.Add(new LiveEvent(EndedEventTitle, "Campeonato de quizzes esportivos", QuizType.Esportivo, now.AddDays(-10), now.AddDays(-17)));
         }
     }
 

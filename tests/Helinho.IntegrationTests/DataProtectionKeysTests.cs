@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -151,7 +152,11 @@ public class DataProtectionKeysTests(PostgresFixture postgres)
         await using var redeploy = Redeploy(factory);
         Protector(redeploy.Services).Protect("valor-sintetico"); // a instância nova lê a chave gravada pela primeira
 
-        var secrets = (await StoredKeysAsync(factory)).Select(xml => XElement.Parse(xml).Descendants("value").Single().Value).ToList();
+        // A linha guarda o segredo cifrado com o certificado (ADR-0011 §5.6): o que não pode ir ao log é o decifrado.
+        var decryptor = new EncryptedXmlDecryptor(factory.Services);
+        var secrets = (await StoredKeysAsync(factory)).Select(xml => decryptor
+            .Decrypt(XElement.Parse(xml).Descendants().Single(e => e.Name.LocalName == "encryptedSecret").Elements().Single())
+            .Descendants("value").Single().Value).ToList();
         var lines = logs.Lines.ToArray();
         Assert.NotEmpty(secrets);
         Assert.Contains(lines, l => l.Contains("Creating key", StringComparison.Ordinal));

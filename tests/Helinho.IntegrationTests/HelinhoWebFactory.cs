@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Infrastructure.DependencyInjection;
 using Helinho.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -27,6 +28,9 @@ public sealed class HelinhoWebFactory(PostgresFixture postgres, string? seedPass
         builder.UseSetting(PeopleSeeder.StudentPasswordVariable, studentSeedPassword ?? "");
         // ADR-0003 §6.4: o trabalhador da fila fica desligado nos testes; quem precisa chama IJobProcessor direto.
         builder.UseSetting("Fila:Worker:Enabled", "false");
+        // ADR-0011 §5.6: em Production a subida exige o certificado das chaves do Data Protection; aqui, um sintético.
+        builder.UseSetting(DataProtectionCertificate.PfxKey, SyntheticCertificate.Default);
+        builder.UseSetting(DataProtectionCertificate.PasswordKey, SyntheticCertificate.Password);
 
         builder.ConfigureServices(services =>
         {

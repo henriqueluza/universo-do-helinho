@@ -21,7 +21,7 @@ As contas são da **Rock**, não da FUNDHAS (ADR-0010 §11, decisão H2). Em ord
 
 **Antes do primeiro push real com dado real** (produção): contrato de tratamento com a FUNDHAS autorizando Google (Firebase) e Apple como suboperadores, com transferência internacional, e o termo de matrícula citando os dois (#37). Até lá, `Fcm` só na homologação, com aparelhos de teste e alunos sintéticos.
 
-**Dependência de código.** O Terraform desta Issue já envia as variáveis, mas a aplicação só aceita `Push__Provider = Fcm` depois das fatias 3a (#452, opções `Push` validadas na subida) e 3b (#453, adaptador `FcmPushSender`); os gatilhos e a tela de avisos vêm nas fatias 4a a 7 (#454 a #458). Ligar `Fcm` antes disso derruba a subida do serviço web. Os passos 1 a 4 podem ser feitos antes.
+**Dependência de código.** O Terraform desta Issue já envia as variáveis, mas a aplicação só aceita `Push__Provider = Fcm` a partir da fatia 3b (#453, adaptador `FcmPushSender`, que se soma às opções `Push` validadas da 3a, #452); os gatilhos e a tela de avisos vêm nas fatias 4a a 7 (#454 a #458). Ligar `Fcm` em uma versão anterior à 3b derruba a subida do serviço web. Os passos 1 a 4 podem ser feitos antes.
 
 ## Variável → onde pegar → onde colocar
 
@@ -139,7 +139,7 @@ Terminal do Terraform, na raiz do repositório, como no [runbook da Railway, 4.3
 
 Com aparelho de teste (um Android e um iPhone, se possível), build do jogo apontando para a homologação e com os arquivos do Firebase do passo 1, e um **aluno sintético** do seed (`aluno01`, por exemplo; [ambientes.md](ambientes.md#usuários-sintéticos)). Nunca um aluno real.
 
-1. **Subida.** Depois do `apply`, `<URL do painel>/health/ready` responde 200 e o log do deploy não tem erro de opções `Push`. Erro de configuração derruba a subida com uma mensagem que nunca repete o valor (ADR-0010 §9).
+1. **Subida.** Depois do `apply`, `<URL do painel>/health/ready` responde 200 e o log do deploy não tem erro de opções `Push`. Erro de configuração derruba a subida com uma mensagem que nunca repete o valor (ADR-0010 §9). Isso inclui a chave JSON que não monta uma credencial utilizável (mensagem `PushArea.FcmCredentialUnusable`): refaça o passo 3 e confira o JSON colado.
 2. **Registro do aparelho.** No aparelho, entre no jogo com o aluno sintético e aceite a permissão de notificação. O jogo chama `POST /api/devices/push-token` (P9/P24) e recebe `204`. Peça ao desenvolvedor Unity o token de registro do FCM que o SDK gerou (log de depuração do build de teste).
 3. **Firebase sozinho (opcional, isola o APNs).** No console do Firebase, **Messaging** → nova campanha de notificação → **Send test message** (*Enviar mensagem de teste*) → cole o token. **Confira** o caminho na tela. Chegar no iPhone prova a chave do APNs e o bundle id; se só o Android recebe, o problema está no [passo 4](#4-chave-do-apns-p8).
 4. **Ponta a ponta pelo servidor**, entre **9h e 19h de Brasília** (fora disso o aviso espera as 9h, ADR-0010 §6): no painel da homologação, como administrador sintético da unidade do aluno usado, envie um recado pela tela **Avisos** (fatia 7, #458), com texto neutro ("Teste de aviso"). Ele sai **5 minutos** depois.

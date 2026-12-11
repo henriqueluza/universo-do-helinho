@@ -91,7 +91,8 @@ public static class DomainPersistenceExtensions
         // ADR-0002 §9: chaves na tabela DataProtectionKeys, para o cookie do painel sobreviver a um redeploy.
         services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)
-            .PersistKeysToDbContext<AppDbContext>();
+            .PersistKeysToDbContext<AppDbContext>()
+            .ProtectKeysWithConfiguredCertificate(configuration); // ADR-0011 §5.6: cifradas em repouso
         // O repositório do pacote escreve o XML da chave em log no nível Debug: a categoria nunca desce de Information.
         services.AddLogging(logging => logging.AddFilter("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore", LogLevel.Information));
         return services;

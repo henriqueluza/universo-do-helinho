@@ -44,6 +44,8 @@ O que não foi conferido e fica para a Issue do adaptador (seção 16): a assina
 - `FirebaseApp.Create(AppOptions, string)`, `AppOptions.HttpClientFactory`, `FirebaseMessaging.GetMessaging(FirebaseApp)`, `SendAsync(Message, CancellationToken)` e `FirebaseMessagingException.MessagingErrorCode` com os sete códigos da seção 4.2 existem como descritos. `Create` lança `ArgumentException` se o nome já existe.
 - A repetição embutida do SDK (`RetryOptions.Default`, interna) faz até 4 tentativas, com espera exponencial e teto de 30 s, só em **503** e falha de transporte; 500 não é repetido pelo SDK e cai na política da fila.
 
+**Conferido na fatia 3b (#453, 11/12/2026).** No `FirebaseAdmin` 3.7.1, `Message.Token` está marcado como obsoleto em favor de `Fid`. O adaptador mantém `Token` (com `#pragma` para CS0618), porque o jogo envia o token de registro do FCM (contrato P24). `CreateWithHttpClientFactory` é aplicado à credencial para que a busca do token OAuth passe pelo mesmo cliente HTTP do envio. O vocabulário de `LastError` é fechado e vem da tabela da seção 4.2: `token_unregistered`, `token_sender_mismatch`, `token_invalid`, `payload_invalid`, `fcm_quota_exceeded` (espera mínima de 1 minuto ou `Retry-After`), `fcm_unavailable` (503, falha de rede e códigos desconhecidos), `fcm_internal`, `fcm_timeout`, `fcm_third_party_auth`, `fcm_unauthenticated`, `fcm_permission_denied`, `fcm_auth_failed` (servidor de token OAuth recusou) e `fcm_auth_unavailable` (servidor de token com 5xx).
+
 ## 3. Decisão (resumo)
 
 | # | Decisão | Seção |

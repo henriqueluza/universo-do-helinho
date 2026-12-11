@@ -19,7 +19,7 @@ Uma linha cada; a recomendação está na seção indicada.
 | H2 | Banco de produção: opção A, B, C ou D | B (imagem Postgres da Railway + PITR + backups de volume + `pg_dump` externo) | 5 |
 | H3 | Aceitar RPO de minutos e RTO de até 1 hora, sem alta disponibilidade | aceitar | 5.3 |
 | H4 | Réplicas do `helinho-web` | 1 réplica no lançamento | 6 |
-| H5 | Limites de CPU e memória por réplica (painel) | web 1 vCPU / 1 GB; `Postgres` 1 vCPU / 1 GB | 7 |
+| H5 | Limites de CPU e memória por réplica (painel) | web 2 vCPU / 1 GB; `Postgres` 2 vCPU / 1 GB (corrigido pelo teste de carga, #473) | 7 |
 | H6 | Teto de gasto mensal da Railway (#38, C04) e se liga o limite rígido | teto US$ 40, alerta em US$ 30, sem limite rígido | 8.3 |
 | H7 | Compras fora da Railway: Brevo Starter (M14) e chave da Anthropic na conta da contratante (IA-4) | as duas antes do primeiro dado real | 9 |
 | H8 | `Fcm` em produção só depois do contrato de tratamento com a FUNDHAS (ADR-0010 §11, #37) | `push_provider = "Off"` até lá | 9 |
@@ -73,7 +73,7 @@ O que não foi possível confirmar está na seção 13.
 | Chaves do Data Protection | Cifradas em repouso com certificado X.509, em Issue própria | 5.6 |
 | Versão do PostgreSQL | 17; upgrade para o 18 planejado antes de 11/2029 | 5.7 |
 | Réplicas do web | 1 | 6 |
-| Limites por réplica | web 1 vCPU / 1 GB; `Postgres` 1 vCPU / 1 GB | 7 |
+| Limites por réplica | web 2 vCPU / 1 GB; `Postgres` 2 vCPU / 1 GB (corrigido pelo teste de carga, #473) | 7 |
 | Custo | cerca de US$ 12 de uso por mês na produção; fatura do workspace de US$ 20 (Pro), até cerca de US$ 36 no pior cenário | 8 |
 | Teto | US$ 40 por mês, decisão H6 | 8.3 |
 | IaC | Mantém o Terraform; o IaC nativo da Railway segue como saída (reavaliação do ADR-0002 D5) | 11 |
@@ -191,14 +191,16 @@ O que já funciona com mais de uma réplica: a fila usa `FOR UPDATE SKIP LOCKED`
 
 Os limites por réplica não são configuráveis pelo provider (ADR-0002 §4.2): são cliques no painel, serviço → **Deploy** → **Replica Limits** (`railway-runbook.md`, Passo 9).
 
-| Serviço | Limite proposto (H5) | Uso estimado (8.1) | Por quê |
-|---|---|---|---|
-| `helinho-web` | 1 vCPU / 1 GB | 0,10 vCPU / 0,5 GB | o dobro da memória estimada; o GC do .NET respeita o limite do contêiner |
-| `Postgres` | 1 vCPU / 1 GB | 0,05 vCPU / 0,25 GB | quatro vezes a memória estimada; o banco tem poucos GB |
+| Serviço | Limite proposto (H5) | Uso estimado (8.1) | Medido no pico de 500 alunos (#473) | Por quê |
+|---|---|---|---|---|
+| `helinho-web` | **2 vCPU** / 1 GB | 0,10 vCPU / 0,5 GB | 1,6 vCPU na entrada, 0,7 a 0,8 em regime; até 213 MiB | com 1 vCPU o pico satura (p95 3,2 s, login p95 9 s); a memória medida é um quinto do limite; o GC do .NET respeita o limite do contêiner |
+| `Postgres` | **2 vCPU** / 1 GB | 0,05 vCPU / 0,25 GB | 0,4 a 0,5 vCPU; até 303 MiB (381 MiB com 1 vCPU) | com 1 vCPU o banco também fica no teto no pico; o banco tem poucos GB |
 
 O pool de conexões por réplica (40, §6) não depende do limite de CPU: com menos CPU, cada requisição segura a conexão por mais tempo e a rajada de login esgota o pool antes (teste de carga #473, achado 1, corrigido em Issue própria).
 
-O limite também fecha o pior caso da fatura: 2 serviços × (1 vCPU × US$ 20 + 1 GB × US$ 10) = US$ 60 de computação por mês, se os dois ficassem no teto o mês inteiro. Volume: 50 GB do Pro (5.5), cobrado pelo usado. Limite baixo demais derruba o serviço: meça a primeira semana antes de apertar.
+**Resultado do teste de carga (11/12/2026, Issue #473, [`teste-de-carga.md`](../operations/teste-de-carga.md)).** Rodado só localmente, com a imagem de produção e os limites aplicados por contêiner. Pico de 500 alunos (o teto de "algumas centenas", ADR-0001 §2) entrando no primeiro minuto e jogando 5 minutos: com 1 vCPU / 1 GB, 0 erros mas p95 de 3,2 s e resposta do quiz até 22 s, com web e banco no teto de CPU; com 2 vCPU / 1 GB, 0 erros e p95 de 49 ms (login 491 ms). A memória não passou de 213 MiB no web e 381 MiB no banco (nas duas rodadas), por isso 1 GB fica. Com 1 vCPU, nem 250 alunos cumprem as metas do teste (p95 de 0,8 s contra 500 ms; login 2,4 s contra 1,5 s). Os 500 alunos tocando "Entrar" no mesmo segundo derrubam metade dos logins com HTTP 500 (pool de conexões esgotado) com 1 ou 2 vCPU: isso é correção de código, não de limite (#482 e #483; achados no relatório). O núcleo da máquina local é mais rápido que o vCPU da Railway; a medição da primeira semana (seção 10, passo 15) confirma.
+
+O limite é teto, não reserva: a Railway cobra o uso, e fora do pico o uso é o da 8.1. Um evento de uma hora com os 500 alunos custa centavos a mais. O limite também fecha o pior caso da fatura: 2 serviços × (2 vCPU × US$ 20 + 1 GB × US$ 10) = US$ 100 de computação por mês, se os dois ficassem no teto o mês inteiro (era US$ 60 com 1 vCPU). Volume: 50 GB do Pro (5.5), cobrado pelo usado. Limite baixo demais derruba o serviço: meça a primeira semana antes de apertar.
 
 ## 8. Custo mensal estimado
 
@@ -228,7 +230,7 @@ Faixa: de cerca de US$ 7 (uso mínimo, com web em 0,3 GB e banco em 0,15 GB; nã
 |---|---|---|
 | Homologação (`custos.md`, cerca de US$ 4) + produção B | cerca de US$ 16 | **US$ 20** (a assinatura cobre o uso) |
 | Pior caso da faixa (homologação US$ 8 + produção US$ 28) | cerca de US$ 36 | US$ 36 |
-| Teto físico com os limites da seção 7 na produção | — | cerca de US$ 70 (US$ 60 de computação da produção + homologação + volumes) |
+| Teto físico com os limites da seção 7 na produção | — | cerca de US$ 110 (US$ 100 de computação da produção + homologação + volumes) |
 
 A fatura é `max(assinatura, uso)` (`custos.md`). O que mais rodar no mesmo workspace entra na mesma conta.
 
@@ -300,7 +302,7 @@ Cada passo aponta o runbook; nenhum conteúdo é repetido aqui.
 
 1. `chore(infra)`: imagem Postgres da Railway em `postgres_imagem` e variáveis do PITR preservadas pelo Terraform (5.2), com testes em `infra/railway/tests/`. `size:s`, `area:deploy`.
 2. `docs(ops)`: runbook de PITR (ligar, ensaiar e restaurar no serviço irmão, trocar a referência do web, refazer exclusões posteriores à cópia) e a rotina de `pg_dump` semanal com os requisitos da 5.3 (destino, chave, 90 dias, ensaio); atualiza `producao-deploy.md`. Depende da 1.
-3. `test`: teste de carga antes de publicar, prometido no ADR-0001 §2 ("será verificado por teste de carga antes de publicar"), com o pico de todos os alunos simultâneos; o resultado corrige a seção 7.
+3. `test`: teste de carga antes de publicar, prometido no ADR-0001 §2 ("será verificado por teste de carga antes de publicar"), com o pico de todos os alunos simultâneos; o resultado corrige a seção 7. Feito na #473: seção 7 corrigida; relatório em `docs/operations/teste-de-carga.md`.
 4. `feat(seguranca)`: chaves do Data Protection cifradas em repouso com certificado X.509 (5.6), com a variável sensível no Terraform e a rotação no runbook. Antes do primeiro dado real.
 5. Upgrade do PostgreSQL 17 para o 18 (5.7): não é criada agora. Abre-se até 11/2028, com ADR.
 
@@ -313,7 +315,7 @@ Cada passo aponta o runbook; nenhum conteúdo é repetido aqui.
 5. **Como réplicas são cobradas** e **o teto por réplica no Pro**: uma página diz 24 vCPU / 24 GB por réplica [R8], outra 1.000 vCPU / 1 TB por serviço [R1].
 6. **O volume de WAL enviado ao bucket por mês.** Depende de quanto o sistema grava; a premissa de 5 GB é estimativa.
 7. **Se a Railway oferece upgrade assistido de versão maior** para a imagem da opção B, e **se há alerta de uso de disco** do volume. Nenhuma das páginas lidas descreve.
-8. **Consumo real de CPU e memória** (ADR-0002 §16, item 9). Mede-se na primeira semana (seção 10, passo 15).
+8. **Consumo real de CPU e memória** (ADR-0002 §16, item 9). O teste de carga local (#473) mediu o pico em hardware mais rápido que o vCPU da Railway; o consumo real se mede na primeira semana (seção 10, passo 15).
 
 ## 14. Consequências
 
