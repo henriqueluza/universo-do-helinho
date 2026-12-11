@@ -62,6 +62,8 @@ Faixa: de US$ 2,50 (web em 0,15 GB, banco em 0,06 GB) a US$ 7,65 (web em 0,4 GB 
 
 ### Produção (algumas centenas de alunos, pico em eventos)
 
+Tabela de 18/11/2026, sem PITR (opção A do ADR-0011). Com a opção B recomendada, o total passa a US$ 11,66 ([ADR-0011](../architecture/ADR-0011-producao.md) §8.1).
+
 | Item | Premissa (média do mês) | Custo |
 |---|---|---|
 | `helinho-web`, memória | 0,5 GB | US$ 5,00 |
