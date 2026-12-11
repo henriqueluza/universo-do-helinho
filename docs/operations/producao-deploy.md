@@ -17,7 +17,9 @@ Decisão de 01/12/2026, delegada pelo Henrique (ADR-0007), sobre a Issue #41:
 
 Pré-requisitos, todos em Issues próprias:
 
-- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele. Proposto em [ADR-0011](../architecture/ADR-0011-producao.md) (#464); marque quando for aceito.
+- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele. [ADR-0011](../architecture/ADR-0011-producao.md) (#464), proposto: aguarda aceite do Henrique.
+- [ ] Imagem `postgres-ssl:17` da Railway aplicada na homologação (#471) e **PITR ligado e ensaiado na homologação**: restaurar, trocar a referência do web, refazer uma exclusão e consolidar ([`banco-runbook.md`](banco-runbook.md#12-ensaio-na-homologação), 1.2), com a data anotada aqui.
+- [ ] Disco das cópias externas preparado e primeira cópia de produção **restaurada no ensaio** ([`banco-runbook.md`](banco-runbook.md#26-ensaio-de-restauração), 2.2 a 2.6), antes do primeiro dado real, com a data anotada aqui.
 - [ ] `auto_deploy` por ambiente, com produção desligada (#326).
 - [ ] Estado remoto do Terraform, com lock e criptografia (#317).
 - [ ] Primeiro master criado sem o seed (#222). Comando `create-master` pronto em código; a execução fica para o primeiro deploy (seção "Criar o primeiro master").
@@ -28,7 +30,7 @@ Pré-requisitos, todos em Issues próprias:
 ## Publicar
 
 1. Confira que o commit a publicar está **ativo e saudável na homologação**: painel → `helinho-homologacao` → `helinho-web` → **Deployments**; `curl` em `/health/ready` da homologação responde 200.
-2. Confira as migrações novas desde o último deploy de produção (lista abaixo, "Migração compatível").
+2. Confira as migrações novas desde o último deploy de produção (lista abaixo, "Migração compatível"). Se houver contração, faça antes a cópia externa do banco ([`banco-runbook.md`](banco-runbook.md#25-antes-de-migração-de-contração), 2.5).
 3. Anote o SHA do commit ativo na homologação (aparece no deploy, em **Deployments**) e confira que ele é o último commit da `main` no GitHub. **Deploy Latest Commit** publica o último da `main`; se a `main` andou depois, espere a homologação publicar o commit novo e volte ao passo 1.
 4. Painel → projeto de produção → `helinho-web` → `Cmd+K` → **Deploy Latest Commit**. Confira que o SHA do deploy de produção é o anotado. **Redeploy** só repete deploys do próprio projeto de produção: cada ambiente é um projeto da Railway (ADR-0002 §5.2), com variáveis próprias. Produção não tem `HELINHO_SEED_PASSWORD` nem seed.
 5. Acompanhe: build → pre-deploy `migrate` → healthcheck `/health/ready` → ativo (mesma sequência do `railway-runbook.md` 8.1).
@@ -68,6 +70,8 @@ O mesmo do `railway-runbook.md` [8.2](railway-runbook.md#82-rollback-para-o-depl
 
 O rollback restaura imagem e variáveis, **não desfaz migração** e só existe enquanto a imagem está guardada (72 horas no Hobby, 120 no Pro). Se a versão antiga não sobe por causa do esquema novo, o caminho é para a frente: corrija por PR, deixe passar pela homologação e publique.
 
+Se o problema é o **dado** (migração que estragou dados, exclusão ou edição em massa por engano), o rollback não basta: restaure o banco para um instante anterior com o PITR e troque a referência do web ([`banco-runbook.md`](banco-runbook.md#parte-1--pitr), Parte 1). Depois de qualquer restauração, refaça as exclusões de alunos feitas depois da data da cópia ([Parte 3](banco-runbook.md#parte-3--refazer-as-exclusões-lgpd)).
+
 ### Ensaio na homologação
 
 Antes do primeiro deploy de produção, ensaie uma vez:
@@ -92,3 +96,15 @@ Contrações já feitas (cada uma só sobe depois de a expansão estar ativa na 
 - `DropStudentCpfRg` (#439) apaga `Students.Cpf` e `Students.Rg`. Publique só depois de `StudentCpfRgNullable` (#437) estar ativa na homologação.
 
 Na dúvida, revise o `Up` da migração no PR procurando `DropColumn`, `RenameColumn`, `AlterColumn` para `nullable: false` e `DropTable`. Qualquer um deles pede o deploy em duas etapas.
+
+## Cópias do banco
+
+Três níveis (ADR-0011 §5.3), todos no projeto de produção menos o último:
+
+| Cópia | Alcance | Onde |
+|---|---|---|
+| PITR | um instante dos últimos cerca de 28 dias | [`banco-runbook.md`](banco-runbook.md#parte-1--pitr), Parte 1 |
+| Backup de volume (diário, semanal e mensal) | até 89 dias | `railway-runbook.md` [8.3](railway-runbook.md#83-backup-de-volume-da-railway) e [8.5 A](railway-runbook.md#a-restaurar-um-backup-de-volume-mesmo-projeto-e-ambiente) |
+| `pg_dump` cifrado fora da Railway, semanal | 90 dias; sobrevive à perda do projeto ou da conta | [`banco-runbook.md`](banco-runbook.md#parte-2--cópia-externa-semanal-pg_dump), Parte 2 |
+
+A rotina semanal ([2.4](banco-runbook.md#24-rotina-semanal)) também registra as exclusões de alunos da semana e confere a saúde do PITR e dos backups de volume.

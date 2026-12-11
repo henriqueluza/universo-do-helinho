@@ -827,6 +827,8 @@ O que o rollback faz e não faz:
 
 É o backup rápido, dentro da plataforma. Serve antes de migração arriscada e antes de rotação de senha.
 
+Para voltar a um instante (e não a um dia inteiro), o PITR, depois de ligado, está em [`banco-runbook.md`](banco-runbook.md#parte-1--pitr) (Parte 1).
+
 1. Painel → serviço `Postgres` → aba **Backups** [F11].
 2. Crie um backup manual. A documentação diz que o backup manual existe, mas não dá o nome do botão (o nome pode variar) [F11].
 
@@ -843,6 +845,8 @@ Limites, todos da documentação [F11]:
 - A agenda (diária, semanal, mensal) é um clique nessa mesma aba ([Passo 9](#passo-9--o-que-fica-para-depois)).
 
 ### 8.4 `pg_dump` para fora da plataforma
+
+Em produção, a rotina semanal, o destino, a retenção e o ensaio estão em [`banco-runbook.md`](banco-runbook.md#parte-2--cópia-externa-semanal-pg_dump) (Parte 2); esta seção é a base dela.
 
 É o backup que sobrevive à perda do projeto e à perda do volume. **Faça um antes de qualquer `apply` cujo plano toque o serviço `Postgres`** ([8.1](#81-o-que-dispara-um-deploy-e-como-conferir)), antes de rotação de senha e antes de destruir. O banco não tem domínio público nem TCP proxy, então a conexão passa por um **túnel SSH** até o contêiner do `Postgres`.
 
@@ -1024,6 +1028,8 @@ railway ssh --project <id do projeto> --environment homologacao --service Postgr
 4. Daqui em diante é igual ao caminho normal: `pg_restore --list "$DUMP"`, `age -p`, a conferência do arquivo cifrado e só então o `rm "$DUMP"`.
 
 ### 8.5 Restore do banco
+
+Em produção, depois de qualquer restauração, refaça as exclusões de alunos feitas depois da data da cópia ([`banco-runbook.md`](banco-runbook.md#parte-3--refazer-as-exclusões-lgpd), Parte 3).
 
 Dois caminhos. Antes de qualquer um, faça um backup de volume do estado atual ([8.3](#83-backup-de-volume-da-railway)) ou, se a aba **Backups** não existir no seu plano, um `pg_dump` ([8.4](#84-pg_dump-para-fora-da-plataforma)), para poder voltar atrás. Nos dois, confira no painel que o projeto aberto é o **`helinho-homologacao`** antes de restaurar.
 
