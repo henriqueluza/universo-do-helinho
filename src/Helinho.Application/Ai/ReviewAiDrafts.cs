@@ -145,7 +145,7 @@ public sealed class ReviewAiDrafts(IAppDbContext db, IClock clock, ICurrentUser 
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return new AiBulkApproval(AiBulkApprovalStatus.Done, approved, duplicatesInDatabase, duplicatesInBatch, invalid);
+            return new AiBulkApproval(AiBulkApprovalStatus.Done, Approved: approved, DuplicatesInDatabase: duplicatesInDatabase, DuplicatesInBatch: duplicatesInBatch, Invalid: invalid);
         }
         catch (DbUpdateConcurrencyException)
         {

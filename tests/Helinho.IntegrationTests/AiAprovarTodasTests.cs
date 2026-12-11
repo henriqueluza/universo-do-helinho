@@ -87,6 +87,7 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         using var client = factory.CreateFormClientAs(RoleNames.Master);
         var (job, _) = await SeedAsync(factory, "Primeira sugestão sintética?", "Segunda sugestão sintética?", "Terceira sugestão sintética?");
 
+        var started = DateTimeOffset.UtcNow.AddSeconds(-1);
         using var response = await AprovarTodasAsync(client, job, 3);
         var html = await FollowAsync(client, response);
 
@@ -98,6 +99,9 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         Assert.All(questions, q => Assert.Equal((QuestionStatus.Approved, QuestionOrigin.Ai, job), (q.Status, q.Origin, q.AiJobId)));
         Assert.All(suggestions, s => Assert.Equal(AiSuggestionStatus.Approved, s.Status));
         Assert.All(suggestions, s => Assert.NotNull(s.QuestionId));
+        var reviewer = Guid.Parse(client.DefaultRequestHeaders.GetValues(TestAuthHandler.UserHeader).Single());
+        Assert.All(suggestions, s => Assert.Equal(reviewer, s.DecidedByUserId));
+        Assert.All(suggestions, s => Assert.InRange(s.DecidedAt!.Value, started, DateTimeOffset.UtcNow.AddSeconds(1)));
     }
 
     [Fact]
@@ -189,7 +193,7 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         var (other, _) = await SeedAsync(factory, "Outra sugestão sintética A?", "Outra sugestão sintética B?");
         using var discard = await admin.PostAsync($"/Questoes/Ia/{job}?handler=Descartar&id={ids[2]}", await FormAsync(admin, job), Ct);
 
-        // A autorização roda antes da checagem do token: 403 e redirect de login provam a recusa por papel, não por 400.
+        // A autorização roda antes da checagem do token: os redirects de acesso negado e de login provam a recusa por papel, não por 400.
         using var denied = await student.PostAsync($"/Questoes/Ia/{job}?handler=AprovarTodas", new FormUrlEncodedContent([new("expected", "2")]), Ct);
         using var login = await anonymous.PostAsync($"/Questoes/Ia/{job}?handler=AprovarTodas", new FormUrlEncodedContent([new("expected", "2")]), Ct);
         Assert.Empty((await ReadAsync(factory)).Questions);
@@ -197,7 +201,8 @@ public partial class AiAprovarTodasTests(PostgresFixture postgres)
         using var approved = await AprovarTodasAsync(admin, job, 2);
         using var missing = await admin.PostAsync($"/Questoes/Ia/{Guid.NewGuid()}?handler=AprovarTodas", await FormAsync(admin, job, ("expected", "2")), Ct);
 
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, denied.StatusCode);
+        Assert.Contains("/acesso-negado", denied.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         Assert.Contains("/Entrar", login.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
