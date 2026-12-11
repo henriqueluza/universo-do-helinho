@@ -57,14 +57,15 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().PushNotices.IgnoreQueryFilters().AsNoTracking().OrderBy(n => n.CreatedAt).ToListAsync(Ct);
     }
 
-    [Fact]
-    public async Task Sem_login_redireciona_e_aluno_nunca_entra()
+    [Theory]
+    [InlineData("/Avisos")]
+    public async Task Sem_login_redireciona_e_aluno_nunca_entra(string url)
     {
         using var anonymous = _factory.CreateAnonymousClient();
         using var student = _factory.CreateClientAs(RoleNames.Student, _unitA);
 
-        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync("/Avisos", Ct)).StatusCode);
-        Assert.NotEqual(HttpStatusCode.OK, (await student.GetAsync("/Avisos", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync(url, Ct)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, (await student.GetAsync(url, Ct)).StatusCode);
     }
 
     [Fact]
@@ -81,6 +82,7 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Contains("id=\"avisos-vazio\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/Avisos\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("style=", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", html, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -125,6 +127,47 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(await NoticesAsync());
+    }
+
+    [Fact]
+    public async Task Terceiro_aviso_do_dia_na_unidade_e_recusado_com_mensagem()
+    {
+        await ResetAsync();
+        using var client = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+        await PostAsync(client, "/Avisos", ("Input.Body", "Primeiro recado"));
+        await PostAsync(client, "/Avisos", ("Input.Body", "Segundo recado"));
+
+        var html = WebUtility.HtmlDecode(await (await PostAsync(client, "/Avisos", ("Input.Body", "Terceiro recado"))).Content.ReadAsStringAsync(Ct));
+
+        Assert.Contains("até 2 recados por dia", html, StringComparison.Ordinal);
+        Assert.Equal(2, (await NoticesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Idor_administrador_nao_ve_nem_cancela_aviso_de_outra_unidade_nem_o_de_todas()
+    {
+        await ResetAsync();
+        using var master = _factory.CreateFormClientAs(RoleNames.Master);
+        using var adminA = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+        using var adminB = _factory.CreateFormClientAs(RoleNames.Admin, _unitB);
+        await PostAsync(adminA, "/Avisos", ("Input.Body", "Segredo da unidade A"));
+        await PostAsync(master, "/Avisos", ("Input.Body", "Recado para todas"));
+        var notices = await NoticesAsync();
+
+        var html = WebUtility.HtmlDecode(await adminB.GetStringAsync("/Avisos", Ct));
+        Assert.DoesNotContain("Segredo da unidade A", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Recado para todas", html, StringComparison.Ordinal);
+        foreach (var notice in notices)
+        {
+            var response = await PostAsync(adminB, $"/Avisos?handler=Cancelar&id={notice.Id}");
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        Assert.All(await NoticesAsync(), n => Assert.Null(n.CancelledAt));
+        // Outro administrador da mesma unidade e o master cancelam: o do outro lado vale para o autor.
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(_factory.CreateFormClientAs(RoleNames.Admin, _unitA), $"/Avisos?handler=Cancelar&id={notices[0].Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(master, $"/Avisos?handler=Cancelar&id={notices[1].Id}")).StatusCode);
+        Assert.All(await NoticesAsync(), n => Assert.NotNull(n.CancelledAt));
     }
 
     private sealed class FixedClock : IClock
