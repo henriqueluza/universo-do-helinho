@@ -15,7 +15,7 @@ alunos="${2:-500}"
 docker info >/dev/null 2>&1 || { echo "ERRO: o Docker não responde" >&2; exit 1; }
 
 saida="$PWD/resultados/$(date -u +%Y%m%dT%H%M%SZ)-$cenario-$alunos"
-mkdir -p "$saida"
+mkdir -p "$saida"; git rev-parse HEAD >"$saida/commit.txt" 2>/dev/null || true
 
 # Senhas descartáveis, geradas a cada execução e guardadas só num arquivo temporário (0600) fora do repositório.
 rand() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "$1" || true; }
@@ -56,7 +56,9 @@ done
 curl -fsS -o /dev/null http://127.0.0.1:18080/health/ready || { echo "ERRO: o web não ficou pronto" >&2; exit 1; }
 
 # Aquecimento (JIT e pool de conexões), fora da medição: 10 logins e a Home, como depois de um deploy já testado.
+# O código 99 (meta de latência estourada no frio) é esperado; o que importa é todo login e toda tela responderem.
 dc --profile carga run --rm -e ALUNOS=10 -e CENARIO=login k6 >"$saida/aquecimento.log" 2>&1 || true
+grep -q "checks_succeeded.*100.00%" "$saida/aquecimento.log" || { echo "ERRO: aquecimento falhou, veja $saida/aquecimento.log" >&2; exit 1; }
 dc exec -T db psql -U helinho -d helinho -qc "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; SELECT pg_stat_statements_reset()" >/dev/null
 
 web_id="$(dc ps -q web)"
@@ -79,7 +81,7 @@ set -e
 tail -n 80 "$saida/k6.log"
 
 echo
-echo "==> Pico de recursos (docker stats; limite 100% = 1 vCPU, 1 GiB):"
+echo "==> Pico de recursos (docker stats; 100% = 1 vCPU; limites: web ${CARGA_WEB_CPUS:-1.0} vCPU / ${CARGA_WEB_MEM:-1g}, banco ${CARGA_DB_CPUS:-1.0} vCPU / ${CARGA_DB_MEM:-1g}):"
 awk -F, 'NR > 1 {
     gsub(/%/, "", $3); split($4, m, " / "); v = m[1]; f = 1
     if (v ~ /GiB/) f = 1024; else if (v ~ /KiB/) f = 1 / 1024

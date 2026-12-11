@@ -10,6 +10,8 @@ const BASE = __ENV.BASE_URL || 'http://web:8080/api';
 const ALUNOS = Number(__ENV.ALUNOS || 500);
 const SENHA = __ENV.SENHA_ALUNO;
 const CENARIO = __ENV.CENARIO || 'pico';
+const HOST = BASE.replace(/^https?:\/\//, '').split(/[/:]/)[0];
+const LOCAL = ['web', 'localhost', '127.0.0.1'].includes(HOST);
 // Contas fixas (só para a repetição na homologação, com os alunos do seed): USUARIOS=aluno01,aluno02,...
 const USUARIOS = (__ENV.USUARIOS || '').split(',').filter((u) => u);
 const TIPOS = ['ambiental', 'conhecimento', 'esportivo', 'cultural', 'diversidade'];
@@ -52,22 +54,20 @@ export function setup() {
   if (!SENHA) {
     throw new Error('Defina SENHA_ALUNO (rode pelo tests/load/rodar.sh).');
   }
-  // Trava: fora da pilha local, só com ALVO_REMOTO=homologacao, posto pelo Henrique (nunca produção).
-  const host = BASE.replace(/^https?:\/\//, '').split(/[/:]/)[0];
-  if (!['web', 'localhost', '127.0.0.1'].includes(host) && __ENV.ALVO_REMOTO !== 'homologacao') {
-    throw new Error(`Alvo ${host} não é local. Só o Henrique repete na homologação (ALVO_REMOTO=homologacao).`);
+  // Trava: fora da pilha local, só com ALVO_REMOTO igual ao host, posto pelo Henrique, e nunca produção.
+  if (!LOCAL && (__ENV.ALVO_REMOTO !== HOST || HOST.includes('producao'))) {
+    throw new Error(`Alvo ${HOST} não é local. Só o Henrique repete na homologação (ALVO_REMOTO=${HOST}).`);
   }
 }
 
 let token = null; // estado por VU: o app guarda o token só em memória (rotas-api.md §3.1)
 
 function cabecalhos(id) {
-  // Como a borda da Railway: IP do aparelho em X-Real-IP (um por aluno, faixa privada) e TLS terminado no proxy.
-  const h = {
-    'Content-Type': 'application/json',
-    'X-Real-IP': `10.${(id >> 16) & 255}.${(id >> 8) & 255}.${id & 255}`,
-    'X-Forwarded-Proto': 'https',
-  };
+  // Só na pilha local, como a borda da Railway: IP do aparelho em X-Real-IP (um por aluno) e TLS terminado no proxy.
+  const h = LOCAL
+    ? { 'X-Real-IP': `10.${(id >> 16) & 255}.${(id >> 8) & 255}.${id & 255}`, 'X-Forwarded-Proto': 'https' }
+    : {};
+  h['Content-Type'] = 'application/json';
   if (token) {
     h.Authorization = `Bearer ${token}`;
   }

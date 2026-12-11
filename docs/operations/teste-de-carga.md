@@ -9,12 +9,12 @@
 | Cenário (500 alunos = "algumas centenas", ADR-0001 §2) | Limite por serviço | Erros | p95 | p99 | Conclusão |
 |---|---|---|---|---|---|
 | Pico: todos entram no primeiro minuto e jogam 5 min | 1 vCPU / 1 GB (§7 de hoje) | 0 | 3,2 s | 8,8 s | web e banco no teto de CPU; login p95 9 s; resposta do quiz p99 17,6 s |
-| Pico, metade dos alunos (250) | 1 vCPU / 1 GB | 0 | 0,8 s | 2,5 s | aguenta, com o login (p95 2,4 s) no limite |
+| Pico, metade dos alunos (250) | 1 vCPU / 1 GB | 0 | 0,8 s | 2,5 s | sem erro, mas fora das metas (p95 500 ms; login p95 2,4 s contra 1,5 s) |
 | Pico com 500 | **2 vCPU / 1 GB** | 0 | **49 ms** | 185 ms | folga: web 0,7 vCPU e banco 0,45 vCPU em regime |
 | Rajada: os 500 tocam "Entrar" no mesmo segundo | 1 vCPU / 1 GB | **75% dos logins** | 18,7 s | 18,8 s | HTTP 500: pool de conexões esgotado |
 | Rajada com 500 | 2 vCPU / 1 GB | **53% dos logins** | 10,7 s | 10,7 s | mesma falha; CPU não resolve sozinha |
 
-**Conclusão para o ADR-0011 §7:** 1 vCPU não segura o pico de 500 alunos; 2 vCPU no web e no banco seguram com folga. Memória sobra: pico de 213 MiB no web e 381 MiB no banco, contra 1 GB. A recomendação de H5 passa a ser **web 2 vCPU / 1 GB e `Postgres` 2 vCPU / 1 GB** (detalhe e custo em [Conclusão](#conclusão-para-os-limites-da-seção-7)). A rajada de login no mesmo segundo falha com qualquer um dos dois limites e pede correção de código ([Achados](#achados)).
+**Conclusão para o ADR-0011 §7:** 1 vCPU não segura o pico de 500 alunos; 2 vCPU no web e no banco seguram com folga. Memória sobra: pico de 213 MiB no web e 381 MiB no banco (somando as rodadas), contra 1 GB. A recomendação de H5 passa a ser **web 2 vCPU / 1 GB e `Postgres` 2 vCPU / 1 GB** (detalhe e custo em [Conclusão](#conclusão-para-os-limites-da-seção-7)). A rajada de login no mesmo segundo falha com qualquer um dos dois limites e pede correção de código ([Achados](#achados)).
 
 ## Como foi medido
 
@@ -50,7 +50,7 @@ Ritmo resultante: cerca de 0,23 requisição por segundo por aluno, 113 por segu
 
 ### Pico, 500 alunos, 1 vCPU / 1 GB (limites da §7 de hoje)
 
-40.170 requisições, 96 por segundo, **0 erros**. Metas de latência: todas as rotas acima.
+40.170 requisições, 96 por segundo, **0 erros**. Metas de latência: todas as rotas estouram a meta de p95.
 
 | Rota | p50 | p95 | p99 | máx. |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Os dois serviços ficam no teto de CPU do minuto 1 ao 5. Nada falha, mas a fila 
 
 ### Pico, 250 alunos, 1 vCPU / 1 GB
 
-22.916 requisições, 55 por segundo, 0 erros. p50 16 ms, p95 819 ms, p99 2,5 s. Login p95 2,4 s; resposta do quiz p95 1,4 s. Web: 89% de CPU no minuto da entrada, 44 a 72% depois; banco 38 a 62%. Memória: web 158 MiB, banco 381 MiB no pico.
+22.916 requisições, 55 por segundo, 0 erros, mas **fora das metas**: p50 16 ms, p95 819 ms, p99 2,5 s. Login p95 2,4 s; resposta do quiz p95 1,4 s. Web: 89% de CPU no minuto da entrada, 44 a 72% depois; banco 38 a 62%. Memória: web 158 MiB, banco 381 MiB no pico.
 
 ### Pico, 500 alunos, 2 vCPU / 1 GB
 
@@ -112,26 +112,26 @@ O tempo de execução somado das consultas é pequeno (cerca de 25 s em 7 minuto
 
 ## Achados
 
-1. **Rajada de login derruba metade dos alunos com HTTP 500** (acima). Com o pico espalhado em um minuto não houve erro; com todos no mesmo segundo, 53% a 75% dos logins falham, com 1 ou 2 vCPU. Correção de código, em Issue própria: limitar a concorrência de `POST /api/login` (fila em memória antes de tocar no banco) e responder 503 ou 429 em vez de 500 quando a fila enche.
+1. **Rajada de login derruba metade dos alunos com HTTP 500** (acima). Com o pico espalhado em um minuto não houve erro; com todos no mesmo segundo, 53% a 75% dos logins falham, com 1 ou 2 vCPU. Correção de código na #482: limitar a concorrência de `POST /api/login` (fila em memória antes de tocar no banco) e responder 503 ou 429 em vez de 500 quando a fila enche.
 2. **Limite de login por IP e escola atrás de NAT.** O limite de `POST /api/login` é de 10 por minuto por IP (`Api__Auth__LoginRateLimit`). Na Railway o IP é o do cliente (`X-Real-IP`); numa unidade em que todos os tablets saem pelo mesmo IP, só 10 alunos entram por minuto e os outros recebem 429 (falha genérica no jogo). O teste usou um IP por aluno e não mediu isso; é aritmética do limite. Mudar o limite é decisão de segurança do Henrique (T3).
-3. **Pool de conexões do tamanho do banco.** `Max Pool Size` padrão do Npgsql (100) igual ao `max_connections` padrão do PostgreSQL (100): com 2 réplicas do web (ADR-0011 §6) o total passa do banco, e no pico não sobra conexão para o `psql` do runbook. Sugestão para a Issue de Terraform: `Maximum Pool Size` explícito (por exemplo 40 por réplica) na connection string.
-4. **`DISCARD ALL` a cada devolução de conexão.** `No Reset On Close=true` na connection string elimina cerca de 9 instruções por requisição; não medido aqui. Issue própria, com teste.
+3. **Pool de conexões do tamanho do banco.** `Max Pool Size` padrão do Npgsql (100) igual ao `max_connections` padrão do PostgreSQL (100): com 2 réplicas do web (ADR-0011 §6) o total passa do banco, e no pico não sobra conexão para o `psql` do runbook. Correção na #483: `Maximum Pool Size` explícito (por exemplo 40 por réplica) na connection string.
+4. **`DISCARD ALL` a cada devolução de conexão.** `No Reset On Close=true` na connection string elimina cerca de 9 instruções por requisição; não medido aqui. Avaliado na #483.
 
 ## Conclusão para os limites da seção 7
 
 | Serviço | §7 antes | Medido no pico de 500 (2 vCPU) | Recomendação (H5) |
 |---|---|---|---|
 | `helinho-web` | 1 vCPU / 1 GB | 1,6 vCPU na entrada, 0,7 a 0,8 em regime; 213 MiB | **2 vCPU / 1 GB** |
-| `Postgres` | 1 vCPU / 1 GB | 0,5 vCPU; 303 a 381 MiB | **2 vCPU / 1 GB** |
+| `Postgres` | 1 vCPU / 1 GB | 0,5 vCPU; 303 MiB (381 MiB na rodada de 1 vCPU) | **2 vCPU / 1 GB** |
 
-- **CPU.** Com 1 vCPU, 250 alunos já levam o p95 a 0,8 s e o login a 2,4 s, e 500 saturam os dois serviços; com 2 vCPU, o pico de 500 fica dentro das metas com folga.
+- **CPU.** Com 1 vCPU, nem 250 alunos cumprem as metas (p95 0,8 s; login 2,4 s), e 500 saturam os dois serviços; com 2 vCPU, o pico de 500 fica dentro das metas com folga.
 - **Memória.** 1 GB fica: o pico medido é um quinto (web) e dois quintos (banco) disso. Baixar não economiza, porque a Railway cobra o uso e não o limite.
 - **Custo.** O limite é teto, não reserva. Fora do pico o uso é o mesmo da estimativa do ADR-0011 §8.1; um evento de uma hora com os 500 alunos custa centavos a mais (1 vCPU-hora é cerca de US$ 0,03). O que muda é o teto físico da fatura: 2 serviços × (2 vCPU × US$ 20 + 1 GB × US$ 10) = US$ 100 de computação por mês, contra US$ 60, e só se os dois ficassem no teto o mês inteiro.
 - **Cuidado com a medida.** O núcleo do M4 é mais rápido que o vCPU compartilhado da Railway; lá a folga de 2 vCPU será menor que aqui. O passo 15 do ADR-0011 §10 (medir a primeira semana) continua valendo, e o painel da Railway mostra a CPU de cada serviço durante o primeiro evento.
 
 ## Repetir localmente
 
-Pré-requisito: Docker. Nenhum segredo: as senhas são geradas a cada execução e descartadas.
+Pré-requisitos: Docker, `curl` e a porta 18080 livre em `127.0.0.1`. Nenhum segredo: as senhas são geradas a cada execução e descartadas.
 
 ```sh
 tests/load/rodar.sh pico 500                               # limites da §7 (1 vCPU / 1 GB)
@@ -143,7 +143,7 @@ A saída fica em `tests/load/resultados/<data>-<cenário>-<alunos>/` (fora do gi
 
 ## Repetir na homologação (só o Henrique)
 
-**Nunca contra a produção.** O roteiro recusa endereço que não seja local sem `ALVO_REMOTO=homologacao`.
+**Nunca contra a produção.** O roteiro recusa endereço que não seja local, a menos que `ALVO_REMOTO` repita o próprio host e ele não contenha `producao`; fora da pilha local o roteiro não envia `X-Real-IP`.
 
 Da sua máquina, o pico completo não é reproduzível: a borda da Railway grava o seu IP em `X-Real-IP`, então todos os usuários virtuais dividem o limite de 10 logins por minuto (achado 2), e a homologação só tem os 8 alunos aprovados do seed. O que dá para medir é a latência real pela borda (Brasil até `us-east4`) e a CPU da homologação no painel, com um aluno por conta:
 
@@ -151,7 +151,7 @@ Da sua máquina, o pico completo não é reproduzível: a borda da Railway grava
 # Senha dos alunos do seed da homologação (HELINHO_SEED_STUDENT_PASSWORD), digitada sem ir ao histórico:
 read -rs SENHA_ALUNO && export SENHA_ALUNO
 docker run --rm -e SENHA_ALUNO \
-  -e BASE_URL=https://<domínio-da-homologação>/api -e ALVO_REMOTO=homologacao \
+  -e BASE_URL=https://<domínio-da-homologação>/api -e ALVO_REMOTO=<domínio-da-homologação> \
   -e CENARIO=pico -e ALUNOS=8 -e USUARIOS=aluno01,aluno02,aluno04,aluno05,aluno06,aluno07,aluno09,aluno10 \
   -v "$PWD/tests/load/roteiro.js:/carga/roteiro.js:ro" \
   grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276 run /carga/roteiro.js

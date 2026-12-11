@@ -73,7 +73,7 @@ O que não foi possível confirmar está na seção 13.
 | Chaves do Data Protection | Cifradas em repouso com certificado X.509, em Issue própria | 5.6 |
 | Versão do PostgreSQL | 17; upgrade para o 18 planejado antes de 11/2029 | 5.7 |
 | Réplicas do web | 1 | 6 |
-| Limites por réplica | web 1 vCPU / 1 GB; `Postgres` 1 vCPU / 1 GB | 7 |
+| Limites por réplica | web 2 vCPU / 1 GB; `Postgres` 2 vCPU / 1 GB (corrigido pelo teste de carga, #473) | 7 |
 | Custo | cerca de US$ 12 de uso por mês na produção; fatura do workspace de US$ 20 (Pro), até cerca de US$ 36 no pior cenário | 8 |
 | Teto | US$ 40 por mês, decisão H6 | 8.3 |
 | IaC | Mantém o Terraform; o IaC nativo da Railway segue como saída (reavaliação do ADR-0002 D5) | 11 |
@@ -192,9 +192,9 @@ Os limites por réplica não são configuráveis pelo provider (ADR-0002 §4.2):
 | Serviço | Limite proposto (H5) | Uso estimado (8.1) | Medido no pico de 500 alunos (#473) | Por quê |
 |---|---|---|---|---|
 | `helinho-web` | **2 vCPU** / 1 GB | 0,10 vCPU / 0,5 GB | 1,6 vCPU na entrada, 0,7 a 0,8 em regime; até 213 MiB | com 1 vCPU o pico satura (p95 3,2 s, login p95 9 s); a memória medida é um quinto do limite; o GC do .NET respeita o limite do contêiner |
-| `Postgres` | **2 vCPU** / 1 GB | 0,05 vCPU / 0,25 GB | 0,4 a 0,5 vCPU; até 381 MiB | com 1 vCPU o banco também fica no teto no pico; o banco tem poucos GB |
+| `Postgres` | **2 vCPU** / 1 GB | 0,05 vCPU / 0,25 GB | 0,4 a 0,5 vCPU; até 303 MiB (381 MiB com 1 vCPU) | com 1 vCPU o banco também fica no teto no pico; o banco tem poucos GB |
 
-**Resultado do teste de carga (11/12/2026, Issue #473, [`teste-de-carga.md`](../operations/teste-de-carga.md)).** Rodado só localmente, com a imagem de produção e os limites aplicados por contêiner. Pico de 500 alunos (o teto de "algumas centenas", ADR-0001 §2) entrando no primeiro minuto e jogando 5 minutos: com 1 vCPU / 1 GB, 0 erros mas p95 de 3,2 s e resposta do quiz até 22 s, com web e banco no teto de CPU; com 2 vCPU / 1 GB, 0 erros e p95 de 49 ms (login 491 ms). A memória não passou de 213 MiB no web e 381 MiB no banco, por isso 1 GB fica. A proposta original de 1 vCPU vale até cerca de 250 alunos ativos (p95 0,8 s). Os 500 alunos tocando "Entrar" no mesmo segundo derrubam metade dos logins com HTTP 500 (pool de conexões esgotado) com 1 ou 2 vCPU: isso é correção de código, não de limite (achados no relatório). O núcleo da máquina local é mais rápido que o vCPU da Railway; a medição da primeira semana (seção 10, passo 15) confirma.
+**Resultado do teste de carga (11/12/2026, Issue #473, [`teste-de-carga.md`](../operations/teste-de-carga.md)).** Rodado só localmente, com a imagem de produção e os limites aplicados por contêiner. Pico de 500 alunos (o teto de "algumas centenas", ADR-0001 §2) entrando no primeiro minuto e jogando 5 minutos: com 1 vCPU / 1 GB, 0 erros mas p95 de 3,2 s e resposta do quiz até 22 s, com web e banco no teto de CPU; com 2 vCPU / 1 GB, 0 erros e p95 de 49 ms (login 491 ms). A memória não passou de 213 MiB no web e 381 MiB no banco (nas duas rodadas), por isso 1 GB fica. Com 1 vCPU, nem 250 alunos cumprem as metas do teste (p95 de 0,8 s contra 500 ms; login 2,4 s contra 1,5 s). Os 500 alunos tocando "Entrar" no mesmo segundo derrubam metade dos logins com HTTP 500 (pool de conexões esgotado) com 1 ou 2 vCPU: isso é correção de código, não de limite (#482 e #483; achados no relatório). O núcleo da máquina local é mais rápido que o vCPU da Railway; a medição da primeira semana (seção 10, passo 15) confirma.
 
 O limite é teto, não reserva: a Railway cobra o uso, e fora do pico o uso é o da 8.1. Um evento de uma hora com os 500 alunos custa centavos a mais. O limite também fecha o pior caso da fatura: 2 serviços × (2 vCPU × US$ 20 + 1 GB × US$ 10) = US$ 100 de computação por mês, se os dois ficassem no teto o mês inteiro (era US$ 60 com 1 vCPU). Volume: 50 GB do Pro (5.5), cobrado pelo usado. Limite baixo demais derruba o serviço: meça a primeira semana antes de apertar.
 
