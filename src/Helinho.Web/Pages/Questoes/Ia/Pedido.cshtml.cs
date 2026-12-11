@@ -65,6 +65,58 @@ public sealed class PedidoModel(GetAiDraftJob getJob, ReviewAiDrafts review, ICl
     public async Task<IActionResult> OnPostDescartarAsync(Guid id, CancellationToken ct) =>
         await OutsideThisRequestAsync(id, ct) ?? Decided(await review.DiscardAsync(id, ct), "Sugestão descartada.");
 
+    /// <summary>Quantas sugestões ainda esperam decisão: a ação "Aprovar todas" só aparece com duas ou mais.</summary>
+    public int PendingCount => Job.Drafts.Count(d => d.Status == AiSuggestionStatus.Pending);
+
+    /// <summary>"Aprovar todas": <paramref name="expected"/> é a quantidade que a pessoa viu na confirmação.</summary>
+    public async Task<IActionResult> OnPostAprovarTodasAsync(int expected, CancellationToken ct)
+    {
+        var result = await review.ApproveAllAsync(JobId, expected, ct);
+        switch (result.Status)
+        {
+            case AiBulkApprovalStatus.Disabled or AiBulkApprovalStatus.NotFound:
+                return NotFound();
+            case AiBulkApprovalStatus.Forbidden:
+                return Forbid();
+            case AiBulkApprovalStatus.Changed:
+                (Notice, NoticeKind) = ("A lista mudou antes da confirmação e nenhuma sugestão foi aprovada. Confira as pendentes e tente de novo.", "warn");
+                break;
+            default:
+                (Notice, NoticeKind) = (BulkMessage(result), result.Remaining == 0 ? "ok" : "warn");
+                break;
+        }
+
+        return RedirectToPage(new { jobId = JobId });
+    }
+
+    private static string BulkMessage(AiBulkApproval r)
+    {
+        var approved = r.Approved == 1 ? "1 sugestão aprovada" : $"{r.Approved} sugestões aprovadas";
+        if (r.Remaining == 0)
+        {
+            return $"{approved}. As questões já podem chegar ao jogo.";
+        }
+
+        var reasons = new List<string>();
+        if (r.DuplicatesInDatabase > 0)
+        {
+            reasons.Add(r.DuplicatesInDatabase == 1 ? "1 repete uma questão que já existe" : $"{r.DuplicatesInDatabase} repetem questões que já existem");
+        }
+
+        if (r.DuplicatesInBatch > 0)
+        {
+            reasons.Add(r.DuplicatesInBatch == 1 ? "1 repete outra sugestão deste pedido aprovada agora" : $"{r.DuplicatesInBatch} repetem outras sugestões deste pedido aprovadas agora");
+        }
+
+        if (r.Invalid > 0)
+        {
+            reasons.Add(r.Invalid == 1 ? "1 tem conteúdo inválido" : $"{r.Invalid} têm conteúdo inválido");
+        }
+
+        var stayed = r.Remaining == 1 ? "1 ficou pendente" : $"{r.Remaining} ficaram pendentes";
+        return $"{approved}; {stayed}: {string.Join(" e ", reasons)}. Edite ou descarte cada uma.";
+    }
+
     /// <summary>O id da sugestão vem do formulário: só vale se for uma sugestão do pedido da URL. Senão, 404 e nada é decidido.</summary>
     private async Task<IActionResult?> OutsideThisRequestAsync(Guid id, CancellationToken ct)
     {

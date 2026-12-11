@@ -24,10 +24,10 @@ public partial class AiTelaRevisarTests
 
         var raw = await client.GetStringAsync($"/Questoes/Ia/{job}", Ct);
 
-        Assert.Equal(3, Regex.Count(raw, "handler=Aprovar"));
+        Assert.Equal(3, Regex.Count(raw, "handler=Aprovar(?!Todas)"));
         Assert.Equal(3, Regex.Count(raw, "handler=Descartar"));
         Assert.Equal(3, Regex.Count(raw, "href=\"/Questoes/Ia/[0-9a-f-]{36}/editar/"));
-        Assert.Equal(7, Regex.Count(raw, "name=\"__RequestVerificationToken\"")); // 6 decisões + o "Sair" do menu
+        Assert.Equal(8, Regex.Count(raw, "name=\"__RequestVerificationToken\"")); // 6 decisões + "Aprovar todas" + o "Sair" do menu
         Assert.DoesNotContain("<script>alert", raw, StringComparison.Ordinal);
         Assert.Contains("0 de 3 revisadas", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("ia-tudo-revisado", raw, StringComparison.Ordinal);
