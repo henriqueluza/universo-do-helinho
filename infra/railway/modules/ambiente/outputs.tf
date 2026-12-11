@@ -30,3 +30,11 @@ output "dns_dominio_proprio" {
 output "watch_patterns" {
   value = railway_service.web.watch_patterns
 }
+
+# Só para o `terraform test` (ADR-0011 §5.2): imagem do banco e nomes (sem valor) das variáveis que o Terraform gerencia nele.
+output "postgres" {
+  value = {
+    imagem    = railway_service.postgres.source_image
+    variaveis = [for v in railway_variable_collection.postgres.variables : v.name]
+  }
+}

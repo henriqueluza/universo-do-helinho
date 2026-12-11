@@ -31,3 +31,12 @@ public abstract record PushSendResult
 
     public sealed record AccountProblem(string Code) : PushSendResult;
 }
+
+/// <summary>
+/// Se o push está ligado neste ambiente (ADR-0010 §8.5). Falso com <c>Push:Provider=Off</c>: os gatilhos não enfileiram,
+/// o relógio não roda e a tela de avisos fica sem formulário.
+/// </summary>
+public interface IPushAvailability
+{
+    bool IsEnabled { get; }
+}
