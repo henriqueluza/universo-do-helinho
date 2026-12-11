@@ -1109,3 +1109,18 @@
     .chart-table[open] .tscroll { animation: rise 360ms var(--ease-out); }
   }
 }
+
+/* Tela /Avisos (ADR-0010 §7): notificação na prévia do celular e orientações ao lado do formulário. */
+@layer screens {
+  .tips { margin: 0; padding: 0 0 0 var(--sp-5); display: grid; gap: var(--sp-1); color: var(--ink-2); font-weight: 600; font-size: var(--fs-sm); }
+  .tips li::marker { color: var(--ink-3); }
+  .form-actions .hint { display: inline-flex; align-items: baseline; gap: var(--sp-1); color: var(--ink-2); font-weight: 700; }
+  .form-actions .hint b { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; color: var(--ink); line-height: 1; }
+  .pn { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3); align-items: start; padding: var(--sp-3); border-radius: var(--r-lg); background: var(--stage); border: 2px solid var(--rule); box-shadow: var(--shadow-float); }
+  .pn img { width: 40px; height: 40px; border-radius: var(--r-md); object-fit: cover; background: var(--sunny); }
+  .pn p { margin: 0; overflow-wrap: anywhere; }
+  .pn-app { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-3); }
+  .pn-title { margin-top: 2px; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 800; line-height: 1.2; color: var(--ink); }
+  .pn-body { margin-top: 2px; font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; color: var(--ink-2); }
+  .pn-body.is-empty { color: var(--ink-3); font-style: italic; }
+}

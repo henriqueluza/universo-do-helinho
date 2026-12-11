@@ -24,6 +24,7 @@ public static class NavMenu
         new("Missões", "/Missoes", "i-miss", 3, GroupContent),
         new("Curiosidades", "/Curiosidades", "i-curio", 5, GroupContent),
         new("Eventos", "/Eventos", "i-event", 6, GroupContent),
+        new("Avisos", "/Avisos", "i-aviso", 3, GroupManagement),
         new("Unidades", "/Unidades", "i-unid", 7, GroupManagement, MasterOnly: true),
         new("Administradores", "/Administradores", "i-adm", 8, GroupManagement, MasterOnly: true),
     ];
