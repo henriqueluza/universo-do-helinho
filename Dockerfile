@@ -2,7 +2,7 @@
 # Bases fixadas por tag e digest (o digest é o da lista multi-arquitetura: amd64 e arm64).
 
 # --- Build: SDK .NET 10 (global.json pede 10.0.100 com rollForward latestFeature) ---
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 
 # Restore antes do código-fonte: esta camada só é refeita quando muda um .csproj ou a versão de um pacote.

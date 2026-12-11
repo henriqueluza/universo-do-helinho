@@ -226,10 +226,10 @@ public class PushTokenTests(PostgresFixture postgres)
     {
         public int Calls { get; private set; }
 
-        public Task SendAsync(string deviceToken, string title, string body, CancellationToken cancellationToken)
+        public Task<PushSendResult> SendAsync(PushMessage message, CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.CompletedTask;
+            return Task.FromResult<PushSendResult>(new PushSendResult.Sent("gravado"));
         }
     }
 

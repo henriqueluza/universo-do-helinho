@@ -11,6 +11,7 @@ public static class Areas
         services.AddIa();
         services.AddEmailTratador();
         services.AddBrevoWebhook();
+        services.AddPush();
         return services;
     }
 
