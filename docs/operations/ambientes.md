@@ -30,7 +30,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`) |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`). Desde a #471 o Terraform declara `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (ADR-0011 §5.2): o próximo `apply` troca a imagem e reimplanta o banco, com backup de volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)) |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
@@ -82,7 +82,7 @@ A senha do aluno não abre o painel: quem recebe a credencial de aluno não rece
 | Teto de gasto combinado com a contratante | `<a preencher>` |
 | Alerta de gasto por e-mail | US$ 10, desde 02/12/2026 |
 | Limite rígido de gasto do workspace | Não configurado |
-| Agenda de backup do volume do `Postgres` | Diária, desde 02/12/2026. O aviso de PITR da aba **Backups** (trocar a imagem por `postgres-ssl`) foi ignorado de propósito: a imagem é do Terraform, e PITR é assunto do ADR de produção |
+| Agenda de backup do volume do `Postgres` | Diária, desde 02/12/2026. O aviso de PITR da aba **Backups** (trocar a imagem por `postgres-ssl`) foi ignorado de propósito: a imagem é do Terraform, e PITR é assunto do ADR de produção. O ADR-0011 decidiu a troca, e a #471 a pôs no Terraform; o PITR liga pelo painel depois do `apply`, e o Terraform não apaga as variáveis `WAL_ARCHIVE_*` que ele grava ([README do Terraform](../../infra/railway/README.md#pitr-e-as-variáveis-que-a-railway-grava-no-banco)) |
 | Auto-deploy | Ligado (`auto_deploy = true`). Wait for CI ligado e aplicado com **Deploy Changes** em 02/12/2026 ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)); falta conferir o `WAITING` no primeiro merge. Para congelar: [runbook](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 
 ### Registro de mudanças
@@ -109,6 +109,8 @@ Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
 - **D1 do ADR-0002:** hoje aceita na opção A (só homologação). Ligar a produção é decisão nova do Henrique.
 - **Push real (ADR-0010 §11):** a produção nasce com `Push__Provider=Off`. `Fcm` só liga por `ambientes.producao.push_provider`, depois do contrato de tratamento com a FUNDHAS que autorize Google e Apple como suboperadores (#37) e do teste de fumaça na homologação ([`push-runbook.md`](push-runbook.md)).
 - **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).
+
+**Plano de produção:** [ADR-0011](../architecture/ADR-0011-producao.md) (proposto): banco, backup, réplicas, limites, custos, variáveis e a ordem do primeiro deploy.
 
 Antes de ligar (ADR-0002 §5.2):
 

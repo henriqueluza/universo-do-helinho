@@ -88,14 +88,14 @@ variable "serverless" {
 }
 
 variable "postgres_imagem" {
-  description = "Imagem oficial do PostgreSQL 17, com a minor e o digest (lista de manifestos) fixados."
+  description = "Imagem Postgres 17 da Railway (postgres-ssl, a que liga o PITR; ADR-0011 §5.2), com a tag da versão maior e o digest da lista de manifestos fixados."
   type        = string
-  default     = "postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"
+  default     = "ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:9fbf4ce414dee9a83d1a6fbd9e17172f2aacab9ec9324bc69a9a063caff0248a"
   nullable    = false
 
   validation {
-    condition     = can(regex("^postgres:17\\.[0-9]+@sha256:[0-9a-f]{64}$", var.postgres_imagem))
-    error_message = "Use a imagem oficial no formato postgres:17.<minor>@sha256:<64 hex>."
+    condition     = can(regex("^ghcr\\.io/railwayapp-templates/postgres-ssl:17@sha256:[0-9a-f]{64}$", var.postgres_imagem))
+    error_message = "Use a imagem da Railway no formato ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:<64 hex> (ADR-0011 §5.2)."
   }
 }
 
