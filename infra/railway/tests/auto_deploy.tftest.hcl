@@ -7,6 +7,8 @@ variables {
   auto_deploy           = true
   seed_password         = "Sintetica-de-teste-1!" # valores sintéticos, só para satisfazer a validação
   seed_student_password = "Sintetica-de-aluno-2!"
+  # ADR-0011 §5.6: producao exige o certificado do Data Protection (sintético: base64 de texto).
+  data_protection_certificados = { producao = { pfx_base64 = "c2ludGV0aWNvLXByb2R1Y2Fv", senha = "Sintetica-pfx-prod-3!" } }
 }
 
 run "homologacao_segue_a_variavel" {
