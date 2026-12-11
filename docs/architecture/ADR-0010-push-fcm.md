@@ -38,6 +38,12 @@ Decisões do Henrique em 07/12/2026, registradas aqui:
 
 O que não foi conferido e fica para a Issue do adaptador (seção 16): a assinatura exata de `CredentialFactory.FromJson<ServiceAccountCredential>(…)` na versão que o `FirebaseAdmin` 3.7.1 resolve, e se `FirebaseMessaging.SendAsync` aceita `CancellationToken` (confirmar no Context7, regra `00-engineering.md`).
 
+**Conferido na fatia 1 (#450, 11/12/2026)**, no Context7 e na documentação XML dos pacotes instalados (`FirebaseAdmin` 3.7.1, `Google.Apis.Auth` 1.77.0). Nada muda o desenho; três pontos valem para o adaptador (fatia 3b):
+
+- `CredentialFactory.FromJson<T>(string)` existe e lança `InvalidOperationException` quando o JSON não é do tipo pedido. `AppOptions.Credential` é `GoogleCredential`: o adaptador passa `FromJson<ServiceAccountCredential>(json).ToGoogleCredential().CreateScoped("https://www.googleapis.com/auth/firebase.messaging")`. **O escopo tem de vir aplicado**: o `FirebaseApp` só aplica os escopos padrão dele (entre eles `cloud-platform`) quando `IsCreateScopedRequired` é verdadeiro.
+- `FirebaseApp.Create(AppOptions, string)`, `AppOptions.HttpClientFactory`, `FirebaseMessaging.GetMessaging(FirebaseApp)`, `SendAsync(Message, CancellationToken)` e `FirebaseMessagingException.MessagingErrorCode` com os sete códigos da seção 4.2 existem como descritos. `Create` lança `ArgumentException` se o nome já existe.
+- A repetição embutida do SDK (`RetryOptions.Default`, interna) faz até 4 tentativas, com espera exponencial e teto de 30 s, só em **503** e falha de transporte; 500 não é repetido pelo SDK e cai na política da fila.
+
 ## 3. Decisão (resumo)
 
 | # | Decisão | Seção |
@@ -62,7 +68,7 @@ O que não foi conferido e fica para a Issue do adaptador (seção 16): a assina
 | Pacote novo | `FirebaseAdmin` e 7 transitivos (F5) | `Google.Apis.Auth` e 4 transitivos | nenhum |
 | Token OAuth (assinar JWT RS256, trocar no `oauth2.googleapis.com`, guardar e renovar antes de vencer) | pronto | pronto | **escrito por nós**: código de autenticação próprio, que a `owasp-security` manda evitar |
 | Tipos da mensagem e mapeamento de erro | prontos (`Message`, `AndroidConfig`, `ApnsConfig`, `MessagingErrorCode`) | escritos à mão: corpo JSON e leitura de `error.details[].errorCode` | escritos à mão |
-| Repetição embutida | o SDK repete 503 e 500 com espera exponencial (a conferir: quantas vezes); a política da fila continua mandando | só a nossa | só a nossa |
+| Repetição embutida | o SDK repete 503 e falha de transporte até 4 vezes, com espera exponencial (conferido na #450, seção 2); a política da fila continua mandando | só a nossa | só a nossa |
 | Teste sem rede | `AppOptions.HttpClientFactory` (F4) com `HttpMessageHandler` falso | `HttpMessageHandler` falso | `HttpMessageHandler` falso |
 | Precedente na casa | ADR-0004 D4: SDK oficial da Anthropic, "o caminho que o fornecedor indica" | — | ADR-0003: Brevo sem SDK (API simples, autenticação por chave fixa) |
 | Tamanho estimado do adaptador com testes | 250 a 350 linhas | 350 a 450 | 450 a 550 |

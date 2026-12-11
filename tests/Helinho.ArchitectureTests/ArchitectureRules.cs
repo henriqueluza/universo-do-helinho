@@ -49,6 +49,37 @@ public class ArchitectureRules
         Assert.False(Types.InAssembly(typeof(AppDbContext).Assembly).ShouldNot().HaveDependencyOnAny(sdk).GetResult().IsSuccessful);
     }
 
+    /// <summary>ADR-0010 §4.1 (#450): o SDK do FCM e as bibliotecas do Google só existem na infraestrutura, atrás da porta.</summary>
+    [Fact]
+    public void Domain_e_Application_nao_conhecem_o_SDK_do_FCM()
+    {
+        string[] sdk = ["FirebaseAdmin", "Google"];
+        foreach (var assembly in new[] { Domain, Application })
+        {
+            var result = Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny(sdk).GetResult();
+
+            Assert.True(result.IsSuccessful, Describe(result));
+        }
+
+        // Controle: cada prefixo enxerga o SDK num tipo que de fato o usa (o adaptador ainda não existe, fatia 3b).
+        var tipos = Types.InAssembly(typeof(ArchitectureRules).Assembly);
+        foreach (var (controle, prefixo) in new[] { (nameof(ControleFirebase), sdk[0]), (nameof(ControleGoogle), sdk[1]) })
+        {
+            Assert.Single(tipos.That().HaveName(controle).GetTypes());
+            Assert.False(tipos.That().HaveName(controle).ShouldNot().HaveDependencyOn(prefixo).GetResult().IsSuccessful);
+        }
+    }
+
+    internal static class ControleFirebase
+    {
+        internal static string Nome(FirebaseAdmin.Messaging.MessagingErrorCode codigo) => codigo.ToString();
+    }
+
+    internal static class ControleGoogle
+    {
+        internal static string? Conta(Google.Apis.Auth.OAuth2.ServiceAccountCredential credencial) => credencial.Id;
+    }
+
     /// <summary>
     /// ADR-0003 §5.3 (#270): o tratador de e-mail não grava nada e não escreve destinatário, token, link nem corpo em
     /// log. Ele nem tem como: não depende de <c>ILogger</c>, do EF Core nem do contexto do banco.
