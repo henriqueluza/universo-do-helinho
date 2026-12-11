@@ -47,16 +47,11 @@ public static class PushArea
 
     private sealed class PushOptionsValidator : IValidateOptions<PushOptions>
     {
-        public ValidateOptionsResult Validate(string? name, PushOptions options)
-        {
-            var errors = options.Errors().ToList();
-            // A credencial só é montada quando a forma do JSON já passou: o SDK recusa outro tipo e chave quebrada.
-            if (errors.Count == 0 && options.UsesFcm && !FcmPushSender.AcceptsCredential(options.ServiceAccountJson))
-            {
-                errors.Add(FcmCredentialUnusable);
-            }
-
-            return errors.Count > 0 ? ValidateOptionsResult.Fail(errors) : ValidateOptionsResult.Success;
-        }
+        public ValidateOptionsResult Validate(string? name, PushOptions options) =>
+            options.Errors().ToList() is { Count: > 0 } errors
+                ? ValidateOptionsResult.Fail(errors)
+                : options.UsesFcm && !FcmPushSender.AcceptsCredential(options.ServiceAccountJson) // forma ok, chave quebrada
+                ? ValidateOptionsResult.Fail(FcmCredentialUnusable)
+                : ValidateOptionsResult.Success;
     }
 }

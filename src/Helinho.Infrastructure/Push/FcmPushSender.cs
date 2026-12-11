@@ -13,11 +13,9 @@ using Result = Helinho.Application.Abstractions.PushSendResult;
 namespace Helinho.Infrastructure.Push;
 
 /// <summary>
-/// Adaptador do FCM HTTP v1 pelo SDK oficial <c>FirebaseAdmin</c> (ADR-0010 §4). Instância nomeada criada uma vez, aqui
-/// dentro; credencial só de conta de serviço, vinda da variável, com o escopo do FCM e nada mais. Um envio por token.
-/// O resultado segue a tabela do §4.2, com código do vocabulário fechado: nunca a mensagem do FCM nem o token. O adaptador
-/// não loga (o tratador de entrega loga classe e código). O cliente HTTP é o do SDK, cujo log vai para o registrador do
-/// Google, que o servidor nunca liga; o <c>System.Net.Http.HttpClient</c> do host fica em <c>Warning</c> no appsettings.
+/// FCM HTTP v1 pelo SDK <c>FirebaseAdmin</c> (ADR-0010 §4): instância nomeada, credencial só de conta de serviço com o escopo
+/// do FCM, um envio por token e a tabela do §4.2 com código do vocabulário fechado. Não loga; o log do cliente do SDK vai
+/// para o registrador do Google, que o servidor nunca liga (e <c>System.Net.Http.HttpClient</c> fica em <c>Warning</c>).
 /// </summary>
 public sealed class FcmPushSender : IPushSender, IDisposable
 {
@@ -123,10 +121,7 @@ public sealed class FcmPushSender : IPushSender, IDisposable
             _ => new Result.Transient("fcm_unavailable", RetryAfter(exception)), // UNAVAILABLE, falha de rede e o que mais vier
         };
 
-    /// <summary>
-    /// <c>INVALID_ARGUMENT</c> só é do token quando o <c>google.rpc.BadRequest</c> aponta <c>message.token</c>. O SDK já leu o
-    /// corpo para memória e não descarta a resposta, então dá para ler de novo.
-    /// </summary>
+    /// <summary><c>INVALID_ARGUMENT</c> é do token se o <c>BadRequest</c> aponta <c>message.token</c> (o SDK deixa o corpo em memória).</summary>
     private static async Task<bool> ViolatesTokenAsync(FirebaseException exception, CancellationToken cancellationToken)
     {
         try

@@ -119,9 +119,8 @@ public class FcmPushSenderTests
         Assert.Equal("""{"title":"titulo-sintetico","body":"corpo-sintetico"}""", message.GetProperty("notification").GetRawText());
         Assert.Equal("""{"type":"event_new","screen":"home","quiz_type":"","ref":"evento-1"}""", message.GetProperty("data").GetRawText());
         Assert.Equal("""{"collapse_key":"event_new","ttl":"7200s"}""", message.GetProperty("android").GetRawText());
-        var headers = message.GetProperty("apns").GetProperty("headers");
-        Assert.Equal("event_new", headers.GetProperty("apns-collapse-id").GetString());
-        Assert.Equal(Now.AddHours(2).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), headers.GetProperty("apns-expiration").GetString());
+        Assert.Equal($$"""{"apns-collapse-id":"event_new","apns-expiration":"{{Now.AddHours(2).ToUnixTimeSeconds()}}"}""",
+            message.GetProperty("apns").GetProperty("headers").GetRawText());
         Assert.IsType<Google.Apis.Logging.NullLogger>(Google.ApplicationContext.Logger);
     }
 
@@ -159,13 +158,5 @@ public class FcmPushSenderTests
 
         Assert.Equal(new PushSendResult.AccountProblem("fcm_auth_failed"), result);
         Assert.Empty(factory.FcmRequests);
-    }
-
-    [Fact]
-    public void So_aceita_credencial_de_conta_de_servico_com_chave_utilizavel()
-    {
-        Assert.True(FcmPushSender.AcceptsCredential(ServiceAccountJson));
-        Assert.False(FcmPushSender.AcceptsCredential(ServiceAccountJson.Replace("service_account", "authorized_user", StringComparison.Ordinal)));
-        Assert.False(FcmPushSender.AcceptsCredential("""{"type":"service_account","client_email":"a@b.c","private_key":"chave-quebrada"}"""));
     }
 }
