@@ -110,6 +110,8 @@ Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
 - **Push real (ADR-0010 §11):** a produção nasce com `Push__Provider=Off`. `Fcm` só liga por `ambientes.producao.push_provider`, depois do contrato de tratamento com a FUNDHAS que autorize Google e Apple como suboperadores (#37) e do teste de fumaça na homologação ([`push-runbook.md`](push-runbook.md)).
 - **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).
 
+**Plano de produção:** [ADR-0011](../architecture/ADR-0011-producao.md) (proposto): banco, backup, réplicas, limites, custos, variáveis e a ordem do primeiro deploy.
+
 Antes de ligar (ADR-0002 §5.2):
 
 1. ADR próprio para receber dado real de menor (ADR-0001 §7).

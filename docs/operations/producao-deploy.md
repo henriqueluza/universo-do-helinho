@@ -17,7 +17,7 @@ Decisão de 01/12/2026, delegada pelo Henrique (ADR-0007), sobre a Issue #41:
 
 Pré-requisitos, todos em Issues próprias:
 
-- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele.
+- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele. Proposto em [ADR-0011](../architecture/ADR-0011-producao.md) (#464); marque quando for aceito.
 - [ ] `auto_deploy` por ambiente, com produção desligada (#326).
 - [ ] Estado remoto do Terraform, com lock e criptografia (#317).
 - [ ] Primeiro master criado sem o seed (#222). Comando `create-master` pronto em código; a execução fica para o primeiro deploy (seção "Criar o primeiro master").
