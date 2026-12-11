@@ -57,7 +57,7 @@ public class PushFanoutJobTests(PostgresFixture postgres)
         Assert.IsType<JobResult.Succeeded>(await RunAsync(request, At(10), At(10)));
         Assert.IsType<JobResult.Succeeded>(await RunAsync(request, At(10), At(11))); // reprocessado: ninguém recebe duas vezes
 
-        Assert.Equal([a, b], (await SentAsync()).Select(n => n.Student).Order());
+        Assert.Equal(new[] { a, b }.Order(), (await SentAsync()).Select(n => n.Student).Order());
         await using var db = NewContext();
         var delivers = await db.QueueJobs.Where(j => j.Type == PushRules.DeliverJobType).ToListAsync(Ct);
         Assert.Equal(3, delivers.Count); // b tem dois aparelhos; sem aprovação ou sem token, ninguém

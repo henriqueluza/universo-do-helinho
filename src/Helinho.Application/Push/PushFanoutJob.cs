@@ -94,6 +94,7 @@ public sealed class PushFanoutJob(IAppDbContext db, IJobQueue queue, IPushAvaila
 
     private async Task<Audience?> AudienceAsync(PushTrigger trigger, string reference, Guid? subjectId, DateTimeOffset now, CancellationToken ct)
     {
+        // ignora-filtro: o trabalhador da fila não tem usuário; o público de cada gatilho é filtrado abaixo (unidade do aviso).
         var students = db.Students.IgnoreQueryFilters();
         switch (trigger)
         {
@@ -123,6 +124,7 @@ public sealed class PushFanoutJob(IAppDbContext db, IJobQueue queue, IPushAvaila
                 return subjectId is { } studentId ? new(students.Where(s => s.Id == studentId)) : null;
             default:
                 var noticeId = Guid.Parse(reference);
+                // ignora-filtro: o trabalhador da fila não tem usuário; o aviso é lido pelo id que veio no payload.
                 var notice = await db.PushNotices.IgnoreQueryFilters().FirstOrDefaultAsync(n => n.Id == noticeId && n.CancelledAt == null, ct);
                 return notice is null ? null : new(notice.UnitId is { } unit ? students.Where(s => s.UnitId == unit) : students, Notice: notice);
         }
