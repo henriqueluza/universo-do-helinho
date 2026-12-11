@@ -2,6 +2,7 @@
 
 **Consultado em:** 18/11/2026 · **Fontes:** https://railway.com/pricing e https://docs.railway.com/pricing/plans
 **Decisão de hospedagem:** `docs/architecture/ADR-0002-hospedagem-railway.md`
+**Produção (plano, tamanho, backup, réplicas e custo por item, preços conferidos em 11/12/2026):** `docs/architecture/ADR-0011-producao.md` (proposto). As tabelas de produção abaixo são de 18/11/2026; enquanto o ADR-0011 não for aceito, vale a estimativa dele.
 **Códigos C04, C13, C14, C15 e C19:** itens do Q&A com a contratante, "Perguntas e Respostas — Universo do Hélinho", mantido pelo Henrique fora do repositório.
 
 Valores em dólar americano, sem impostos, IOF nem câmbio. São **estimativas**: a contratante não informou volume de usuários (C13) e o sistema ainda não rodou na Railway. Meça na primeira semana e corrija a tabela de premissas.
@@ -74,7 +75,7 @@ Faixa: de US$ 2,50 (web em 0,15 GB, banco em 0,06 GB) a US$ 7,65 (web em 0,4 GB 
 
 Faixa: de US$ 6 a US$ 24,50 (web em 1 GB e 0,25 vCPU, banco em 0,5 GB e 0,1 vCPU, 5 GB de volume, 5 GB de backup, 20 GB de egress).
 
-"Algumas centenas de alunos" vem do ADR-0001, não da contratante. A produção não é ligada agora (ADR-0002 §12, D1: só homologação, decisão de 22/11/2026) e, quando for, não está dimensionada: depende de ADR próprio, da resposta sobre região e fornecedores (C14) e de um teto aprovado (C04).
+"Algumas centenas de alunos" vem do ADR-0001, não da contratante. A produção não é ligada agora (ADR-0002 §12, D1: só homologação, decisão de 22/11/2026). O dimensionamento e o teto a aprovar (C04, Issue #38) estão no [ADR-0011](../architecture/ADR-0011-producao.md).
 
 ## O que não entra na conta
 

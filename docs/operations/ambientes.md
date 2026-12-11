@@ -108,6 +108,8 @@ Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
 - **D1 do ADR-0002:** hoje aceita na opção A (só homologação). Ligar a produção é decisão nova do Henrique.
 - **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).
 
+**Plano de produção:** [ADR-0011](../architecture/ADR-0011-producao.md) (proposto): banco, backup, réplicas, limites, custos, variáveis e a ordem do primeiro deploy.
+
 Antes de ligar (ADR-0002 §5.2):
 
 1. ADR próprio para receber dado real de menor (ADR-0001 §7).
