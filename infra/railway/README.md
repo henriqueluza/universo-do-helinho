@@ -18,6 +18,7 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 | `modules/ambiente/` | Os recursos de um ambiente: projeto, `Postgres`, `helinho-web`, variáveis e domínio |
 | `tests/validacoes.tftest.hcl` | `terraform test` das validações, com providers simulados |
 | `tests/provedores.tftest.hcl` | `terraform test` dos provedores de e-mail e de IA (Fake, Brevo, Off, Anthropic) |
+| `tests/push.tftest.hcl` | `terraform test` do push (ADR-0010 §9): padrão por ambiente, precedência, validações e o JSON da conta de serviço só com `Fcm` |
 | `tests/auto_deploy.tftest.hcl` | `terraform test` da trava que mantém `producao` sem auto-deploy |
 | `tests/sensiveis.tftest.hcl` | `terraform test` do `nonsensitive()` de `local.nomes_web`: as saídas trazem só os nomes das variáveis, nenhum segredo |
 | `terraform.tfvars.example` | Modelo de `terraform.tfvars` (o arquivo real é ignorado pelo git) |
@@ -82,12 +83,13 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `brevo_api_key` | só com `Email__Provider = "Brevo"`; só é enviada com ele | sim | `TF_VAR_brevo_api_key`; painel da Brevo | vazio |
 | `brevo_webhook_secret` | não; preenchido, exige 32 caracteres ou mais | sim | `TF_VAR_brevo_webhook_secret`; você gera | vazio (webhook desligado) |
 | `ai_api_key` | só com provedor de IA efetivo `Anthropic`; só é enviada ao ambiente com esse provedor | sim | `TF_VAR_ai_api_key`; console da Anthropic | vazio |
+| `fcm_service_account_json` | só com provedor de push efetivo `Fcm`; só é enviado ao ambiente com esse provedor | sim | `TF_VAR_fcm_service_account_json`; JSON da chave da conta de serviço do Firebase, numa linha (`docs/operations/push-runbook.md`) | vazio |
 
 A senha do banco não é variável: o Terraform gera.
 
 Mudar `regiao` com o banco já criado é aplicado no lugar e reimplanta o `Postgres`; o efeito sobre o volume não foi verificado. Não mude sem backup.
 
-### E-mail e IA em `variaveis_web`
+### E-mail, IA e push em `variaveis_web`
 
 Nenhuma destas é segredo. Valor vazio não é enviado à Railway, e a aplicação usa o padrão dela.
 
@@ -103,6 +105,8 @@ Nenhuma destas é segredo. Valor vazio não é enviado à Railway, e a aplicaç�
 | `Ai__TimeoutSeconds` | `90` | — | 5 a 300 |
 | `Ai__DailyQuotaPerAdmin` | `60` | — | 1 a 10000 |
 | `Ai__DailyGlobalLimit` | `300` | — | 1 a 100000 |
+| `Push__Provider` | `Fake` em `homologacao`, `Off` em `producao` (ADR-0010 §9) | — | `Off`, `Fake` ou `Fcm`; `ambientes.<nome>.push_provider` vence este valor, e em `producao` `Fcm` só liga por ele |
+| `Push__Fcm__ProjectId` | vazio | provedor de push efetivo `Fcm` | id do projeto Firebase: `^[a-z][a-z0-9-]{4,28}[a-z0-9]$` |
 
 Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 100000 só barram erro de digitação.
 
@@ -121,6 +125,9 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `Email__Provider`, `Email__DailyLimit` | `Fake`, `300` | `variaveis_web` |
 | `Ai__Provider` | `Fake` em `homologacao`, `Off` em `producao` | `ambientes.<nome>.ai_provider`, se preenchido; senão `variaveis_web`; senão o padrão do ambiente (`main.tf`) |
 | `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin`, `Ai__DailyGlobalLimit` | `90`, `60`, `300` | `variaveis_web` |
+| `Push__Provider` | `Fake` em `homologacao`, `Off` em `producao` | `ambientes.<nome>.push_provider`, se preenchido; senão `variaveis_web`; senão o padrão do ambiente (`main.tf`) |
+| `Push__Fcm__ProjectId` | não enviada enquanto vazia | `variaveis_web` |
+| `Push__Fcm__ServiceAccountJson` | só com o provedor de push efetivo `Fcm`; nunca vazia | `fcm_service_account_json`. Exportado com outro provedor, o JSON fica no shell e não vai à Railway |
 | `Brevo__SenderEmail`, `Brevo__SenderName`, `Ai__Model` | não enviadas enquanto vazias | `variaveis_web` |
 | `App__PublicBaseUrl` | `https://<dominio_proprio>` quando o ambiente tem domínio próprio; não enviada sem domínio | `variaveis_web`, se preenchida (vence o domínio); senão `ambientes.<nome>.dominio_proprio` |
 | `Brevo__WebhookSecret` | não enviada enquanto vazia | `brevo_webhook_secret` |
@@ -145,6 +152,11 @@ O `plan` falha, antes de falar com a Railway, quando:
 - `Ai__Provider` ou `ambientes.<nome>.ai_provider` não é `Off`, `Fake` nem `Anthropic`;
 - o provedor de IA efetivo do ambiente é `Anthropic` e falta `ai_api_key` ou `Ai__Model`, ou o modelo contém `latest` (em qualquer caixa e posição);
 - o ambiente é `producao`, `variaveis_web.Ai__Provider` é `Anthropic` e `ambientes.producao.ai_provider` não está preenchido (a IA paga em produção só liga pelo campo do ambiente);
+- `Push__Provider` ou `ambientes.<nome>.push_provider` não é `Off`, `Fake` nem `Fcm`;
+- o provedor de push efetivo do ambiente é `Fcm` e falta `Push__Fcm__ProjectId` ou `fcm_service_account_json`;
+- `Push__Fcm__ProjectId` está preenchido fora do formato de id de projeto Firebase (6 a 30 caracteres, minúsculas, dígitos e hífen, começando por letra e sem hífen no fim);
+- `fcm_service_account_json` está preenchido e não é um objeto JSON com `"type": "service_account"`, `client_email` e `private_key` (a mensagem nunca mostra o valor);
+- o ambiente é `producao`, `variaveis_web.Push__Provider` é `Fcm` e `ambientes.producao.push_provider` não está preenchido (como a IA paga);
 - `Email__DailyLimit`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` ou `Ai__DailyGlobalLimit` não é inteiro ou está fora da faixa;
 - uma chave ou segredo tem espaço, quebra de linha ou caractere fora do ASCII visível (erro comum ao colar);
 - `postgres_imagem` não é `postgres:17.<minor>@sha256:<64 hex>` (outra major, ou tag sem digest).
@@ -170,9 +182,9 @@ Trocar a imagem reimplanta o serviço `Postgres`: faça `plan` e confira antes d
 | `url_publica` | `https://<subdomínio>.up.railway.app`, por ambiente |
 | `url_api` | a URL pública com `/api`, por ambiente |
 | `dns_dominio_proprio` | por ambiente: os registros a cadastrar no DNS (`tipo`, `nome`, `zona`, `valor`); lista vazia sem domínio próprio |
-| `ambientes` | por ambiente: `projeto_id`, `ambiente_id`, nome e id dos serviços, os nomes das variáveis enviadas ao web, `url_base_app` (o valor de `App__PublicBaseUrl`; vazio = não enviada), `provedor_email` e `provedor_ia` |
+| `ambientes` | por ambiente: `projeto_id`, `ambiente_id`, nome e id dos serviços, os nomes das variáveis enviadas ao web, `url_base_app` (o valor de `App__PublicBaseUrl`; vazio = não enviada), `provedor_email`, `provedor_ia` e `provedor_push` |
 
-Nenhuma saída carrega segredo: das chaves e do segredo do webhook só aparece o **nome** da variável, quando enviada. A senha do banco se lê no painel (variável `PGPASSWORD` do serviço `Postgres`) quando o runbook precisar dela.
+Nenhuma saída carrega segredo: das chaves, do segredo do webhook e do JSON do Firebase só aparece o **nome** da variável, quando enviada. A senha do banco se lê no painel (variável `PGPASSWORD` do serviço `Postgres`) quando o runbook precisar dela.
 
 ## Para ligar a Brevo
 
@@ -234,6 +246,33 @@ Hoje a IA sobe em `Fake` na homologação (sugestões fictícias, sem chave) e e
 
 As duas chaves ficam em texto no estado do Terraform (seção [Estado](#estado)). O estado fica em bucket cifrado, com acesso restrito e separado por ambiente (ADR-0008); quem tem a chave do bucket lê as chaves.
 
+## Para ligar o push (FCM)
+
+Hoje o push sobe em `Fake` na homologação (nada sai do servidor) e em `Off` na produção (ADR-0010 §9). O passo a passo do Firebase, da conta de serviço e da chave do APNs está em `docs/operations/push-runbook.md`; aqui fica só a parte do Terraform.
+
+1. Em `terraform.tfvars`, ligue o provedor **no bloco do ambiente** e ponha o id do projeto em `variaveis_web`:
+
+   ```hcl
+   ambientes = {
+     homologacao = { seed_enabled = true, push_provider = "Fcm" }
+   }
+   variaveis_web = {
+     Push__Fcm__ProjectId = "projeto-sintetico" # id do projeto Firebase, não o nome de exibição
+   }
+   ```
+
+2. No shell do Terraform, copie o JSON do gerenciador de senhas e exporte-o numa linha. O `jq -c` junta as linhas (o `\n` da chave privada continua escapado dentro do texto); `read -rs` não é usado aqui porque a entrada do terminal do macOS pode cortar uma linha colada com mais de 1024 caracteres, e o JSON passa disso:
+
+   ```sh
+   export TF_VAR_fcm_service_account_json="$(pbpaste | jq -c .)" && pbcopy </dev/null
+   jq -r .type <<<"$TF_VAR_fcm_service_account_json" # deve imprimir service_account
+   ```
+
+3. `terraform plan` e `terraform apply`. O `apply` **reimplanta o serviço web**, e a aplicação valida as opções `Push` na subida.
+4. Confira com `terraform output ambientes`: `provedor_push = "Fcm"`, com `Push__Fcm__ProjectId` e `Push__Fcm__ServiceAccountJson` na lista de variáveis.
+
+`ambientes.<nome>.push_provider` vale só para aquele ambiente: com `ambientes = { producao = {} }` no mesmo arquivo, a produção fica em `Off` e sem o JSON, mesmo com `TF_VAR_fcm_service_account_json` exportada. `variaveis_web.Push__Provider = "Fcm"` é recusado em `producao`. Para desligar: `push_provider = "Fake"` ou `"Off"` no ambiente; o JSON deixa de ser enviado no `apply`.
+
 ## Domínio próprio
 
 Opcional e desligado por padrão. Em `terraform.tfvars`:
@@ -274,7 +313,7 @@ A homologação roda com `auto_deploy = true` no `terraform.tfvars` (ADR-0002 §
 
 `auto_deploy` é uma variável única do root, e o `true` que a homologação usa não vale para a produção: em `producao` o Terraform nunca liga o auto-deploy, qualquer que seja o valor da variável (`main.tf`), e a publicação é manual. A trava só cobre o que o Terraform controla: o que for ligado à mão no painel da Railway fica fora dela. Ligar auto-deploy em produção exige ADR e mudança de código (ADR-0002 §7.5 e §12, D1, item 6). O caso está em `tests/auto_deploy.tftest.hcl`.
 
-Provedores em produção: a IA nasce em `Off` e só liga com `ambientes.producao.ai_provider = "Anthropic"` (o `Anthropic` de `variaveis_web` é recusado ali). **O e-mail nasce em `Fake` e o Terraform não barra isso:** com `Fake`, convite e redefinição de senha não chegam a ninguém (ADR-0003 §7). Ligue a Brevo antes de abrir a produção a usuários.
+Provedores em produção: a IA nasce em `Off` e só liga com `ambientes.producao.ai_provider = "Anthropic"` (o `Anthropic` de `variaveis_web` é recusado ali). O push nasce em `Off` e só liga com `ambientes.producao.push_provider = "Fcm"`, e só depois do contrato de tratamento com a FUNDHAS (ADR-0010 §11). **O e-mail nasce em `Fake` e o Terraform não barra isso:** com `Fake`, convite e redefinição de senha não chegam a ninguém (ADR-0003 §7). Ligue a Brevo antes de abrir a produção a usuários.
 
 Antes de produção, com dado real: o `migrate` do pre-deploy usa a mesma connection string do serviço, com `Command Timeout=30`. Uma migração com um comando acima de 30 s falha, mesmo com os 300 s do pre-deploy. Não pesa com dado sintético; ajuste o timeout ou divida a migração.
 
@@ -313,7 +352,8 @@ O estado (`terraform.tfstate`) guarda **em texto**:
 
 - a senha do PostgreSQL (`random_password.postgres` e a variável `POSTGRES_PASSWORD`);
 - as senhas do seed (`HELINHO_SEED_PASSWORD` e `HELINHO_SEED_STUDENT_PASSWORD`);
-- as chaves da Brevo e do provedor de IA e o segredo do webhook (`Brevo__ApiKey`, `Ai__ApiKey`, `Brevo__WebhookSecret`), quando enviados (as duas chaves, só com o provedor que as usa).
+- as chaves da Brevo e do provedor de IA e o segredo do webhook (`Brevo__ApiKey`, `Ai__ApiKey`, `Brevo__WebhookSecret`), quando enviados (as duas chaves, só com o provedor que as usa);
+- o JSON da conta de serviço do Firebase (`Push__Fcm__ServiceAccountJson`), só com o push em `Fcm`.
 
 Quem lê o estado lê todos esses segredos. Desde o ADR-0008 (Issue #317) ele fica num **Storage Bucket da Railway, um por ambiente**, com lock (`use_lockfile`) e criptografia em repouso:
 
