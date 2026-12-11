@@ -3,12 +3,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Helinho.Infrastructure.Fakes;
 
+/// <summary>Provedor <c>Fake</c> (padrão em desenvolvimento e teste): descarta a mensagem e não loga token nem texto.</summary>
 public sealed partial class FakePushSender(ILogger<FakePushSender> logger) : IPushSender
 {
-    public Task SendAsync(string deviceToken, string title, string body, CancellationToken cancellationToken)
+    public Task<PushSendResult> SendAsync(PushMessage message, CancellationToken cancellationToken)
     {
         LogSent(logger);
-        return Task.CompletedTask;
+        return Task.FromResult<PushSendResult>(new PushSendResult.Sent("fake"));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Push fake descartado.")]
