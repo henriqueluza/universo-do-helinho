@@ -12,7 +12,7 @@ namespace Helinho.Infrastructure.Seeding;
 
 /// <summary>
 /// Seed sintético de pessoas: 2 unidades, 1 master, 2 administradores e 10 alunos. Idempotente.
-/// Tudo fictício: nomes inventados, CPF/RG marcados como fictícios, e-mails em helinho.example.
+/// Tudo fictício: nomes inventados, sem CPF nem RG (ADR-0009), e-mails em helinho.example.
 /// A senha vem de HELINHO_SEED_PASSWORD; nunca é escrita em código ou log. Com HELINHO_SEED_STUDENT_PASSWORD
 /// definida, os alunos usam essa outra senha (a credencial entregue ao jogo não abre o painel); sem ela, usam a mesma.
 /// </summary>
@@ -149,7 +149,7 @@ public sealed class PeopleSeeder(AppDbContext db, IClock clock, IConfiguration c
         // 3 meses além do aniversário: a idade e a faixa não mudam por dias de diferença no relógio.
         var birthDate = today.AddYears(-Ages[n - 1]).AddMonths(-3);
         var student = new Student(
-            user.Id, unit.Id, enrollment, $"Aluno Fictício {nn}", $"FICT-RG-{nn}", $"000.000.0{nn}-00",
+            user.Id, unit.Id, enrollment, $"Aluno Fictício {nn}",
             $"Rua Inexistente {n}, Bairro Fictício", birthDate, $"Responsável Fictício {nn}",
             $"Turma {(char)('A' + (n - 1) % 4)}", today);
         student.SetGuardianEmail($"responsavel{nn}@example.org"); // domínio reservado: nunca chega a uma caixa de verdade

@@ -155,8 +155,6 @@ public partial class EmailPontaAPontaTests(PostgresFixture postgres, EmailPontaA
         Dictionary<string, string> campos = new()
         {
             ["Input.FullName"] = nome,
-            ["Input.Rg"] = "33.333.333-3",
-            ["Input.Cpf"] = "529.982.247-25",
             ["Input.Address"] = "Rua Sintética, 3",
             ["Input.BirthDate"] = "2017-03-01",
             ["Input.ClassName"] = "5A",

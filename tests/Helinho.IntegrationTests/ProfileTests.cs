@@ -89,7 +89,7 @@ public class ProfileTests(PostgresFixture postgres)
     private static Student NewStudent(Guid userId, Guid unitId, string enrollment, string name, int xp)
     {
         var student = new Student(
-            userId, unitId, enrollment, name, "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+            userId, unitId, enrollment, name, "Rua Sintética, 1",
             new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
         student.AddXp(xp);
         return student;

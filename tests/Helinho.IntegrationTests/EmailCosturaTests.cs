@@ -71,7 +71,7 @@ public class EmailCosturaTests(PostgresFixture postgres, EmailCosturaTests.Host 
         var user = new AppUser { UserName = $"t{tag}", Email = aluno ? null : $"t{tag}@example.com", UnitId = unit.Id };
         Assert.True((await users.CreateAsync(user)).Succeeded);
         Assert.True((await users.AddToRoleAsync(user, aluno ? RoleNames.Student : RoleNames.Admin)).Succeeded);
-        var student = new Student(user.Id, unit.Id, $"M{tag}", "Ana Sintética Souza", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
+        var student = new Student(user.Id, unit.Id, $"M{tag}", "Ana Sintética Souza", "Rua Fictícia, 1",
             new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 22));
         student.SetGuardianEmail($"novo{tag}@example.com");
         student.KeepPreviousGuardianEmail($"anterior{tag}@example.com");

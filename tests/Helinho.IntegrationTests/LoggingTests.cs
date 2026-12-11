@@ -129,7 +129,7 @@ public class LoggingTests(PostgresFixture postgres)
             }
         });
         var tag = Guid.NewGuid().ToString("N")[..10];
-        var (admin, student, enrollment, rg, cpf) = ($"adm{tag}", $"alu{tag}", $"M{tag}", $"rg{tag}", $"cpf{tag}");
+        var (admin, student, enrollment) = ($"adm{tag}", $"alu{tag}", $"M{tag}");
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var sp = scope.ServiceProvider;
@@ -146,7 +146,7 @@ public class LoggingTests(PostgresFixture postgres)
                 if (role == RoleNames.Student)
                 {
                     var record = new Student(
-                        user.Id, unit.Id, enrollment, "Aluno Sintético", rg, cpf, "Rua Fictícia, 1",
+                        user.Id, unit.Id, enrollment, "Aluno Sintético", "Rua Fictícia, 1",
                         new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 10));
                     record.ApproveByGuardian();
                     db.Students.Add(record);
@@ -181,7 +181,7 @@ public class LoggingTests(PostgresFixture postgres)
 
         Assert.Contains(logs.Lines, line => line.Contains("/entrar", StringComparison.Ordinal));
         Assert.Contains(logs.Lines, line => line.Contains("/api/login", StringComparison.Ordinal));
-        foreach (var secret in new[] { admin, student, enrollment, rg, cpf, Password, WrongPassword, token, antiforgery })
+        foreach (var secret in new[] { admin, student, enrollment, Password, WrongPassword, token, antiforgery })
         {
             Assert.NotEmpty(secret);
             Assert.DoesNotContain(logs.Lines, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));

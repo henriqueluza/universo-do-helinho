@@ -18,8 +18,7 @@ namespace Helinho.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
 {
-    private static readonly string[] AllFields = ["FullName", "Rg", "Address", "GuardianName", "GuardianEmail", "ClassName", "Cpf", "BirthDate"];
-    private const string ValidCpf = "529.982.247-25";
+    private static readonly string[] AllFields = ["FullName", "Address", "GuardianName", "GuardianEmail", "ClassName", "BirthDate"];
     private static readonly DateTimeOffset Now = new(2026, 11, 10, 15, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = new(2026, 11, 10);
     private readonly string _database = $"studentform_{Guid.NewGuid():N}";
@@ -52,7 +51,7 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
         db.Units.AddRange(_unitA, _unitB);
         var user = new AppUser { UserName = "formCaio", UnitId = _unitB.Id };
         db.Users.Add(user);
-        var caio = new Student(user.Id, _unitB.Id, "FRM-Caio", "Caio", "11.111.111-1", "111.111.111-11",
+        var caio = new Student(user.Id, _unitB.Id, "FRM-Caio", "Caio",
             "Rua Sintética, 1", new DateOnly(2019, 3, 1), "Responsável Fictício", "5A", Today);
         db.Students.Add(caio);
         _studentB = caio.Id;
@@ -66,7 +65,7 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     private static StudentForm Valid(bool approved = false) =>
-        new("Ana Souza", "22.222.222-2", ValidCpf, "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", "maria.souza@example.org", "4B", approved);
+        new("Ana Souza", "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", "maria.souza@example.org", "4B", approved);
 
     [Fact]
     public async Task Admin_cadastra_na_propria_unidade_com_conta_de_aluno_sem_senha()
@@ -88,57 +87,91 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Cadastro_com_campos_vazios_cpf_invalido_e_idade_fora_de_6_a_14_e_rejeitado()
+    public async Task Aluno_novo_e_gravado_com_cpf_e_rg_nulos()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new FakeUser(RoleNames.Admin, _unitA.Id);
+        await using var db = NewContext(user);
+
+        var result = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid(), ct);
+
+        Assert.True(result.Succeeded);
+        await using var read = NewContext(user);
+        var columns = await read.Students.Where(s => s.Id == result.StudentId)
+            .Select(s => new { Cpf = EF.Property<string?>(s, "Cpf"), Rg = EF.Property<string?>(s, "Rg") })
+            .SingleAsync(ct);
+        Assert.Null(columns.Cpf);
+        Assert.Null(columns.Rg);
+    }
+
+    [Fact]
+    public async Task Aluno_cadastrado_com_cpf_e_rg_continua_abrindo_e_editando()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new FakeUser(RoleNames.Admin, _unitB.Id);
+        await using var db = NewContext(user);
+        // Linha gravada pela versão anterior (ADR-0009, etapa expandir): os dois campos preenchidos, com valor sintético.
+        await db.Database.ExecuteSqlAsync($"UPDATE \"Students\" SET \"Cpf\" = '000.000.000-00', \"Rg\" = 'FICT-RG-00' WHERE \"Id\" = {_studentB}", ct);
+
+        var loaded = await SaveStudent.LoadAsync(db, _studentB, ct);
+        var saved = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), _studentB, Valid() with { FullName = "Caio Lima" }, ct);
+
+        Assert.Equal("Caio", loaded!.FullName);
+        Assert.True(saved!.Succeeded);
+        await using var read = NewContext(user);
+        Assert.Equal("Caio Lima", (await SaveStudent.LoadAsync(read, _studentB, ct))!.FullName);
+    }
+
+    [Fact]
+    public async Task Cadastro_com_campos_vazios_e_idade_fora_de_6_a_14_e_rejeitado()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = NewContext(new FakeUser(RoleNames.Admin, _unitA.Id));
         var user = new FakeUser(RoleNames.Admin, _unitA.Id);
 
-        var empty = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), new StudentForm(null, " ", null, "", null, null, null, null, false), ct);
-        var badCpf = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid() with { Cpf = "529.982.247-24" }, ct);
+        var empty = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), new StudentForm(null, " ", null, null, null, null, false), ct);
         var young = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid() with { BirthDate = new DateOnly(2021, 1, 1) }, ct);
         var old = await SaveStudent.CreateAsync(db, user, new FixedClock(), new StudentAccounts(db), Requests(db), Valid() with { BirthDate = new DateOnly(2010, 1, 1) }, ct);
 
         Assert.Equal(
             AllFields.Order(),
             empty.Errors.Keys.Order());
-        Assert.Equal("Cpf", Assert.Single(badCpf!.Errors).Key);
         Assert.Equal("BirthDate", Assert.Single(young!.Errors).Key);
         Assert.Equal("BirthDate", Assert.Single(old!.Errors).Key);
         Assert.Equal(1, await db.Students.IgnoreQueryFilters().CountAsync(ct)); // só o Caio do seed do teste
     }
 
     [Fact]
-    public async Task Mensagens_de_erro_nao_ecoam_cpf_nem_rg()
+    public async Task Mensagens_de_erro_nao_ecoam_o_valor_digitado()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = NewContext(new FakeUser(RoleNames.Admin, _unitA.Id));
 
         var result = await SaveStudent.CreateAsync(
             db, new FakeUser(RoleNames.Admin, _unitA.Id), new FixedClock(), new StudentAccounts(db), Requests(db),
-            Valid() with { Cpf = "123.456.789-00", Rg = new string('9', 40) }, ct);
+            Valid() with { Address = new string('9', 400) }, ct);
 
+        Assert.Equal("Address", Assert.Single(result.Errors).Key);
         Assert.All(result.Errors.Values, m =>
         {
-            Assert.DoesNotContain("123.456", m, StringComparison.Ordinal);
             Assert.DoesNotContain("9999", m, StringComparison.Ordinal);
         });
     }
 
     [Fact]
-    public async Task Logs_de_cadastro_e_edicao_nao_contem_cpf_nem_rg()
+    public async Task Logs_de_cadastro_e_edicao_nao_contem_dado_cadastral()
     {
         var ct = TestContext.Current.CancellationToken;
         var capture = new CaptureLoggerProvider();
         using var loggerFactory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
         var user = new FakeUser(RoleNames.Admin, _unitA.Id);
         await using var db = NewContext(user, loggerFactory);
-        var secretRg = "77.888.999-X";
+        var secretAddress = "Rua Sigilosa Sintética, 77";
         var accounts = new StudentAccounts(db);
 
-        var invalid = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Cpf = "123.456.789-00", Rg = secretRg }, ct);
-        var created = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Rg = secretRg }, ct);
-        var edited = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId!.Value, Valid(approved: true) with { Rg = secretRg }, ct);
+        var invalid = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Address = secretAddress, BirthDate = new DateOnly(2021, 1, 1) }, ct);
+        var created = await SaveStudent.CreateAsync(db, user, new FixedClock(), accounts, Requests(db), Valid() with { Address = secretAddress }, ct);
+        var edited = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId!.Value, Valid(approved: true) with { Address = secretAddress }, ct);
 
         Assert.False(invalid.Succeeded);
         Assert.True(created.Succeeded);
@@ -146,10 +179,7 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.NotEmpty(capture.Entries); // prova que a captura está ligada
         Assert.All(capture.Entries, e =>
         {
-            Assert.DoesNotContain("529.982.247-25", e, StringComparison.Ordinal);
-            Assert.DoesNotContain("52998224725", e, StringComparison.Ordinal);
-            Assert.DoesNotContain("123.456.789-00", e, StringComparison.Ordinal);
-            Assert.DoesNotContain(secretRg, e, StringComparison.Ordinal);
+            Assert.DoesNotContain(secretAddress, e, StringComparison.Ordinal);
             Assert.DoesNotContain("maria.souza@example.org", e, StringComparison.Ordinal);
         });
     }
@@ -249,8 +279,8 @@ public class StudentFormTests(PostgresFixture postgres) : IAsyncLifetime
         await using var read = NewContext(user);
         var form = await SaveStudent.LoadAsync(read, created.StudentId.Value, ct);
         Assert.Equal(("Ana Souza Lima", "5A", true), (form!.FullName, form.ClassName, form.GuardianApproved));
-        var invalid = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId.Value, Valid() with { Cpf = "000" }, ct);
-        Assert.Equal(["Cpf"], invalid!.Errors.Keys);
+        var invalid = await SaveStudent.UpdateAsync(db, user, new FixedClock(), Requests(db), created.StudentId.Value, Valid() with { ClassName = "" }, ct);
+        Assert.Equal(["ClassName"], invalid!.Errors.Keys);
     }
 
     [Fact]

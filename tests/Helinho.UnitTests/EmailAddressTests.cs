@@ -10,7 +10,7 @@ public class EmailAddressTests
     private static readonly DateOnly Today = new(2026, 11, 22);
 
     private static Student NewStudent() =>
-        new(Guid.NewGuid(), Guid.NewGuid(), "ALU-SINT", "Aluno Fictício", "00.000.000-0", "000.000.000-00",
+        new(Guid.NewGuid(), Guid.NewGuid(), "ALU-SINT", "Aluno Fictício",
             "Rua Sintética, 1", new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Today);
 
     [Theory]

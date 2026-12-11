@@ -135,7 +135,7 @@ public class UserBadgesTests(PostgresFixture postgres)
         var user = new AppUser { UserName = $"aluno{suffix}", UnitId = unit.Id };
         db.Users.Add(user);
         var student = new Student(
-            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "Rua Sintética, 1",
             new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
         db.Students.Add(student);
         return student.Id;

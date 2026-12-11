@@ -217,7 +217,7 @@ public partial class DefinirSenhaPaginaTests(PostgresFixture postgres, DefinirSe
         Assert.True((await users.CreateAsync(user)).Succeeded);
         var unit = new Unit($"Unidade {tag}");
         db.Units.Add(unit);
-        var student = new Student(user.Id, unit.Id, $"MAT{tag}", "Aluno Sintético", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
+        var student = new Student(user.Id, unit.Id, $"MAT{tag}", "Aluno Sintético", "Rua Fictícia, 1",
             new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 10));
         student.SetGuardianEmail($"r{tag}@example.org");
         db.Students.Add(student);

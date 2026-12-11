@@ -137,6 +137,9 @@ public partial class AlunosRecreioTests(PostgresFixture postgres)
         Assert.Contains("name=\"__RequestVerificationToken\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"{HtmlEncoder.Default.Encode(aluno.FullName)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"{HtmlEncoder.Default.Encode(aluno.ClassName)}\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Input.Rg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Input.Cpf", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("CPF", Tags().Replace(html, " "), StringComparison.Ordinal);
         Assert.DoesNotContain("resumo-erros", html, StringComparison.Ordinal);
         AssertSemIa(html);
     }
@@ -153,11 +156,18 @@ public partial class AlunosRecreioTests(PostgresFixture postgres)
         Assert.Contains("panel panel-pad form", html, StringComparison.Ordinal);
         Assert.Contains("class=\"form-grid\"", html, StringComparison.Ordinal);
         Assert.Contains("class=\"form-actions\"", html, StringComparison.Ordinal);
-        foreach (var campo in new[] { "FullName", "BirthDate", "Rg", "Cpf", "Address", "GuardianName", "ClassName", "GuardianApproved" })
+        foreach (var campo in new[] { "FullName", "BirthDate", "Address", "GuardianName", "ClassName", "GuardianApproved" })
         {
             Assert.Contains($"name=\"Input.{campo}\"", html, StringComparison.Ordinal);
             Assert.Contains($"for=\"Input_{campo}\"", html, StringComparison.Ordinal);
         }
+
+        // CPF e RG saíram do cadastro (ADR-0009): nem campo, nem rótulo, nem aviso.
+        Assert.DoesNotContain("Input.Rg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Input.Cpf", html, StringComparison.Ordinal);
+        var visivel = Tags().Replace(html, " ");
+        Assert.DoesNotContain("CPF", visivel, StringComparison.Ordinal);
+        Assert.DoesNotContain("RG", visivel, StringComparison.Ordinal);
 
         Assert.DoesNotContain("resumo-erros", html, StringComparison.Ordinal);
         AssertSemIa(html);

@@ -443,7 +443,7 @@ public class QuizAnswerTests(PostgresFixture postgres)
         db.Users.Add(user);
         db.Units.Add(unit);
         var student = new Student(
-            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1",
+            user.Id, unit.Id, $"P-{suffix}", "Aluno Fictício", "Rua Sintética, 1",
             Birth, "Responsável Fictício", "5A", new DateOnly(2026, 11, 10));
         db.Students.Add(student);
         await db.SaveChangesAsync(Ct);

@@ -41,12 +41,19 @@ public class PersistenceTests(PostgresFixture postgres)
         // ContratoV301126 (Issue #363, ADR-0006): a migração única do contrato de 30/11/2026;
         // AddDailyQuestKind (Issue #370, ADR-0007 §8): o tipo da missão diária (P21);
         // AddUniqueEmailIndex (Issue #274, ADR-0007 §4): e-mail único nas contas;
-        // AddStudentGuardianApprovalRecord (Issues #374 e #425, ADR-0007): quem e quando aprovou o responsável.
+        // AddStudentGuardianApprovalRecord (Issues #374 e #425, ADR-0007): quem e quando aprovou o responsável;
+        // StudentCpfRgNullable (Issue #437, ADR-0009 §1): CPF e RG anuláveis, etapa expandir.
         Assert.Equal(
             ["20261110034535_InitialCreate", "20261119015853_AddDataProtectionKeys", "20261122233915_AddQueueJobs",
                 "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126",
-                "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex", "20261202035600_AddStudentGuardianApprovalRecord"],
+                "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex", "20261202035600_AddStudentGuardianApprovalRecord",
+                "20261208031221_StudentCpfRgNullable"],
             db.Database.GetMigrations());
+        // Expandir, não contrair: as colunas continuam no banco, só deixam de ser obrigatórias.
+        var cpfRg = await db.Database.SqlQuery<string>(
+                $"SELECT column_name || ':' || is_nullable AS \"Value\" FROM information_schema.columns WHERE table_name = 'Students' AND column_name IN ('Cpf', 'Rg') ORDER BY column_name")
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["Cpf:YES", "Rg:YES"], cpfRg);
     }
 
     [Fact]
@@ -91,5 +98,5 @@ public class PersistenceTests(PostgresFixture postgres)
     }
 
     private static Student NewStudent(Guid userId, Guid unitId, string enrollment) =>
-        new(userId, unitId, enrollment, "Aluno Fictício", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1", new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Today);
+        new(userId, unitId, enrollment, "Aluno Fictício", "Rua Sintética, 1", new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Today);
 }

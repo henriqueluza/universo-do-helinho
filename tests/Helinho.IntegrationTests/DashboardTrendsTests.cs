@@ -214,6 +214,6 @@ public class DashboardTrendsTests(PostgresFixture postgres) : IAsyncLifetime
             .Options, user);
 
     private static Student NewStudent(Guid userId, Guid unitId, string name, DateOnly birth) =>
-        new(userId, unitId, $"TREND-{name}", name, "00.000.000-0", "000.000.000-00", "Rua Sintética, 1", birth,
+        new(userId, unitId, $"TREND-{name}", name, "Rua Sintética, 1", birth,
             "Responsável Fictício", "5A", DateOnly.FromDateTime(Now.UtcDateTime));
 }

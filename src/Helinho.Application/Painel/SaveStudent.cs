@@ -8,10 +8,10 @@ namespace Helinho.Application.Painel;
 
 /// <summary>Modelo do formulário de aluno. Não é a entidade: unidade, matrícula e usuário nunca vêm do formulário.</summary>
 public sealed record StudentForm(
-    string? FullName, string? Rg, string? Cpf, string? Address, DateOnly? BirthDate,
+    string? FullName, string? Address, DateOnly? BirthDate,
     string? GuardianName, string? GuardianEmail, string? ClassName, bool GuardianApproved);
 
-/// <summary>Resultado do salvamento. <see cref="Errors"/> mapeia campo → mensagem fixa (nunca ecoa CPF ou RG).</summary>
+/// <summary>Resultado do salvamento. <see cref="Errors"/> mapeia campo → mensagem fixa (nunca ecoa o que foi digitado).</summary>
 public sealed record SaveStudentResult(Guid? StudentId, IReadOnlyDictionary<string, string> Errors)
 {
     public bool Succeeded => StudentId is not null;
@@ -37,7 +37,7 @@ public static class SaveStudent
     /// <summary>Formulário preenchido com o aluno; <c>null</c> se não existe na unidade do usuário (a tela responde 404).</summary>
     public static async Task<StudentForm?> LoadAsync(IAppDbContext db, Guid id, CancellationToken cancellationToken) =>
         await db.Students.Where(s => s.Id == id)
-            .Select(s => new StudentForm(s.FullName, s.Rg, s.Cpf, s.Address, s.BirthDate, s.GuardianName, s.GuardianEmail, s.ClassName, s.GuardianApproved))
+            .Select(s => new StudentForm(s.FullName, s.Address, s.BirthDate, s.GuardianName, s.GuardianEmail, s.ClassName, s.GuardianApproved))
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Quem marcou a aprovação e quando; <c>null</c> se o aluno não está aprovado ou não existe na unidade do usuário.</summary>
@@ -85,7 +85,7 @@ public static class SaveStudent
         var enrollment = $"ALU-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
         var userId = await accounts.StageAsync(unitId, enrollment, cancellationToken);
         var student = new Student(
-            userId, unitId, enrollment, form.FullName!, form.Rg!, Cpf.Format(form.Cpf), form.Address!,
+            userId, unitId, enrollment, form.FullName!, form.Address!,
             form.BirthDate!.Value, form.GuardianName!, form.ClassName!, Today(clock));
         student.SetGuardianEmail(form.GuardianEmail);
         student.SetGuardianApproval(form.GuardianApproved, user.UserId.GetValueOrDefault(), clock.UtcNow);
@@ -115,7 +115,7 @@ public static class SaveStudent
         }
 
         student.UpdateRegistration(
-            form.FullName!, form.Rg!, Cpf.Format(form.Cpf), form.Address!, form.BirthDate!.Value, form.GuardianName!, form.ClassName!, Today(clock));
+            form.FullName!, form.Address!, form.BirthDate!.Value, form.GuardianName!, form.ClassName!, Today(clock));
         var previousEmail = student.GuardianEmail;
         student.SetGuardianEmail(form.GuardianEmail);
         // Primeiro preenchimento não é troca: não havia endereço anterior para proteger nem para avisar.
@@ -137,19 +137,9 @@ public static class SaveStudent
     {
         var errors = new Dictionary<string, string>();
         Require(errors, nameof(StudentForm.FullName), form.FullName, "Informe o nome completo.", 200);
-        Require(errors, nameof(StudentForm.Rg), form.Rg, "Informe o RG.", 30);
         Require(errors, nameof(StudentForm.Address), form.Address, "Informe o endereço.", 300);
         Require(errors, nameof(StudentForm.GuardianName), form.GuardianName, "Informe o nome do responsável.", 200);
         Require(errors, nameof(StudentForm.ClassName), form.ClassName, "Informe a turma.", 60);
-        if (string.IsNullOrWhiteSpace(form.Cpf))
-        {
-            errors[nameof(StudentForm.Cpf)] = "Informe o CPF.";
-        }
-        else if (!Cpf.IsValid(form.Cpf))
-        {
-            errors[nameof(StudentForm.Cpf)] = "CPF inválido. Confira os 11 dígitos.";
-        }
-
         // Mensagens fixas: o endereço digitado nunca é ecoado.
         if (string.IsNullOrWhiteSpace(form.GuardianEmail))
         {

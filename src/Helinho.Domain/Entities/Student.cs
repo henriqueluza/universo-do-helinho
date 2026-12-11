@@ -1,6 +1,9 @@
 namespace Helinho.Domain.Entities;
 
-/// <summary>Dados cadastrais e de progresso do aluno; a credencial fica no usuário do Identity (<see cref="UserId"/>).</summary>
+/// <summary>
+/// Dados cadastrais e de progresso do aluno; a credencial fica no usuário do Identity (<see cref="UserId"/>).
+/// Sem CPF nem RG (ADR-0009).
+/// </summary>
 public class Student
 {
     private Student()
@@ -8,15 +11,13 @@ public class Student
     }
 
     public Student(
-        Guid userId, Guid unitId, string enrollment, string fullName, string rg, string cpf,
+        Guid userId, Guid unitId, string enrollment, string fullName,
         string address, DateOnly birthDate, string guardianName, string className, DateOnly today)
     {
         UserId = Guard.Required(userId, "Usuário");
         UnitId = Guard.Required(unitId, "Unidade");
         Enrollment = Guard.Required(enrollment, "Matrícula");
         FullName = Guard.Required(fullName, "Nome completo");
-        Rg = Guard.Required(rg, "RG");
-        Cpf = Guard.Required(cpf, "CPF");
         Address = Guard.Required(address, "Endereço");
         GuardianName = Guard.Required(guardianName, "Responsável");
         ClassName = Guard.Required(className, "Turma");
@@ -33,10 +34,6 @@ public class Student
     public string Enrollment { get; private set; } = "";
 
     public string FullName { get; private set; } = "";
-
-    public string Rg { get; private set; } = "";
-
-    public string Cpf { get; private set; } = "";
 
     public string Address { get; private set; } = "";
 
@@ -94,12 +91,10 @@ public class Student
 
     /// <summary>Edição cadastral: a unidade, a matrícula e a credencial não mudam por aqui.</summary>
     public void UpdateRegistration(
-        string fullName, string rg, string cpf, string address, DateOnly birthDate, string guardianName, string className, DateOnly today)
+        string fullName, string address, DateOnly birthDate, string guardianName, string className, DateOnly today)
     {
         AgeBands.FromBirthDate(birthDate, today);
         FullName = Guard.Required(fullName, "Nome completo");
-        Rg = Guard.Required(rg, "RG");
-        Cpf = Guard.Required(cpf, "CPF");
         Address = Guard.Required(address, "Endereço");
         GuardianName = Guard.Required(guardianName, "Responsável");
         ClassName = Guard.Required(className, "Turma");

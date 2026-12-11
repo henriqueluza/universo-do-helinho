@@ -50,7 +50,7 @@ Precisa de um valor que não existe? **Crie o token** (claro e escuro) e documen
 - Escolha com até ~6 opções: rádio estilizado (`.theme-pick` para temas, `.pill-pick` para opções curtas). Mais que isso: `.select`. Rádio/checkbox nativo usa `accent-color: var(--action)`.
 - Checkbox com linha de ajuda dentro de `.field` (ex.: aprovação do responsável): `<label class="check">` + `<small>` abaixo; o tema mantém `.field .check` no peso 700 do checkbox da preview (não o 800 de `.field label`); o `<small>` tem `id` próprio ligado ao checkbox por `aria-describedby`.
 - Filtros não enviam sozinhos: sempre botão **Aplicar**, sem `onchange`, sem `<noscript>`.
-- Sem dado pessoal (CPF, RG, endereço) em lista; só no formulário de edição do aluno.
+- Sem dado pessoal (endereço e demais dados cadastrais) em lista (CPF e RG saíram do cadastro, ADR-0009); só no formulário de edição do aluno.
 
 ## 5. Gráficos e indicadores
 

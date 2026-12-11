@@ -64,7 +64,7 @@ public class GuardianEmailChangeTests(PostgresFixture postgres) : IAsyncLifetime
         new(new JobQueue(db, _clock), new StudentAccessJobs(db), new StudentAccounts(db), _clock);
 
     private static StudentForm Form(string? guardianEmail) =>
-        new("Ana Souza", "22.222.222-2", "529.982.247-25", "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", guardianEmail, "4B", true);
+        new("Ana Souza", "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", guardianEmail, "4B", true);
 
     /// <summary>Aluno já aprovado, com o primeiro endereço: nasce com um acesso pendente na fila (gatilho da aprovação).</summary>
     private async Task<Guid> CreateAsync()
@@ -136,7 +136,7 @@ public class GuardianEmailChangeTests(PostgresFixture postgres) : IAsyncLifetime
         {
             var user = new AppUser { UserName = "troca-legado", UnitId = _unit.Id, SecurityStamp = "carimbo-original" };
             db.Users.Add(user); // o id nasce ao entrar no contexto
-            var legacy = new Student(user.Id, _unit.Id, "TRO-0001", "Aluno Fictício", "11.111.111-1", "111.111.111-11",
+            var legacy = new Student(user.Id, _unit.Id, "TRO-0001", "Aluno Fictício",
                 "Rua Sintética, 1", new DateOnly(2018, 5, 20), "Responsável Fictício", "5A", new DateOnly(2026, 11, 22));
             db.Students.Add(legacy);
             await db.SaveChangesAsync(Ct);

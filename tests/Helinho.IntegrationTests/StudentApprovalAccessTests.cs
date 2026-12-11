@@ -57,7 +57,7 @@ public class StudentApprovalAccessTests(PostgresFixture postgres) : IAsyncLifeti
         new(new JobQueue(db, _clock), new StudentAccessJobs(db), new StudentAccounts(db), _clock);
 
     private static StudentForm Form(bool approved) =>
-        new("Ana Souza", "22.222.222-2", "529.982.247-25", "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", "maria.souza@example.org", "4B", approved);
+        new("Ana Souza", "Rua Sintética, 2", new DateOnly(2018, 5, 20), "Maria Souza", "maria.souza@example.org", "4B", approved);
 
     private async Task<SaveStudentResult> CreateAsync(bool approved)
     {

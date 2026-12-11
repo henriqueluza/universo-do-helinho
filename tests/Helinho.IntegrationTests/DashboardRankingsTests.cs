@@ -231,7 +231,7 @@ public class DashboardRankingsTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var user = new AppUser { UserName = $"rank{Guid.NewGuid():N}" };
         db.Users.Add(user);
-        var student = new Student(user.Id, unit.Id, $"RANK-{name}", $"Sintético {name}", "00.000.000-0", "000.000.000-00", "Rua Sintética, 1", birth,
+        var student = new Student(user.Id, unit.Id, $"RANK-{name}", $"Sintético {name}", "Rua Sintética, 1", birth,
             "Responsável Fictício", "5A", DateOnly.FromDateTime(Now.UtcDateTime));
         db.Students.Add(student);
         return student;

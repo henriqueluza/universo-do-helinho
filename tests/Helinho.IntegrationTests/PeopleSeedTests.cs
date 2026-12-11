@@ -56,6 +56,12 @@ public class PeopleSeedTests(PostgresFixture postgres)
         Assert.All(units, u => Assert.Equal(5, students.Count(s => s.UnitId == u.Id)));
         Assert.Contains(students, s => !s.GuardianApproved);
 
+        // ADR-0009: o seed não preenche CPF nem RG. As colunas ficam só até a etapa contrair (#439).
+        var comDocumento = await db.Students.IgnoreQueryFilters()
+            .Where(s => seedEnrollments.Contains(s.Enrollment))
+            .CountAsync(s => EF.Property<string?>(s, "Cpf") != null || EF.Property<string?>(s, "Rg") != null, ct);
+        Assert.Equal(0, comDocumento);
+
         var today = DateOnly.FromDateTime(scope.ServiceProvider.GetRequiredService<IClock>().UtcNow.UtcDateTime);
         var bands = students.Select(s => s.AgeBandAt(today)).Distinct().ToList();
         Assert.Equal(Enum.GetValues<AgeBand>().Length, bands.Count);

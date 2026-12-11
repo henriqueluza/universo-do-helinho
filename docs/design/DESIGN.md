@@ -64,7 +64,7 @@ Fonte da verdade até o porte: `@layer tokens` em `recreio/preview/recreio.css` 
 4. **Gráficos:** o servidor manda HTML (tabela, `data-spark`, `--v`), o JS só desenha; sem JS os números continuam visíveis. Dica montada com `textContent`, nunca `innerHTML` com dado do banco.
 5. **Movimento com função** (orientar, dar retorno, contar algo), em `@layer motion` dentro de `prefers-reduced-motion: no-preference`; só `opacity`, `translate`, `scale`, `rotate`, `filter`, `clip-path`.
 6. **Larguras de referência:** 1440 px e 375 px, sem rolagem horizontal (tabela larga rola em `.tscroll`); menu vira gaveta abaixo de 768 px.
-7. **Sem dado pessoal em lista** (CPF, RG, endereço só no formulário de edição do aluno). Exemplos e capturas só com dado sintético.
+7. **Sem dado pessoal em lista** (endereço e demais dados cadastrais só no formulário de edição do aluno; CPF e RG saíram do cadastro, ADR-0009). Exemplos e capturas só com dado sintético.
 8. **Ids e textos que os testes conferem não mudam** (lista em `ENTREGA.md` §3 e nos testes de `PanelTests`/`DashboardTests`).
 9. **IA sugere, a equipe decide:** conteúdo gerado nasce rascunho e passa por Pedir → Revisar → Aprovar.
 

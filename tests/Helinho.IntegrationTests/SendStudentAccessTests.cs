@@ -73,7 +73,7 @@ public class SendStudentAccessTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var user = new AppUser { UserName = enrollment.ToLowerInvariant(), UnitId = _unitA.Id };
         db.Users.Add(user);
-        var student = new Student(user.Id, _unitA.Id, enrollment, "Aluno Fictício", "11.111.111-1", "111.111.111-11",
+        var student = new Student(user.Id, _unitA.Id, enrollment, "Aluno Fictício",
             "Rua Sintética, 1", new DateOnly(2017, 3, 1), "Responsável Fictício", "5A", Today);
         if (guardianEmail is not null)
         {

@@ -113,7 +113,7 @@ public class DashboardConsultasTests(PostgresFixture postgres, DashboardConsulta
         var users = new[] { new AppUser { UserName = "consultas-a", UnitId = a.Id }, new AppUser { UserName = "consultas-b", UnitId = b.Id } };
         db.Users.AddRange(users);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        Student Novo(AppUser u, Unit unit, string name) => new(u.Id, unit.Id, $"CON-{name[..3]}", name, "00.000.000-0", "000.000.000-00",
+        Student Novo(AppUser u, Unit unit, string name) => new(u.Id, unit.Id, $"CON-{name[..3]}", name,
             "Rua Sintética, 1", new DateOnly(2018, 3, 1), "Responsável Fictício", "5A", today);
         Student ana = Novo(users[0], a, "Ana Zelmira Quintanilha"), caio = Novo(users[1], b, "Caio\tOtaviano Brandimarte");
         db.Students.AddRange(ana, caio);

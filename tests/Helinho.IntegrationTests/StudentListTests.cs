@@ -54,7 +54,7 @@ public class StudentListTests(PostgresFixture postgres) : IAsyncLifetime
         {
             var appUser = new AppUser { UserName = $"list{name}", UnitId = unit.Id };
             db.Users.Add(appUser);
-            var student = new Student(appUser.Id, unit.Id, $"LST-{name}", name, "11.111.111-1", "111.111.111-11",
+            var student = new Student(appUser.Id, unit.Id, $"LST-{name}", name,
                 "Rua Sintética, 1", birth, "Responsável Fictício", className, Today);
             if (approved)
             {
@@ -120,7 +120,7 @@ public class StudentListTests(PostgresFixture postgres) : IAsyncLifetime
             // Nasceu em 2011: tinha 14 anos quando foi cadastrado e fez 15 depois.
             var appUser = new AppUser { UserName = "listDora", UnitId = _unitA.Id };
             db.Users.Add(appUser);
-            db.Students.Add(new Student(appUser.Id, _unitA.Id, "LST-Dora", "Dora", "11.111.111-1", "111.111.111-11",
+            db.Students.Add(new Student(appUser.Id, _unitA.Id, "LST-Dora", "Dora",
                 "Rua Sintética, 1", new DateOnly(2011, 3, 1), "Responsável Fictício", "9A", new DateOnly(2025, 11, 10)));
             await db.SaveChangesAsync(ct);
         }

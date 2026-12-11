@@ -14,8 +14,10 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         b.HasIndex(x => x.UnitId);
         b.Property(x => x.Enrollment).HasMaxLength(40);
         b.Property(x => x.FullName).HasMaxLength(200);
-        b.Property(x => x.Rg).HasMaxLength(30);
-        b.Property(x => x.Cpf).HasMaxLength(14);
+        // CPF e RG saíram do cadastro (ADR-0009, etapa expandir): colunas anuláveis só para o rollback; nenhum código lê ou grava.
+        // A etapa contrair apaga as colunas e estas duas linhas.
+        b.Property<string?>("Rg").HasMaxLength(30);
+        b.Property<string?>("Cpf").HasMaxLength(14);
         b.Property(x => x.Address).HasMaxLength(300);
         b.Property(x => x.GuardianName).HasMaxLength(200);
         // Sem índice e sem unicidade: irmãos têm o mesmo responsável (ADR-0003 §9).

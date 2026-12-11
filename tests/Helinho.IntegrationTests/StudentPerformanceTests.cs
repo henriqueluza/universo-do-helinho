@@ -84,7 +84,7 @@ public partial class StudentPerformanceTests(PostgresFixture postgres, StudentPe
         {
             var appUser = new AppUser { UserName = $"perf{name}{Guid.NewGuid():N}", UnitId = unit.Id };
             db.Users.Add(appUser);
-            var s = new Student(appUser.Id, unit.Id, $"PRF-{name}-{Guid.NewGuid().ToString("N")[..16]}", name, "11.111.111-1", "111.111.111-11",
+            var s = new Student(appUser.Id, unit.Id, $"PRF-{name}-{Guid.NewGuid().ToString("N")[..16]}", name,
                 "Rua Sintética, 1", birth, "Responsável Fictício", "5A", Today);
             s.AddXp(xp);
             db.Students.Add(s);

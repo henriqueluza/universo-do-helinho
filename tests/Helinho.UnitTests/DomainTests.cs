@@ -7,8 +7,8 @@ public class DomainTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
 
-    private static Student NewStudent(DateOnly birth, string rg = "00.000.000-0") =>
-        new(Guid.NewGuid(), Guid.NewGuid(), "M001", "Aluno Fictício", rg, "000.000.000-00", "Rua Sintética, 1", birth, "Responsável Fictício", "5A", Today);
+    private static Student NewStudent(DateOnly birth, string address = "Rua Sintética, 1") =>
+        new(Guid.NewGuid(), Guid.NewGuid(), "M001", "Aluno Fictício", address, birth, "Responsável Fictício", "5A", Today);
 
     private static (string, bool)[] Options(int correct) =>
         [("A", correct == 0), ("B", correct == 1), ("C", correct == 2), ("D", correct == 3)];
@@ -31,7 +31,7 @@ public class DomainTests
 
     [Fact]
     public void Aluno_exige_campos_cadastrais() =>
-        Assert.Throws<DomainException>(() => NewStudent(new DateOnly(2016, 1, 1), rg: " "));
+        Assert.Throws<DomainException>(() => NewStudent(new DateOnly(2016, 1, 1), address: " "));
 
     [Fact]
     public void Aluno_nasce_sem_aprovacao_do_responsavel()

@@ -74,7 +74,7 @@ public partial class EmailTratadorTests(PostgresFixture postgres, EmailTratadorT
             return (user, Guid.Empty, unit.Name);
         }
 
-        var student = new Student(user.Id, unit.Id, $"M{tag}", "Ana Sintética Souza", $"rg{tag}", $"cpf{tag}", "Rua Fictícia, 1",
+        var student = new Student(user.Id, unit.Id, $"M{tag}", "Ana Sintética Souza", "Rua Fictícia, 1",
             new DateOnly(2016, 5, 5), "Responsável Sintético", "5A", new DateOnly(2026, 11, 22));
         student.SetGuardianEmail($"resp{tag}@example.com");
         student.ApproveByGuardian();
