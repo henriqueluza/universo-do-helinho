@@ -17,6 +17,8 @@ variable "ambientes" {
     dominio_proprio = optional(string, "")
     # Provedor de IA deste ambiente (Off, Fake ou Anthropic); vence variaveis_web.Ai__Provider (Issue #350).
     ai_provider = optional(string)
+    # Provedor de push deste ambiente (Off, Fake ou Fcm); vence variaveis_web.Push__Provider (ADR-0010 §9).
+    push_provider = optional(string)
   }))
   default  = { homologacao = { seed_enabled = true } }
   nullable = false
@@ -43,6 +45,10 @@ variable "ambientes" {
   validation {
     condition     = alltrue([for a in var.ambientes : contains(["Off", "Fake", "Anthropic"], coalesce(a.ai_provider, "Off"))])
     error_message = "ambientes.<nome>.ai_provider aceita Off, Fake ou Anthropic."
+  }
+  validation {
+    condition     = alltrue([for a in var.ambientes : contains(["Off", "Fake", "Fcm"], coalesce(a.push_provider, "Off"))])
+    error_message = "ambientes.<nome>.push_provider aceita Off, Fake ou Fcm."
   }
 }
 
@@ -145,6 +151,9 @@ variable "variaveis_web" {
     Ai__TimeoutSeconds     = optional(string, "90")
     Ai__DailyQuotaPerAdmin = optional(string, "60")
     Ai__DailyGlobalLimit   = optional(string, "300")
+    # Push (ADR-0010 §9). ambientes.<nome>.push_provider vence; omitido ou vazio: Fake em homologacao, Off em producao.
+    Push__Provider       = optional(string)
+    Push__Fcm__ProjectId = optional(string, "")
   })
   default  = {}
   nullable = false
@@ -156,6 +165,10 @@ variable "variaveis_web" {
   validation {
     condition     = contains(["Off", "Fake", "Anthropic"], coalesce(var.variaveis_web.Ai__Provider, "Off"))
     error_message = "Ai__Provider aceita Off, Fake ou Anthropic."
+  }
+  validation {
+    condition     = contains(["Off", "Fake", "Fcm"], coalesce(var.variaveis_web.Push__Provider, "Off"))
+    error_message = "Push__Provider aceita Off, Fake ou Fcm."
   }
   # As quatro validações abaixo repetem no `plan` o que a aplicação recusa na subida: EmailOptions.Errors() (remetente
   # que seja e-mail, nome com até 70 caracteres, URL https absoluta sem caminho) e as AiOptions do ADR-0004 §14. De
@@ -188,6 +201,21 @@ variable "variaveis_web" {
     condition = alltrue([for a in var.ambientes : coalesce(a.ai_provider, var.variaveis_web.Ai__Provider, "Off") != "Anthropic"]) || (
     can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", var.variaveis_web.Ai__Model)) && !can(regex("latest", lower(var.variaveis_web.Ai__Model))))
     error_message = "Anthropic (em ambientes.<nome>.ai_provider ou variaveis_web.Ai__Provider) exige Ai__Model com o identificador exato do modelo, sem apelido \"latest\"."
+  }
+  # ADR-0010 §9 e §11: o mesmo desenho da IA. Fcm exige o id do projeto Firebase e, em producao, só liga pelo ambiente.
+  validation {
+    condition     = var.variaveis_web.Push__Fcm__ProjectId == "" || can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.variaveis_web.Push__Fcm__ProjectId))
+    error_message = "Push__Fcm__ProjectId é o id do projeto Firebase: 6 a 30 caracteres, minúsculas, dígitos e hífen, começando por letra e sem hífen no fim."
+  }
+  validation {
+    condition = alltrue([for a in var.ambientes : coalesce(a.push_provider, var.variaveis_web.Push__Provider, "Off") != "Fcm"]) || (
+    var.variaveis_web.Push__Fcm__ProjectId != "")
+    error_message = "Fcm (em ambientes.<nome>.push_provider ou variaveis_web.Push__Provider) exige Push__Fcm__ProjectId."
+  }
+  validation {
+    condition = var.variaveis_web.Push__Provider != "Fcm" || alltrue([
+    for nome, a in var.ambientes : nome != "producao" || (a.push_provider != null && a.push_provider != "")])
+    error_message = "Em producao, ligue Fcm por ambientes.producao.push_provider, não por variaveis_web.Push__Provider."
   }
   # Faixa [mínimo, máximo] de cada inteiro. O `regex` só casa inteiro sem sinal; o que não casa cai no `false` do `try`.
   validation {
@@ -249,5 +277,27 @@ variable "ai_api_key" {
   validation {
     condition     = can(regex("^[!-~]*$", var.ai_api_key))
     error_message = "ai_api_key vai em cabeçalho HTTP: não pode ter espaço, quebra de linha nem caractere fora do ASCII visível."
+  }
+}
+
+variable "fcm_service_account_json" {
+  description = "Push__Fcm__ServiceAccountJson: JSON inteiro da chave da conta de serviço do Firebase, numa linha (ADR-0010 §9). Obrigatório com provedor de push efetivo Fcm; só é enviado ao ambiente com esse provedor."
+  type        = string
+  sensitive   = true
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for a in var.ambientes : coalesce(a.push_provider, var.variaveis_web.Push__Provider, "Off") != "Fcm"]) || var.fcm_service_account_json != ""
+    error_message = "Fcm (em ambientes.<nome>.push_provider ou variaveis_web.Push__Provider) exige TF_VAR_fcm_service_account_json."
+  }
+  # Só a forma: o valor nunca aparece na mensagem. A aplicação refaz a conferência na subida (ValidateOnStart).
+  validation {
+    condition = var.fcm_service_account_json == "" || (can(jsondecode(var.fcm_service_account_json)) && alltrue([
+      try(jsondecode(var.fcm_service_account_json).type == "service_account", false),
+      try(length(jsondecode(var.fcm_service_account_json).client_email) > 0, false),
+      try(length(jsondecode(var.fcm_service_account_json).private_key) > 0, false),
+    ]))
+    error_message = "fcm_service_account_json precisa ser o JSON da chave de uma conta de serviço: objeto com \"type\": \"service_account\", client_email e private_key."
   }
 }

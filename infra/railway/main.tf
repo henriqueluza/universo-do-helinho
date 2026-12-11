@@ -5,6 +5,9 @@ locals {
   ai_provider_padrao = { homologacao = "Fake", producao = "Off" }
   # Provedor efetivo (Issue #350): o do ambiente vence o de variaveis_web, que vence o padrão.
   provedor_ia = { for nome, a in var.ambientes : nome => coalesce(a.ai_provider, var.variaveis_web.Ai__Provider, lookup(local.ai_provider_padrao, nome, "Off")) }
+  # Push (ADR-0010 §9), na mesma forma da IA: o do ambiente vence o de variaveis_web, que vence o padrão.
+  push_provider_padrao = { homologacao = "Fake", producao = "Off" }
+  provedor_push        = { for nome, a in var.ambientes : nome => coalesce(a.push_provider, var.variaveis_web.Push__Provider, lookup(local.push_provider_padrao, nome, "Off")) }
 }
 
 # Um projeto Railway por ambiente (ADR-0002 §5.2): o provider só lê serviço e volume no ambiente padrão do projeto.
@@ -26,11 +29,13 @@ module "ambiente" {
   seed_enabled           = each.value.seed_enabled
   seed_password          = each.value.seed_enabled ? var.seed_password : null
   seed_student_password  = each.value.seed_enabled ? var.seed_student_password : null
-  variaveis_web          = merge(var.variaveis_web, { Ai__Provider = local.provedor_ia[each.key] })
+  variaveis_web          = merge(var.variaveis_web, { Ai__Provider = local.provedor_ia[each.key], Push__Provider = local.provedor_push[each.key] })
   # A chave só vai ao ambiente cujo provedor a usa (Issue #350); vazio não é enviado.
   segredos_web = {
     Brevo__ApiKey        = var.variaveis_web.Email__Provider == "Brevo" ? var.brevo_api_key : ""
     Brevo__WebhookSecret = var.brevo_webhook_secret
     Ai__ApiKey           = local.provedor_ia[each.key] == "Anthropic" ? var.ai_api_key : ""
+    # ADR-0010 §9: o JSON da conta de serviço só vai ao ambiente com Fcm.
+    Push__Fcm__ServiceAccountJson = local.provedor_push[each.key] == "Fcm" ? var.fcm_service_account_json : ""
   }
 }
