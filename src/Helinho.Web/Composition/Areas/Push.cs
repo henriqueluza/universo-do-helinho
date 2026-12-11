@@ -40,6 +40,9 @@ public static class PushArea
                 : provider.GetRequiredService<FakePushSender>());
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
+
+        // Tratador da raia push.deliver (ADR-0010 §8.1 e §8.2): entrega por aparelho pela porta escolhida acima.
+        services.AddScoped<IJobHandler, PushDeliverJob>();
         return services;
     }
 
