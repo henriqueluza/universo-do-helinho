@@ -1,13 +1,13 @@
 @model Helinho.Web.Pages.Alunos.StudentFormPage
 @{
-    var campos = new (string Name, string Label, string? Value, string Type, string? InputMode, bool Full)[]
+    var campos = new (string Name, string Label, string? Value, string Type, bool Full)[]
     {
-        ("FullName", "Nome completo", Model.Input.FullName, "text", null, true),
-        ("BirthDate", "Data de nascimento", Model.Input.BirthDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), "date", null, false),
-        ("ClassName", "Turma", Model.Input.ClassName, "text", null, false),
-        ("Address", "Endereço", Model.Input.Address, "text", null, true),
-        ("GuardianName", "Nome do responsável", Model.Input.GuardianName, "text", null, true),
-        ("GuardianEmail", "E-mail do responsável", Model.Input.GuardianEmail, "email", null, true),
+        ("FullName", "Nome completo", Model.Input.FullName, "text", true),
+        ("BirthDate", "Data de nascimento", Model.Input.BirthDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), "date", false),
+        ("ClassName", "Turma", Model.Input.ClassName, "text", false),
+        ("Address", "Endereço", Model.Input.Address, "text", true),
+        ("GuardianName", "Nome do responsável", Model.Input.GuardianName, "text", true),
+        ("GuardianEmail", "E-mail do responsável", Model.Input.GuardianEmail, "email", true),
     };
     var erros = campos.Where(c => Model.Error(c.Name) is not null).ToList();
 }
@@ -40,7 +40,7 @@
             var erro = Model.Error(c.Name);
             <div class="field@(c.Full ? " full" : "")">
                 <label for="Input_@c.Name">@c.Label</label>
-                <input class="input" id="Input_@c.Name" name="Input.@c.Name" type="@c.Type" inputmode="@c.InputMode"
+                <input class="input" id="Input_@c.Name" name="Input.@c.Name" type="@c.Type"
                        value="@c.Value" autocomplete="off" required
                        aria-invalid="@(erro is null ? null : "true")" aria-describedby="@(erro is null ? null : $"Input_{c.Name}-erro")" />
                 @if (erro is not null)
