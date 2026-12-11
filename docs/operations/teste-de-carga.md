@@ -24,7 +24,7 @@
 |---|---|
 | Máquina | Mac com Apple M4, Docker Desktop (VM Linux arm64, 10 CPUs, 7,7 GB) |
 | Web | imagem do `Dockerfile` da `main` (84f35f5), `ASPNETCORE_ENVIRONMENT=Production`, `Proxy__TrustForwardedHeaders=true`, mesma connection string da produção (`Timeout=5;Command Timeout=30`, `infra/railway/modules/ambiente/main.tf`) |
-| Banco | `postgres:17` (17.12) por digest, configuração padrão (`max_connections` 100), dados em tmpfs, `pg_stat_statements` ligado |
+| Banco | `postgres:17` (17.12) por digest, configuração padrão (`max_connections` 100), dados em tmpfs, `pg_stat_statements` ligado. A produção usa a `postgres-ssl:17` da Railway (#475), derivada da imagem oficial com o certificado TLS acrescentado; não foi medida aqui |
 | Limites | `cpus` e `mem_limit` do Docker (cgroup), os mesmos valores da §7: 1 vCPU / 1 GB por serviço; a segunda rodada usa 2 vCPU. O .NET enxerga o limite do contêiner (`ProcessorCount` e heap do GC) |
 | Gerador | k6 2.4.0 em contêiner próprio, sem limite, na mesma rede Docker; não disputa o CPU limitado do web nem do banco |
 | Provedores | IA desligada, e-mail fake, push fake: nenhuma chamada externa |

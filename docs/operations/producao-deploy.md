@@ -24,6 +24,7 @@ Pré-requisitos, todos em Issues próprias:
 - [ ] `validate` no commit que chega à `main` (#225).
 - [ ] Contrato de tratamento de dados com a FUNDHAS antes do primeiro dado real (ADR-0007 §6).
 - [ ] **Rollback ensaiado na homologação** (seção "Ensaio", abaixo), com a data anotada aqui.
+- [x] Teste de carga local com o pico de 500 alunos (#473, 11/12/2026): limites da Replica Limits corrigidos para 2 vCPU / 1 GB no web e no `Postgres` ([`teste-de-carga.md`](teste-de-carga.md), ADR-0011 §7). A rajada de login no mesmo segundo ainda falha (achado 1 do relatório).
 
 ## Publicar
 
