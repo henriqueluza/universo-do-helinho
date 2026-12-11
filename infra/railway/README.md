@@ -117,7 +117,7 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `ASPNETCORE_ENVIRONMENT` | `Staging` em `homologacao`, `Production` em `producao` | fixo pelo nome do ambiente (`main.tf`); não há como pedir `Development` |
 | `PORT` | `8080` | fixo; é a porta do domínio e do healthcheck |
 | `Proxy__TrustForwardedHeaders` | `true` | fixo |
-| `ConnectionStrings__Default` | `Host=${{Postgres.PGHOST}};Port=…;Database=…;Username=…;Password=${{Postgres.PGPASSWORD}};Timeout=5;Command Timeout=30` | montada no módulo por referência; a Railway resolve no deploy. O valor resolvido contém a senha do banco |
+| `ConnectionStrings__Default` | `Host=${{Postgres.PGHOST}};Port=…;Database=…;Username=…;Password=${{Postgres.PGPASSWORD}};Timeout=5;Command Timeout=30` | montada no módulo por referência; a Railway resolve no deploy. O valor resolvido contém a senha do banco. O pool (`Maximum Pool Size=40`) e `No Reset On Close=true` vêm do código (`WithPoolDefaults`, ADR-0011 §6); valor explícito aqui prevalece |
 | `Seed__Enabled` | `true` | só quando `seed_enabled`; só é aceito em `homologacao` |
 | `HELINHO_SEED_PASSWORD` | `seed_password` (master e administradores) | idem |
 | `HELINHO_SEED_STUDENT_PASSWORD` | `seed_student_password` (alunos) | idem |

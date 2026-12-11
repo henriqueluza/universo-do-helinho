@@ -94,15 +94,20 @@ public class DataProtectionKeysTests(PostgresFixture postgres)
         Assert.NotEmpty(await StoredKeysAsync(factory));
     }
 
-    /// <summary>A conexão que o anel de chaves abre de forma síncrona não negocia GSS (ver <c>WithoutGssNegotiation</c>).</summary>
+    /// <summary>
+    /// A conexão que o anel de chaves abre de forma síncrona não negocia GSS (ver <c>WithoutGssNegotiation</c>), e o pool
+    /// efetivo na subida tem o tamanho da conta do ADR-0011 §6, sem reset na devolução (Issue #483, <c>WithPoolDefaults</c>).
+    /// </summary>
     [Fact]
-    public async Task Conexao_registrada_no_host_nao_negocia_GSS()
+    public async Task Conexao_registrada_no_host_nao_negocia_GSS_e_tem_o_pool_da_conta_de_replicas()
     {
         await using var factory = new HelinhoWebFactory(postgres, Password);
         await using var scope = factory.Services.CreateAsyncScope();
         var connectionString = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString();
+        var effective = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
 
-        Assert.Equal(Npgsql.GssEncryptionMode.Disable, new Npgsql.NpgsqlConnectionStringBuilder(connectionString).GssEncryptionMode);
+        Assert.Equal(Npgsql.GssEncryptionMode.Disable, effective.GssEncryptionMode);
+        Assert.Equal((40, true), (effective.MaxPoolSize, effective.NoResetOnClose));
     }
 
     [Fact]
