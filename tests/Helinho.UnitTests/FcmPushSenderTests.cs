@@ -4,7 +4,6 @@ using System.Text.Json;
 using Google.Apis.Http;
 using Helinho.Application.Abstractions;
 using Helinho.Infrastructure.Push;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.UnitTests;
@@ -24,11 +23,8 @@ public class FcmPushSenderTests
     public static readonly string ServiceAccountJson = JsonSerializer.Serialize(new Dictionary<string, string>
     {
         ["type"] = "service_account",
-        ["project_id"] = "projeto-sintetico",
-        ["private_key_id"] = "id-sintetico",
         ["private_key"] = RSA.Create(2048).ExportPkcs8PrivateKeyPem(),
         ["client_email"] = "envio@projeto-sintetico.iam.gserviceaccount.com",
-        ["client_id"] = "1",
         ["token_uri"] = "https://oauth2.googleapis.com/token",
     });
 
@@ -80,28 +76,18 @@ public class FcmPushSenderTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed class CapturingLogger : ILogger<FcmPushSender>
-    {
-        public List<string> Lines { get; } = [];
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Lines.Add($"{logLevel} {formatter(state, exception)} {exception}");
-    }
-
     private static async Task<(PushSendResult Result, StubFactory Factory)> SendAsync(
         Func<HttpResponseMessage> fcm, HttpStatusCode tokenStatus = HttpStatusCode.OK)
     {
         var factory = new StubFactory(fcm, tokenStatus);
-        var logs = new CapturingLogger();
         var options = Options.Create(new PushOptions { Provider = "Fcm", ProjectId = "projeto-sintetico", ServiceAccountJson = ServiceAccountJson });
-        using var sender = new FcmPushSender(options, new FixedTime(), logs, factory);
+        using var sender = new FcmPushSender(options, new FixedTime(), factory);
 
         var result = await sender.SendAsync(Message, TestContext.Current.CancellationToken);
 
-        // Nada de token, texto, credencial nem mensagem do FCM em log ou no resultado.
+        // Nada de token, texto, credencial nem mensagem do FCM no resultado (o adaptador não loga).
         string[] secrets = [DeviceToken, AccessToken, "titulo-sintetico", "corpo-sintetico", ProviderEcho, "PRIVATE KEY"];
-        Assert.All(secrets, secret => Assert.DoesNotContain(secret, string.Join('\n', logs.Lines) + result, StringComparison.Ordinal));
+        Assert.All(secrets, secret => Assert.DoesNotContain(secret, result.ToString(), StringComparison.Ordinal));
         return (result, factory);
     }
 
