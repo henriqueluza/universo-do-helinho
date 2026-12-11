@@ -31,3 +31,6 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# Teste de carga (tests/load/rodar.sh): saída local de cada execução.
+tests/load/resultados/
