@@ -40,6 +40,8 @@ public static class PushArea
                 : provider.GetRequiredService<FakePushSender>());
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
+        // Tela /Avisos (ADR-0010 §7): nome do autor de cada aviso.
+        services.AddScoped<IAuthorNames, AuthorNames>();
         return services;
     }
 
