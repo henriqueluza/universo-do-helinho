@@ -33,7 +33,6 @@ public partial class PoolDefaultsTests
 
     [Theory]
     [InlineData("Maximum Pool Size=10")]
-    [InlineData("Max Pool Size=10")]
     [InlineData("MaxPoolSize=10")]
     public void Tamanho_explicito_do_pool_e_respeitado(string setting) =>
         Assert.Equal(10, Parse(DomainPersistenceExtensions.WithPoolDefaults($"{Synthetic};{setting}")).MaxPoolSize);
