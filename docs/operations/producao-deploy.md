@@ -23,6 +23,7 @@ Pré-requisitos, todos em Issues próprias:
 - [ ] Primeiro master criado sem o seed (#222). Comando `create-master` pronto em código; a execução fica para o primeiro deploy (seção "Criar o primeiro master").
 - [ ] `validate` no commit que chega à `main` (#225).
 - [ ] Contrato de tratamento de dados com a FUNDHAS antes do primeiro dado real (ADR-0007 §6).
+- [ ] Certificado do Data Protection de `producao` gerado e cadastrado antes do primeiro deploy (ADR-0011 §5.6; `railway-runbook.md` [8.11](railway-runbook.md#811-certificado-do-data-protection-chaves-cifradas-em-repouso)). Sem ele, o `plan` de produção recusa e a aplicação não sobe.
 - [ ] **Rollback ensaiado na homologação** (seção "Ensaio", abaixo), com a data anotada aqui.
 
 ## Publicar
