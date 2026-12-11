@@ -126,6 +126,7 @@ A homologação roda na Railway e é descrita pelo Terraform de `infra/railway/`
 - Passo a passo (token, `apply`, primeiro deploy, rollback, backup, rotação e destruição): [`docs/operations/railway-runbook.md`](docs/operations/railway-runbook.md)
 - Envio real de e-mails (conta Brevo, domínio, remetente, chave de API e variáveis na Railway): [`docs/operations/brevo-runbook.md`](docs/operations/brevo-runbook.md)
 - Push real por FCM (projeto Firebase, conta de serviço, chave do APNs, rotação e teste de fumaça): [`docs/operations/push-runbook.md`](docs/operations/push-runbook.md)
+- Banco: PITR (ligar, ensaiar, restaurar e trocar a referência do web) e cópia externa semanal com `pg_dump` cifrado, retenção e ensaio de restauração: [`docs/operations/banco-runbook.md`](docs/operations/banco-runbook.md)
 - O que está no ar, URLs e usuários sintéticos de teste (sem senha): [`docs/operations/ambientes.md`](docs/operations/ambientes.md)
 - Decisão de hospedagem e custos: `docs/architecture/ADR-0002-hospedagem-railway.md` e `docs/operations/custos.md`
 

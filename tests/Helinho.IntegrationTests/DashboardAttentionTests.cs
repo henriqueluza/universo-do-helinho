@@ -144,12 +144,12 @@ public class DashboardAttentionTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var query = new DashboardQuery(null, 7, _unitC.Id);
         await SeedAsync(db => db.LiveEvents.AddRange(
-            new LiveEvent("Já acabou", "", QuizType.Ambiental, Now), // termina agora: não é mais "em breve"
-            new LiveEvent("Longe", "", QuizType.Ambiental, At(11, 14, 0)))); // 00:00 do quarto dia: fora (exclusivo)
+            new LiveEvent("Já acabou", "", QuizType.Ambiental, Now, Now), // termina agora: não é mais "em breve"
+            new LiveEvent("Longe", "", QuizType.Ambiental, At(11, 14, 0), Now))); // 00:00 do quarto dia: fora (exclusivo)
         var none = await RunAsync(RoleNames.Master, null, query);
-        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Dia da Água", "", QuizType.Esportivo, At(11, 13, 23, 59))));
+        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Dia da Água", "", QuizType.Esportivo, At(11, 13, 23, 59), Now)));
         var inThreeDays = await RunAsync(RoleNames.Admin, null, query);
-        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Festa Junina", "", QuizType.Cultural, At(11, 10, 12, 1))));
+        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Festa Junina", "", QuizType.Cultural, At(11, 10, 12, 1), Now)));
         var today = await RunAsync(RoleNames.Master, null, query);
 
         Assert.Empty(none.Alerts);
@@ -162,7 +162,7 @@ public class DashboardAttentionTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Lista_corta_no_limite_depois_de_ordenar_por_gravidade()
     {
         await SeedAsync(db => db.Questions.Add(NewDraft()));
-        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Dia da Água", "", QuizType.Esportivo, At(11, 12, 18))));
+        await SeedAsync(db => db.LiveEvents.Add(new LiveEvent("Dia da Água", "", QuizType.Esportivo, At(11, 12, 18), Now)));
         var all = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 7, null));
         var b = await RunAsync(RoleNames.Master, null, new DashboardQuery(null, 7, _unitB.Id));
 

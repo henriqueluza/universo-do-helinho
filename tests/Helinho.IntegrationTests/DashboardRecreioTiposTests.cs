@@ -80,7 +80,7 @@ public partial class DashboardRecreioTiposTests(PostgresFixture postgres, Dashbo
             "Rua Sintética, 1", new DateOnly(2018, 3, 1), "Responsável Fictício", turma, today);
         Student sa = Novo(users[0], a, "Ana", "5A"), sb = Novo(users[1], b, "Caio", "5A");
         db.Students.AddRange(sa, sb, Novo(users[2], a, "Beto", "3B"));
-        db.LiveEvents.Add(new LiveEvent("Festival Sintético", "", QuizType.Ambiental, DateTimeOffset.UtcNow.AddHours(30)));
+        db.LiveEvents.Add(new LiveEvent("Festival Sintético", "", QuizType.Ambiental, DateTimeOffset.UtcNow.AddHours(30), DateTimeOffset.UtcNow));
         await db.SaveChangesAsync(Ct);
         foreach (var (student, statement) in new[] { (sa, EnunciadoA), (sb, EnunciadoB) })
         {

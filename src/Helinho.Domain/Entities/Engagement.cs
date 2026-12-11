@@ -1,7 +1,7 @@
 namespace Helinho.Domain.Entities;
 
-/// <summary>Evento destaca um único tipo de quiz existente.</summary>
-public class LiveEvent(string title, string subtitle, QuizType quizType, DateTimeOffset endsAt)
+/// <summary>Evento destaca um único tipo de quiz existente. <see cref="CreatedAt"/> é a régua do gatilho 2 do push (ADR-0010 §5).</summary>
+public class LiveEvent(string title, string subtitle, QuizType quizType, DateTimeOffset endsAt, DateTimeOffset createdAt)
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
 
@@ -12,6 +12,8 @@ public class LiveEvent(string title, string subtitle, QuizType quizType, DateTim
     public QuizType QuizType { get; private set; } = quizType;
 
     public DateTimeOffset EndsAt { get; private set; } = endsAt;
+
+    public DateTimeOffset CreatedAt { get; private set; } = createdAt.ToUniversalTime();
 }
 
 /// <summary>Tipo interno da missão (P21); não vai no payload do jogo.</summary>

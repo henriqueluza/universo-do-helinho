@@ -12,6 +12,8 @@ internal sealed class LiveEventConfiguration : IEntityTypeConfiguration<LiveEven
         b.Property(x => x.Title).HasMaxLength(120);
         b.Property(x => x.Subtitle).HasMaxLength(200);
         b.Property(x => x.QuizType).HasConversion<string>().HasMaxLength(20);
+        // Sem valor padrão no modelo: quem cria o evento informa o instante (só a migração preenche os antigos).
+        b.Property(x => x.CreatedAt).IsRequired();
     }
 }
 

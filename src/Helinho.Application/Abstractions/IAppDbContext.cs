@@ -38,6 +38,11 @@ public interface IAppDbContext
 
     DbSet<PushToken> PushTokens { get; }
 
+    DbSet<PushNotification> PushNotifications { get; }
+
+    /// <summary>Avisos manuais, filtrados por unidade: nulo = todas, visível só ao master (ADR-0010 §7).</summary>
+    DbSet<PushNotice> PushNotices { get; }
+
     DbSet<AiGenerationJob> AiGenerationJobs { get; }
 
     DbSet<AiQuestionSuggestion> AiQuestionSuggestions { get; }

@@ -37,5 +37,10 @@ module "ambiente" {
     Ai__ApiKey           = local.provedor_ia[each.key] == "Anthropic" ? var.ai_api_key : ""
     # ADR-0010 §9: o JSON da conta de serviço só vai ao ambiente com Fcm.
     Push__Fcm__ServiceAccountJson = local.provedor_push[each.key] == "Fcm" ? var.fcm_service_account_json : ""
+    # ADR-0011 §5.6: o certificado do Data Protection de cada ambiente só vai a ele.
+    DataProtection__CertificatePfxBase64         = try(var.data_protection_certificados[each.key].pfx_base64, "")
+    DataProtection__CertificatePassword          = try(var.data_protection_certificados[each.key].senha, "")
+    DataProtection__PreviousCertificatePfxBase64 = try(var.data_protection_certificados[each.key].anterior_pfx_base64, "")
+    DataProtection__PreviousCertificatePassword  = try(var.data_protection_certificados[each.key].anterior_senha, "")
   }
 }
