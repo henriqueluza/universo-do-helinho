@@ -215,7 +215,19 @@ O serviço restaurado está fora do Terraform, sem PITR e sem agenda de backup d
 
 5. Rode de novo as três consultas da [1.3](#13-restaurar-para-um-instante), passo 6, nas duas portas.
 
-**✔ Confira:** a última migração e a contagem de alunos são **iguais** nas duas (a linha do tempo continua diferente, e é assim mesmo). Feche os túneis e rode `unset PGPASSWORD`.
+**✔ Confira:** a última migração e a contagem de alunos são **iguais** nas duas (a linha do tempo continua diferente, e é assim mesmo).
+
+O `--clean` apaga e recria só os objetos que existem na cópia. Uma tabela criada pela migração ruim, que a cópia não tem, continua no original. Compare as listas de tabelas:
+
+```sh
+"$PGBIN/psql" -h 127.0.0.1 -p 5433 -U helinho -d helinho -Atc "select tablename from pg_tables where schemaname = 'public' order by 1" > "$HOME/.helinho-infra/tabelas-original.txt"
+```
+
+```sh
+"$PGBIN/psql" -h 127.0.0.1 -p 5434 -U helinho -d helinho -Atc "select tablename from pg_tables where schemaname = 'public' order by 1" | diff "$HOME/.helinho-infra/tabelas-original.txt" -
+```
+
+**✔ Confira:** o `diff` não imprime nada. Se imprimir linhas com `<`, são tabelas que só o original tem: apague cada uma **na 5433** (`drop table "<nome>" cascade`) e compare de novo. Depois, `rm "$HOME/.helinho-infra/tabelas-original.txt"`. Feche os túneis e rode `unset PGPASSWORD`.
 
 6. Devolva a referência: `helinho-web` → **Variables** → `ConnectionStrings__Default` → cole o valor guardado na [1.4](#14-trocar-a-referência-do-helinho-web), passo 1 → **Details** → **Deploy**. No terminal do Terraform:
 
@@ -432,6 +444,8 @@ age -d "$ARQ" | "$PGBIN/pg_restore" -h 127.0.0.1 -p 5433 -U helinho -d helinho -
 ```
 
 **✔ Confira:** termina sem `error:`.
+
+Se o banco de destino não estava vazio, as tabelas que a cópia não tem continuam lá: compare a lista de tabelas do banco com a da cópia (`age -d "$ARQ" | "$PGBIN/pg_restore" --list | grep ' TABLE public '`) e apague as que sobram, como na [1.5](#15-voltar-ao-desenho-do-terraform-consolidação), passo 5.
 
 5. Refaça as exclusões ([Parte 3](#parte-3--refazer-as-exclusões-lgpd)), com T igual à data e hora do nome do arquivo (UTC). Para cópias com mais de 30 dias, a fonte é a nota "Helinho — exclusões LGPD".
 6. Volte o web ao ar (**Deploy Latest Commit**) e confira `/health/ready` `200` e o login.
