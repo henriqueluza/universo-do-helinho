@@ -246,7 +246,7 @@ git check-ignore -v infra/railway/terraform.tfvars
 
 **Se der errado:** o `git check-ignore` não imprime nada → o `.gitignore` do PR #110 não está na sua `main`. Pare e volte ao [2.1](#21-conferir-que-a-main-tem-tudo).
 
-**Uma edição é obrigatória.** Todas as linhas do exemplo vêm comentadas e mostram os padrões (só `homologacao`, com seed ligado; `auto_deploy = false`; região `us-east4-eqdc4a`; `postgres:17.12` com digest). Pela decisão D3 do Henrique (22/11/2026), em homologação o auto-deploy fica **ligado**: abra o arquivo e descomente a linha, trocando o valor:
+**Uma edição é obrigatória.** Todas as linhas do exemplo vêm comentadas e mostram os padrões (só `homologacao`, com seed ligado; `auto_deploy = false`; região `us-east4-eqdc4a`; `postgres-ssl:17` da Railway com digest). Pela decisão D3 do Henrique (22/11/2026), em homologação o auto-deploy fica **ligado**: abra o arquivo e descomente a linha, trocando o valor:
 
 ```hcl
 auto_deploy = true
@@ -391,7 +391,7 @@ terraform -chdir=infra/railway plan -out="$HOME/.helinho-infra/homologacao.tfpla
 2. Os sete recursos são, todos sob `module.ambiente["homologacao"]`: `railway_project.this`, `random_password.postgres`, `railway_service.postgres`, `railway_variable_collection.postgres`, `railway_service.web`, `railway_service_domain.web`, `railway_variable_collection.web`.
 3. **Não existe** `railway_tcp_proxy`, e o **único** `railway_service_domain` é o `.web`. O banco não tem endereço público.
 4. Em `railway_service.web`: `source_repo = "henriqueluza/universo-do-helinho"`, `source_repo_branch = "main"`, `watch_patterns = []` (com `auto_deploy = true`; se aparecer `["/.auto-deploy-desligado"]`, o `terraform.tfvars` está sem a linha do [4.1](#41-criar-o-terraformtfvars)), `predeploy_command = "tini -- dotnet Helinho.Web.dll migrate"`, `predeploy_timeout = 300`, `healthcheck_path = "/health/ready"`, `healthcheck_timeout = 120`.
-5. Em `railway_service.postgres`: `source_image = "postgres:17.12@sha256:…"` (minor + digest, valor completo em `infra/railway/variables.tf`) e o volume `postgres-dados` em `/var/lib/postgresql/data`.
+5. Em `railway_service.postgres`: `source_image = "ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:…"` (tag 17 + digest, valor completo em `infra/railway/variables.tf`; até a #471 era `postgres:17.12@sha256:…`) e o volume `postgres-dados` em `/var/lib/postgresql/data`.
 6. `railway_variable_collection.web` e, em `Changes to Outputs`, a saída `ambientes` (`variaveis_web`) listam **18 nomes**: `ASPNETCORE_ENVIRONMENT`, `PORT`, `Proxy__TrustForwardedHeaders`, `ConnectionStrings__Default`, `Seed__Enabled`, `HELINHO_SEED_PASSWORD`, `HELINHO_SEED_STUDENT_PASSWORD`, os cinco `Api__Auth__*`, `Email__Provider`, `Email__DailyLimit`, `Ai__Provider`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` e `Ai__DailyGlobalLimit`. Nenhuma variável de Brevo ou de IA além dessas (as vazias não são enviadas; ADR-0002 §16, item 6: não se sabe se a API da Railway aceita valor vazio). Conferido na `main` de 25/11/2026, já com as variáveis de e-mail e de IA da Issue #229 (PRs #333 e #344) e com o `dominio_proprio` ainda vazio (com ele, `App__PublicBaseUrl` é a 19ª).
 7. **Nenhum segredo na tela:** todos os valores de variável aparecem como `(sensitive value)`, inclusive os que não são segredo.
 
@@ -1588,7 +1588,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | 5 | Comportamento do provider com um segundo ambiente no mesmo projeto | ADR §16.5 | [Passo 9](#passo-9--o-que-fica-para-depois) |
 | 6 | A API da Railway aceita variável com valor vazio? | ADR §16.6 | [5.3](#53-plan), item 6 |
 | 7 | Plano da conta da contratante e o que mais roda no workspace | ADR §16.7 | [Passo 1](#passo-1--o-que-pedir-ao-igor) |
-| 8 | Versão do PostgreSQL do template da Railway | ADR §16.8 | Não se aplica: o banco é a imagem `postgres:17.12` fixada por digest, conferida no [5.3](#53-plan), item 5 |
+| 8 | Versão do PostgreSQL do template da Railway | ADR §16.8 | Desde a #471 o banco é a imagem `postgres-ssl:17` do template da Railway, fixada por digest e conferida no [5.3](#53-plan), item 5; a minor sai do `PG_VERSION` da imagem ([README do Terraform](../../infra/railway/README.md#atualizar-a-imagem-do-postgresql)) |
 | 9 | Consumo real de CPU e memória | ADR §16.9 | [Passo 9](#passo-9--o-que-fica-para-depois) |
 | 10 | O `Postgres` nasce sem variáveis: um deploy vermelho e depois um verde | handoff 107, surpresa 1 | [5.4](#54-apply) |
 | 11 | Reimplantar sem deploy anterior (`Unable to redeploy service…`) | handoff 107, surpresa 3 | [5.5](#55-se-o-apply-falhar-no-meio) |

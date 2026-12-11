@@ -31,8 +31,8 @@ Root module do Terraform que descreve a hospedagem do backend na Railway, confor
 |---|---|
 | `railway_project.this` | Projeto `helinho-<ambiente>`, privado, sem PR deploys, com o ambiente padrão renomeado para `<ambiente>` |
 | `random_password.postgres` | Senha do banco (32 letras e dígitos), gerada no `apply`; fica só no estado e na Railway |
-| `railway_service.postgres` | Serviço `Postgres`, imagem `postgres:17.<minor>` fixada por digest, volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
-| `railway_variable_collection.postgres` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` |
+| `railway_service.postgres` | Serviço `Postgres`, imagem `ghcr.io/railwayapp-templates/postgres-ssl:17` da Railway fixada por digest (a que liga o PITR, ADR-0011 §5.2), volume `postgres-dados` em `/var/lib/postgresql/data`. Sem domínio público e sem TCP proxy: só rede privada |
+| `railway_variable_collection.postgres` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGDATA` e os espelhos `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`. Só esses nomes: as variáveis do PITR ficam fora ([abaixo](#pitr-e-as-variáveis-que-a-railway-grava-no-banco)) |
 | `railway_service.web` | Serviço `helinho-web`: repositório GitHub, branch `main`, Dockerfile da raiz; pre-deploy `tini -- dotnet Helinho.Web.dll migrate` (300 s); healthcheck `/health/ready` (120 s); restart `ON_FAILURE` com 5 tentativas |
 | `railway_service_domain.web` | Domínio `<subdomínio>.up.railway.app` apontando para a porta 8080 |
 | `railway_custom_domain.web` | **Só com `dominio_proprio` preenchido:** o domínio próprio do serviço web, na porta 8080 |
@@ -78,7 +78,7 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `auto_deploy` | não | não | `terraform.tfvars` | `false` |
 | `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` (não mude com o banco criado, ver abaixo) |
 | `serverless` | não | não | `terraform.tfvars` | `false` |
-| `postgres_imagem` | não | não | `terraform.tfvars` | minor + digest (valor completo em `variables.tf`) |
+| `postgres_imagem` | não | não | `terraform.tfvars` | `postgres-ssl:17` + digest (valor completo em `variables.tf`) |
 | `variaveis_web` | não | não | `terraform.tfvars` | tabela abaixo |
 | `brevo_api_key` | só com `Email__Provider = "Brevo"`; só é enviada com ele | sim | `TF_VAR_brevo_api_key`; painel da Brevo | vazio |
 | `brevo_webhook_secret` | não; preenchido, exige 32 caracteres ou mais | sim | `TF_VAR_brevo_webhook_secret`; você gera | vazio (webhook desligado) |
@@ -159,7 +159,7 @@ O `plan` falha, antes de falar com a Railway, quando:
 - o ambiente é `producao`, `variaveis_web.Push__Provider` é `Fcm` e `ambientes.producao.push_provider` não está preenchido (como a IA paga);
 - `Email__DailyLimit`, `Ai__TimeoutSeconds`, `Ai__DailyQuotaPerAdmin` ou `Ai__DailyGlobalLimit` não é inteiro ou está fora da faixa;
 - uma chave ou segredo tem espaço, quebra de linha ou caractere fora do ASCII visível (erro comum ao colar);
-- `postgres_imagem` não é `postgres:17.<minor>@sha256:<64 hex>` (outra major, ou tag sem digest).
+- `postgres_imagem` não é `ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:<64 hex>` (imagem oficial `postgres`, outra major, tag com minor ou tag sem digest).
 
 As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`EmailOptions`, PR #211): sem elas o erro só apareceria como deploy derrubado. `Off` e `Fake` nunca exigem nem recebem chave.
 
@@ -167,13 +167,28 @@ As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`Ema
 
 ### Atualizar a imagem do PostgreSQL
 
-A imagem é fixada por tag **e** digest: uma tag pode ser republicada e apontar para outra imagem sem mudança no repositório. O digest é o da lista de manifestos (multi-arquitetura), não o de uma plataforma; o provider `railway` 0.6.3 só exige texto não vazio em `source_image` e repassa a referência à API da Railway, que aceita `imagem:tag@sha256:…`.
+A imagem é a `postgres-ssl` da Railway (feita sobre a oficial, com TLS e o pgBackRest do PITR), fixada por tag **e** digest: a tag `17` é reconstruída pela Railway quase todo dia e pode apontar para outra imagem sem mudança no repositório. A tag fica na versão maior, como a documentação do PITR recomenda; o digest é o da lista de manifestos (multi-arquitetura), não o de uma plataforma. O provider `railway` 0.6.3 só exige texto não vazio em `source_image` e repassa a referência à API da Railway, que aceita `imagem:tag@sha256:…`.
 
-1. Escolha a minor nova em <https://hub.docker.com/_/postgres> (só 17.x; outra major é Issue própria).
-2. Pegue o digest: `docker buildx imagetools inspect postgres:17.<minor>` e copie a linha `Digest:` do topo (a da lista, não a de `linux/amd64`).
-3. Troque tag e digest **juntos** em `postgres_imagem` (padrão em `variables.tf` e exemplo em `terraform.tfvars.example`).
+1. Pegue o digest: `docker buildx imagetools inspect ghcr.io/railwayapp-templates/postgres-ssl:17` e copie a linha `Digest:` do topo (a da lista, não a de `linux/amd64`). A minor vem na variável `PG_VERSION` da imagem (`--format '{{json .Image}}'`). Outra major é Issue própria (ADR-0011 §5.7).
+2. Troque o digest em `postgres_imagem` (padrão em `variables.tf` e exemplo em `terraform.tfvars.example`).
 
-Trocar a imagem reimplanta o serviço `Postgres`: faça `plan` e confira antes de aplicar. Só o Henrique roda `plan` e `apply`. O primeiro `apply` com digest também confirma que a Railway aceitou a referência.
+O digest atual foi lido em 11/12/2026: PostgreSQL 17.12 sobre Debian trixie, a mesma base da `postgres:17.12` usada antes (a troca não muda a glibc nem a ordenação dos índices).
+
+Trocar a imagem reimplanta o serviço `Postgres`: `pg_dump` e backup de volume antes (`railway-runbook.md` 8.4 e 8.3), `plan` conferido e só então `apply`. Só o Henrique roda `plan` e `apply`. O primeiro `apply` com digest também confirma que a Railway aceitou a referência.
+
+### PITR e as variáveis que a Railway grava no banco
+
+Ligar o PITR no painel grava no serviço `Postgres` as variáveis do bucket (`WAL_ARCHIVE_BUCKET`, `WAL_ARCHIVE_ENDPOINT`, `WAL_ARCHIVE_REGION`, `WAL_ARCHIVE_PATH`, `WAL_ARCHIVE_KEY`, `WAL_ARCHIVE_SECRET` e afins); a restauração usa `WAL_RECOVER_FROM_*` e `POSTGRES_RECOVERY_TARGET_*`. Os nomes vêm dos scripts da imagem (repositório `railwayapp-templates/postgres-ssl`); a lista exata é conferida no ensaio da homologação (ADR-0011 §13, item 3).
+
+O Terraform não apaga nem reescreve essas variáveis, conferido no código da tag `v0.6.3` do provider (`internal/provider/resource_variable_collection.go`):
+
+- a leitura guarda só os nomes que já estão no estado, então variável criada fora não aparece no `plan`;
+- a atualização grava só os nomes da configuração (sem o `replace`, que apagaria as demais) e apaga só os nomes que saíram da configuração;
+- destruir a coleção apaga só os nomes dela.
+
+A garantia depende de o Terraform nunca declarar um desses nomes: `tests/postgres.tftest.hcl` falha se a coleção do banco tiver qualquer nome além dos nove `POSTGRES_*` e `PG*`. Atualizar o provider (L7) exige conferir de novo esse comportamento.
+
+Nenhuma credencial do bucket do PITR passa pelo Terraform: ela nasce e fica na Railway, fora do estado e do `plan`. Se um dia passar, entra como variável `sensitive`, na lista de [Estado](#estado) e na rotação do runbook (8.7 e 8.10).
 
 ## Saídas
 
@@ -323,7 +338,7 @@ Provider `terraform-community-providers/railway` 0.6.3, conferido no código da 
 
 | # | Limitação | Contorno |
 |---|---|---|
-| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço de imagem `postgres:17.<minor>:…` com volume, declarado aqui |
+| L1 | Não cria PostgreSQL gerenciado nem por template | Serviço com a imagem `postgres-ssl:17@sha256:…` da Railway e volume, declarado aqui |
 | L2 | Não tem atributo de auto-deploy; conectar o repositório cria o gatilho da branch | Watch pattern que nunca casa (seção acima). Plano B: botão **Disable** de auto-deploy no painel |
 | L3 | `railway_service` não tem `environment_id`: configuração e volume são lidos e gravados só no ambiente padrão do projeto | Um projeto por ambiente, com o ambiente padrão renomeado. `railway_environment` não é usado |
 | L4 | Criar ou mudar `railway_variable_collection`, ou mudar o `railway_service`, **reimplanta** o serviço | Todo `apply` com mudança é um deploy; rode em horário combinado |
