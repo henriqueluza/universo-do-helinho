@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Helinho.Application.Abstractions;
 using Helinho.Application.LiveEvents;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
@@ -160,7 +161,7 @@ public class PainelEventosTests(PostgresFixture postgres)
         var clock = scope.ServiceProvider.GetRequiredService<IClock>();
 
         var error = await Assert.ThrowsAsync<DomainException>(() => CreateLiveEvent.HandleAsync(
-            db, clock, "Tipo 99", "", (QuizType)99, clock.UtcNow.AddDays(1), Ct));
+            db, clock, scope.ServiceProvider.GetRequiredService<PushTriggers>(), "Tipo 99", "", (QuizType)99, clock.UtcNow.AddDays(1), Ct));
 
         Assert.Equal("Escolha um tipo de quiz.", error.Message);
         Assert.False(await db.LiveEvents.AnyAsync(Ct));
