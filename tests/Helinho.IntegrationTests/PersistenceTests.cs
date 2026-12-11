@@ -46,12 +46,14 @@ public class PersistenceTests(PostgresFixture postgres)
         // AddUniqueEmailIndex (Issue #274, ADR-0007 §4): e-mail único nas contas;
         // AddStudentGuardianApprovalRecord (Issues #374 e #425, ADR-0007): quem e quando aprovou o responsável;
         // StudentCpfRgNullable (Issue #437, ADR-0009 §1): CPF e RG anuláveis, etapa expandir;
-        // DropStudentCpfRg (Issue #439, ADR-0009 §1): CPF e RG apagados, etapa contrair.
+        // DropStudentCpfRg (Issue #439, ADR-0009 §1): CPF e RG apagados, etapa contrair;
+        // AddPushNotifications (Issue #451, ADR-0010 §12): a migração única do push.
         Assert.Equal(
             ["20261110034535_InitialCreate", "20261119015853_AddDataProtectionKeys", "20261122233915_AddQueueJobs",
                 "20261123003244_AddStudentGuardianEmail", "20261123011145_AddAiQuestionDrafts", "20261201214153_ContratoV301126",
                 "20261201230000_AddDailyQuestKind", "20261202015830_AddUniqueEmailIndex", "20261202035600_AddStudentGuardianApprovalRecord",
-                "20261208031221_StudentCpfRgNullable", "20261211084112_DropStudentCpfRg"],
+                "20261208031221_StudentCpfRgNullable", "20261211084112_DropStudentCpfRg",
+                "20261211182448_AddPushNotifications"],
             db.Database.GetMigrations());
         // Contrair: as colunas não existem mais no banco.
         Assert.Empty(await CpfRgColumnsAsync(db, TestContext.Current.CancellationToken));
