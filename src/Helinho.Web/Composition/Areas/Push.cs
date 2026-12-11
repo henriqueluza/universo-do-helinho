@@ -40,6 +40,9 @@ public static class PushArea
                 : provider.GetRequiredService<FakePushSender>());
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
+
+        // Relógio dos gatilhos 2 e 3 (§8.3): o trabalhador da fila roda uma volta por minuto, só com o push ligado.
+        services.AddScoped<PushClock>();
         return services;
     }
 

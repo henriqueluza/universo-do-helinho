@@ -1,5 +1,7 @@
 using Helinho.Application.Abstractions;
 using Helinho.Application.Ai;
+using Helinho.Application.Push;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.Web.Composition;
@@ -43,7 +45,8 @@ public static class FilaArea
 }
 
 /// <summary>
-/// Trabalhador da fila (§6.4): um laço por raia (registro de tratador) e um de limpeza diária, no mesmo serviço.
+/// Trabalhador da fila (§6.4): um laço por raia (registro de tratador), um de limpeza diária e o relógio do push
+/// (ADR-0010 §8.3), no mesmo serviço.
 /// Os comandos <c>migrate</c> e <c>seed</c> saem antes de <c>app.RunAsync()</c>, então ele não sobe neles.
 /// </summary>
 public sealed partial class JobWorker(
@@ -55,12 +58,16 @@ public sealed partial class JobWorker(
     private static readonly TimeSpan PurgeRetryInterval = TimeSpan.FromMinutes(5); // depois de erro; PurgeInterval só vale depois de sucesso
     private readonly CancellationTokenSource _abort = new();
     private IReadOnlyList<JobLane> _lanes = [];
+    private bool _pushClock;
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         await using (var scope = scopes.CreateAsyncScope())
         {
             _lanes = JobLane.From(scope.ServiceProvider.GetServices<IJobHandler>()); // política inválida: a aplicação não sobe
+            // ADR-0010 §8.5: com o push desligado o relógio não roda. Sem a área Push (testes só com a fila), também não.
+            _pushClock = scope.ServiceProvider.GetService<IPushAvailability>() is { IsEnabled: true }
+                && scope.ServiceProvider.GetService<PushClock>() is not null;
         }
 
         await base.StartAsync(cancellationToken);
@@ -118,8 +125,31 @@ public sealed partial class JobWorker(
                 : batch.Captured >= lane.Policy.BatchSize ? TimeSpan.Zero : settings.PollInterval; // lote cheio: sem espera
         }
 
+        async Task TickAsync()
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<PushClock>().TickAsync(stoppingToken);
+        }
+
+        async Task<TimeSpan> ClockAsync()
+        {
+            try
+            {
+                await TickAsync();
+            }
+            catch (DbUpdateException) when (!stoppingToken.IsCancellationRequested)
+            {
+                // ADR-0010 §8.3: outra réplica gravou a mesma chave antes. No contexto novo ela já existe e é pulada, sem
+                // erro nem log; qualquer outra falha se repete e vai para o log do laço.
+                await TickAsync();
+            }
+
+            return PushClock.Interval;
+        }
+
         var lanes = _lanes.Select(lane => LoopAsync(string.Join(",", lane.Types), settings.PollInterval, () => PassAsync(lane), stoppingToken));
-        return Task.WhenAll([LoopAsync("limpeza", PurgeRetryInterval, PurgeAsync, stoppingToken), .. lanes]);
+        Task[] clock = _pushClock ? [LoopAsync("push.relogio", PushClock.Interval, ClockAsync, stoppingToken)] : [];
+        return Task.WhenAll([LoopAsync("limpeza", PurgeRetryInterval, PurgeAsync, stoppingToken), .. clock, .. lanes]);
     }
 
     /// <summary>Cada volta devolve quanto esperar. Uma exceção não derruba o host nem os outros laços: só o tipo dela vai para o log.</summary>
