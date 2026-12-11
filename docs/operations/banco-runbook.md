@@ -1,7 +1,7 @@
 # Runbook — PITR e cópia externa do banco
 
 **Para quem:** Henrique, sozinho, no painel da Railway e na própria máquina (macOS). **Escrito em:** 11/12/2026 (Issue #472).
-**Base:** ADR-0011 (`docs/architecture/ADR-0011-producao.md`, aceito em 11/12/2026) §5.2, §5.3, §10 e §12 item 2; a #471 (imagem `postgres-ssl:17` e variáveis do PITR fora do Terraform); [`railway-runbook.md`](railway-runbook.md) 8.3 a 8.5; [`producao-deploy.md`](producao-deploy.md).
+**Base:** ADR-0011 (`docs/architecture/ADR-0011-producao.md`, proposto: aguarda aceite do Henrique) §5.2, §5.3, §10 e §12 item 2; a #471 (imagem `postgres-ssl:17` e variáveis do PITR fora do Terraform); [`railway-runbook.md`](railway-runbook.md) 8.3 a 8.5; [`producao-deploy.md`](producao-deploy.md).
 
 > **Nada deste runbook foi executado.** Nenhum agente ligou o PITR, restaurou banco, abriu túnel, criou conta ou disco. Os passos de painel foram conferidos na documentação da Railway em 11/12/2026 ([Fontes](#fontes); as marcas `[B1]`, `[B2]`… apontam para ela), não na tela. **✔ Confira:** é o resultado esperado; **Confira:** (sem o ✔) marca o que ninguém verificou ainda, listado em [Não confirmado](#não-confirmado). Se a tela não bater com o texto, vale a tela, e o runbook é corrigido.
 
@@ -310,7 +310,7 @@ umask 077
 ```
 
 ```sh
-setopt pipefail
+setopt pipefail   # opção do zsh; no bash seria set -o pipefail
 ```
 
 ```sh

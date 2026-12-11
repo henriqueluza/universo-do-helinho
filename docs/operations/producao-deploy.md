@@ -17,7 +17,7 @@ Decisão de 01/12/2026, delegada pelo Henrique (ADR-0007), sobre a Issue #41:
 
 Pré-requisitos, todos em Issues próprias:
 
-- [x] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele. [ADR-0011](../architecture/ADR-0011-producao.md) (#464), aceito em 11/12/2026.
+- [ ] **ADR de produção**: plano do banco (alta disponibilidade e PITR), região e custos. O ADR-0002 §6 deixa essa escolha para ele. [ADR-0011](../architecture/ADR-0011-producao.md) (#464), proposto: aguarda aceite do Henrique.
 - [ ] Imagem `postgres-ssl:17` da Railway aplicada na homologação (#471) e **PITR ligado e ensaiado na homologação**: restaurar, trocar a referência do web, refazer uma exclusão e consolidar ([`banco-runbook.md`](banco-runbook.md#12-ensaio-na-homologação), 1.2), com a data anotada aqui.
 - [ ] Disco das cópias externas preparado e primeira cópia de produção **restaurada no ensaio** ([`banco-runbook.md`](banco-runbook.md#26-ensaio-de-restauração), 2.2 a 2.6), antes do primeiro dado real, com a data anotada aqui.
 - [ ] `auto_deploy` por ambiente, com produção desligada (#326).
