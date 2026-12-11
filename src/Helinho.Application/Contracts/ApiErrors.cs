@@ -16,6 +16,7 @@ public static class ApiErrors
     public const string QuestionNotCurrent = "question_not_current";
     public const string InvalidInventory = "invalid_inventory";
     public const string InvalidPushToken = "invalid_push_token";
+    public const string ServiceUnavailable = "service_unavailable";
 
     public static ErrorResponse CreateInvalidCredentials() => new(InvalidCredentials, "Credencial inválida.");
 
@@ -40,4 +41,7 @@ public static class ApiErrors
 
     public static ErrorResponse CreateInvalidPushToken() => new(
         InvalidPushToken, "token obrigatório (até 512 caracteres) e platform android ou ios.");
+
+    public static ErrorResponse CreateServiceUnavailable() =>
+        new(ServiceUnavailable, "Servidor ocupado. Tente de novo em alguns segundos.");
 }
