@@ -2,19 +2,16 @@ using System.Text.Json;
 using Helinho.Application.Abstractions;
 using Helinho.Application.LiveEvents;
 using Helinho.Application.Push;
-using Helinho.Application.Quizzes;
 using Helinho.Domain;
-using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
-using Helinho.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Helinho.IntegrationTests;
 
 /// <summary>
-/// Issue #456: gatilhos 1 (evento novo) e 4 (conquista) do ADR-0010 §5, enfileirados na gravação da regra de negócio.
-/// Sem host web, com banco próprio por teste. Horários de Brasília, UTC−3.
+/// Issue #456: gatilhos do ADR-0010 §5 enfileirados na gravação da regra de negócio. Sem host web, com banco próprio por
+/// teste. Horários de Brasília, UTC−3.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class PushTriggersTests(PostgresFixture postgres)
@@ -35,10 +32,6 @@ public class PushTriggersTests(PostgresFixture postgres)
 
     private static Task<Guid> CreateEventAsync(AppDbContext db, DateTimeOffset now, bool enabled = true, string title = "Festival Sintético") =>
         CreateLiveEvent.HandleAsync(db, new FixedClock(now), Triggers(db, now, enabled), title, "", QuizType.Cultural, now.AddDays(3), Ct);
-
-    /// <summary>Primeira resposta em cultural: desbloqueia <c>visitou-o-atelie</c>.</summary>
-    private static Task UnlockAsync(AppDbContext db, Guid student, DateTimeOffset now, bool enabled = true) =>
-        BadgeRules.UnlockAsync(db, Triggers(db, now, enabled), new BadgeContext(student, QuizType.Cultural, true, false, false, 10, now), Ct);
 
     private async Task<List<QueueJob>> JobsAsync()
     {
@@ -75,53 +68,22 @@ public class PushTriggersTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Conquista_grava_um_push_fanout_com_a_chave_do_aluno_e_o_mesmo_desbloqueio_nao_gera_dois()
+    public async Task Com_push_desligado_o_evento_e_gravado_sem_trabalho()
     {
-        var student = await SeedAsync();
-
-        for (var i = 0; i < 2; i++) // a segunda resposta encontra a conquista já gravada
-        {
-            await using var db = NewContext();
-            await UnlockAsync(db, student, At(10 + i));
-            await db.SaveChangesAsync(Ct);
-        }
-
-        var job = Assert.Single(await JobsAsync());
-        Assert.Equal(
-            (PushRules.FanoutJobType, (Guid?)student, $"push.fanout:badge:{BadgeCatalog.VisitouOAtelie}:{student}", At(19)),
-            (job.Type, job.SubjectId, job.IdempotencyKey, job.ExpiresAt));
-        Assert.Equal(BadgeCatalog.VisitouOAtelie, JsonDocument.Parse(job.Payload).RootElement.GetProperty("ref").GetString());
-    }
-
-    [Theory]
-    [InlineData(false, 10, false)] // Push__Provider=Off: nenhum dos dois
-    [InlineData(true, 19, true)] // fora da janela: o evento espera as 9h no tratador; a conquista seria descartada
-    public async Task Sem_push_ligado_ou_fora_da_janela_a_regra_de_negocio_grava_sem_trabalho(bool enabled, int hour, bool eventQueued)
-    {
-        var student = await SeedAsync();
+        await SeedAsync();
         await using var db = NewContext();
 
-        await UnlockAsync(db, student, At(hour), enabled);
-        var id = await CreateEventAsync(db, At(hour), enabled); // grava a conquista junto
+        await CreateEventAsync(db, At(10), enabled: false);
 
-        Assert.Equal(eventQueued ? [$"push.fanout:event-new:{id}"] : [], (await JobsAsync()).Select(j => j.IdempotencyKey));
+        Assert.Empty(await JobsAsync());
         await using var check = NewContext();
-        Assert.Equal((1, 1), (await check.LiveEvents.CountAsync(Ct), await check.StudentBadges.CountAsync(Ct)));
+        Assert.Equal(1, await check.LiveEvents.CountAsync(Ct));
     }
 
-    private async Task<Guid> SeedAsync()
+    private async Task SeedAsync()
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(Ct);
-        await BadgeCatalogSeeder.EnsureAsync(db, Ct);
-        var unit = new Unit("Unidade Sintética");
-        var user = new AppUser { UserName = $"aluno-{Guid.NewGuid():N}", UnitId = unit.Id };
-        db.AddRange(unit, user);
-        var student = new Student(user.Id, unit.Id, "P-0456", "Aluno Fictício", "Rua Sintética, 1",
-            new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 12, 1));
-        db.Add(student);
-        await db.SaveChangesAsync(Ct);
-        return student.Id;
     }
 
     private sealed record Availability(bool IsEnabled) : IPushAvailability;

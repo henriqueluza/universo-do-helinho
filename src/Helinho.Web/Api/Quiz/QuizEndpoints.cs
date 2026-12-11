@@ -1,6 +1,5 @@
 using Helinho.Application.Abstractions;
 using Helinho.Application.Contracts;
-using Helinho.Application.Push;
 using Helinho.Application.Quizzes;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,9 +34,9 @@ public static class QuizEndpoints
                 "/quiz/{question_id}/answer",
                 async (
                     [FromRoute(Name = "question_id")] string questionId, AnswerRequest? request, IAppDbContext db,
-                    ICurrentStudent current, IClock clock, PushTriggers push, CancellationToken ct) =>
+                    ICurrentStudent current, IClock clock, CancellationToken ct) =>
                 {
-                    var result = await AnswerQuiz.HandleAsync(db, current, clock, push, questionId, request?.OptionId, ct);
+                    var result = await AnswerQuiz.HandleAsync(db, current, clock, questionId, request?.OptionId, ct);
                     return result.Status switch
                     {
                         AnswerStatus.Ok => Results.Ok(result.Answer),

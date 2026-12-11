@@ -41,7 +41,7 @@ public static class PushArea
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
 
-        // Gatilhos 1 e 4 (ADR-0010 §5): evento novo e conquista enfileiram na gravação da regra de negócio.
+        // Gatilhos que enfileiram na gravação da regra de negócio (ADR-0010 §5).
         services.AddScoped<PushTriggers>();
         return services;
     }
