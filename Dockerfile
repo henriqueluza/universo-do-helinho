@@ -17,7 +17,7 @@ COPY src/ src/
 RUN dotnet publish src/Helinho.Web/Helinho.Web.csproj -c Release -o /out --no-restore -p:UseAppHost=false
 
 # --- Runtime: só o ASP.NET Core 10 e a saída do publish (sem SDK, sem código-fonte) ---
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS final
 
 # tini como PID 1: no .NET 9+, o dotnet como PID 1 não encerra depois de uma exceção não tratada
 # (dotnet/runtime#118049) e fica preso a 100% de CPU em vez de sair com código de erro.
