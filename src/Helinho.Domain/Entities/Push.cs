@@ -78,4 +78,16 @@ public class PushNotice
         SentAt ??= now.ToUniversalTime();
         RecipientCount = (RecipientCount ?? 0) + count;
     }
+
+    /// <summary>Cancelado antes de sair (§7). Só vale enquanto a distribuição não começou; quem chama garante isso com a fila.</summary>
+    public void Cancel(DateTimeOffset now, Guid by)
+    {
+        if (SentAt is not null || CancelledAt is not null)
+        {
+            throw new DomainException("O recado já saiu ou já foi cancelado.");
+        }
+
+        CancelledAt = now.ToUniversalTime();
+        CancelledBy = Guard.Required(by, "Autor do cancelamento");
+    }
 }
