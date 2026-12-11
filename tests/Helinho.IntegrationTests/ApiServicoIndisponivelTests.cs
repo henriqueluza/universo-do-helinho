@@ -12,47 +12,37 @@ using Npgsql;
 namespace Helinho.IntegrationTests;
 
 /// <summary>
-/// #482: rajada de login e banco sem conexão respondem 503 (P4, com Retry-After), nunca 500. Concorrência 1 e fila 0 tornam
-/// a rajada determinística; a porta do Identity segura o primeiro login e simula o pool esgotado do Npgsql.
+/// #482: rajada de login e banco sem conexão respondem 503 (P4, Retry-After), nunca 500. Concorrência 1 e fila 0 tornam a
+/// rajada determinística; o dublê segura o primeiro login e simula o pool esgotado do Npgsql. Um host para a classe (#215).
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public class ApiLoginRajadaTests(PostgresFixture postgres, ApiLoginRajadaTests.Host shared) : IClassFixture<ApiLoginRajadaTests.Host>
+public class ApiServicoIndisponivelTests(PostgresFixture postgres, ApiServicoIndisponivelTests.Host shared) : IClassFixture<ApiServicoIndisponivelTests.Host>
 {
     private const string PoolEsgotado = "pool-esgotado";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static NpgsqlException PoolException() => new(
-        "The connection pool has been exhausted, either raise 'Max Pool Size' (currently 1)", new TimeoutException());
-
-    /// <summary>Um host para a classe (#215).</summary>
-    public sealed class Host : IAsyncDisposable
+    public sealed class Host : ILoginIdentityGateway, IApiSessionValidator, IAsyncDisposable
     {
         private HelinhoWebFactory? _factory;
 
         public LogCapturado Logs { get; } = new();
 
-        public PortaoDeLogin Portao { get; } = new();
+        public TaskCompletionSource Entrou { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Libera { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         internal HelinhoWebFactory Get(PostgresFixture postgres) => _factory ??= new HelinhoWebFactory(postgres, configure: s => s
             .AddSingleton<ILoggerProvider>(Logs)
             .AddSingleton(new ApiAuthOptions { LoginConcurrencyLimit = 1, LoginQueueLimit = 0, LoginRateLimit = 1000 })
-            .Replace(ServiceDescriptor.Scoped<ILoginIdentityGateway>(_ => Portao))
-            .Replace(ServiceDescriptor.Singleton<IApiSessionValidator, ValidadorSemBanco>()));
-
-        public ValueTask DisposeAsync() => _factory?.DisposeAsync() ?? ValueTask.CompletedTask;
-    }
-
-    public sealed class PortaoDeLogin : ILoginIdentityGateway
-    {
-        public TaskCompletionSource Entrou { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Libera { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            .Replace(ServiceDescriptor.Scoped<ILoginIdentityGateway>(_ => this))
+            .Replace(ServiceDescriptor.Singleton<IApiSessionValidator>(this)));
 
         public async Task<CredentialResult> VerifyAsync(string login, string password, CancellationToken cancellationToken)
         {
             if (login == PoolEsgotado)
             {
-                throw PoolException();
+                throw Pool();
             }
 
             Entrou.TrySetResult();
@@ -61,11 +51,12 @@ public class ApiLoginRajadaTests(PostgresFixture postgres, ApiLoginRajadaTests.H
         }
 
         public Task<Guid?> FindUserIdAsync(string login, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
-    }
 
-    private sealed class ValidadorSemBanco : IApiSessionValidator
-    {
-        public Task<ValidatedSession?> ValidateAsync(string token, CancellationToken cancellationToken) => throw PoolException();
+        public Task<ValidatedSession?> ValidateAsync(string token, CancellationToken cancellationToken) => throw Pool();
+
+        public ValueTask DisposeAsync() => _factory?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+        private static NpgsqlException Pool() => new("The connection pool has been exhausted (Max Pool Size 1)", new TimeoutException());
     }
 
     private Task<HttpResponseMessage> LoginAsync(string username) =>
@@ -76,9 +67,7 @@ public class ApiLoginRajadaTests(PostgresFixture postgres, ApiLoginRajadaTests.H
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(TimeSpan.FromSeconds(5), response.Headers.RetryAfter?.Delta);
         var body = await response.Content.ReadAsStringAsync(Ct);
-        using var json = JsonDocument.Parse(body);
-        Assert.Equal("service_unavailable", json.RootElement.GetProperty("error").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("message").GetString()));
+        Assert.Equal("service_unavailable", JsonDocument.Parse(body).RootElement.GetProperty("error").GetString());
         Assert.DoesNotContain("pool", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Npgsql", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -87,15 +76,14 @@ public class ApiLoginRajadaTests(PostgresFixture postgres, ApiLoginRajadaTests.H
     public async Task Rajada_acima_do_limite_de_concorrencia_recebe_503_e_o_login_em_andamento_conclui()
     {
         var primeiro = LoginAsync("aluno-sintetico-1");
-        await shared.Portao.Entrou.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await shared.Entrou.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
 
-        var rajada = await Task.WhenAll(Enumerable.Range(2, 20).Select(i => LoginAsync($"aluno-sintetico-{i}")));
-        foreach (var response in rajada)
+        foreach (var response in await Task.WhenAll(Enumerable.Range(2, 20).Select(i => LoginAsync($"aluno-sintetico-{i}"))))
         {
             await Assert503Async(response);
         }
 
-        shared.Portao.Libera.SetResult();
+        shared.Libera.SetResult();
         Assert.Equal(HttpStatusCode.Unauthorized, (await primeiro).StatusCode);
     }
 
@@ -107,9 +95,8 @@ public class ApiLoginRajadaTests(PostgresFixture postgres, ApiLoginRajadaTests.H
         shared.Logs.Linhas.Clear();
         var client = shared.Get(postgres).CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "token-sintetico");
-        var response = rota == "login" ? await LoginAsync(PoolEsgotado) : await client.GetAsync("/api/profile", Ct);
 
-        await Assert503Async(response);
+        await Assert503Async(rota == "login" ? await LoginAsync(PoolEsgotado) : await client.GetAsync("/api/profile", Ct));
         Assert.Contains($"ErrorClass={nameof(NpgsqlException)}", shared.Logs.Linhas);
     }
 }

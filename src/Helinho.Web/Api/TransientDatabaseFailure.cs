@@ -22,19 +22,9 @@ public sealed partial class TransientDatabaseFailure(RequestDelegate next, ILogg
         }
     }
 
+    private static bool IsTransient(Exception? ex) =>
+        ex is DbException { IsTransient: true } || (ex?.InnerException is { } inner && IsTransient(inner));
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Banco indisponível ({ErrorClass}) em {Endpoint}: respondido 503.")]
     private static partial void LogBancoIndisponivel(ILogger logger, Exception exception, string errorClass, string? endpoint);
-
-    private static bool IsTransient(Exception? ex)
-    {
-        for (; ex is not null; ex = ex.InnerException)
-        {
-            if (ex is DbException { IsTransient: true })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }
