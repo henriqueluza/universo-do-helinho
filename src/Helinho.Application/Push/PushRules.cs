@@ -44,8 +44,9 @@ public static class PushRules
 
     public static DateOnly LocalDay(DateTimeOffset instant) => DateOnly.FromDateTime(instant.ToOffset(BrasiliaOffset).DateTime);
 
-    /// <summary>O instante de Brasília <paramref name="time"/> do dia <paramref name="day"/>.</summary>
-    public static DateTimeOffset At(DateOnly day, TimeSpan time) => new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), BrasiliaOffset).Add(time);
+    /// <summary>O instante <paramref name="time"/> de Brasília do dia <paramref name="day"/>, em UTC (o Npgsql só grava UTC).</summary>
+    public static DateTimeOffset At(DateOnly day, TimeSpan time) =>
+        new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), BrasiliaOffset).Add(time).ToUniversalTime();
 
     public static bool IsInWindow(DateTimeOffset instant) =>
         instant.ToOffset(BrasiliaOffset).TimeOfDay is var time && time >= WindowStart && time < WindowEnd;

@@ -22,7 +22,7 @@ public class PushRulesTests
     public void Janela_vai_das_9h_inclusive_as_19h_exclusive(int hour, int minute, bool inside)
     {
         Assert.Equal(inside, PushRules.IsInWindow(Brasilia(hour, minute)));
-        Assert.Equal(new DateTimeOffset(2026, 12, 11, hour + 3, minute, 0, TimeSpan.Zero), Brasilia(hour, minute)); // UTC−3 fixo
+        Assert.Equal((new DateTimeOffset(2026, 12, 11, hour + 3, minute, 0, TimeSpan.Zero), TimeSpan.Zero), (Brasilia(hour, minute), Brasilia(hour, minute).Offset)); // UTC−3 fixo, devolvido em UTC
     }
 
     [Fact]
