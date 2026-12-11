@@ -57,6 +57,9 @@ resource "railway_service" "postgres" {
   }
 }
 
+# Só as variáveis listadas aqui são do Terraform. As que o PITR grava no serviço (WAL_ARCHIVE_*, e WAL_RECOVER_FROM_* e
+# POSTGRES_RECOVERY_TARGET_* na restauração) ficam fora: no provider 0.6.3 a coleção lê, atualiza e apaga só os nomes
+# do próprio estado e nunca pede a substituição de todas (ADR-0011 §5.2; teste em tests/postgres.tftest.hcl).
 resource "railway_variable_collection" "postgres" {
   environment_id = railway_project.this.default_environment.id
   service_id     = railway_service.postgres.id
