@@ -23,6 +23,7 @@ public partial class PoolDefaultsTests
         Assert.Equal(("banco.exemplo.test", "helinho", 5, 30), (result.Host, result.Database, result.Timeout, result.CommandTimeout));
     }
 
+    /// <summary>Só a aritmética do ADR-0011 §6 com constantes locais: o <c>max_connections</c> real se confere com <c>SHOW max_connections</c>.</summary>
     [Fact]
     public void Duas_replicas_cheias_deixam_folga_no_max_connections_padrao_do_PostgreSQL()
     {
@@ -53,6 +54,7 @@ public partial class PoolDefaultsTests
     /// <summary>
     /// Sem o reset, estado de sessão vaza para a próxima requisição que pegar a mesma conexão. Este teste barra o código
     /// que o cria; quem precisar dele troca para a versão de transação (<c>SET LOCAL</c>, <c>pg_advisory_xact_lock</c>).
+    /// Barreira auxiliar, não prova: pega os casos comuns por texto e não analisa SQL montado em tempo de execução.
     /// </summary>
     [Fact]
     public void Nenhum_codigo_cria_estado_de_sessao_na_conexao()
@@ -67,7 +69,7 @@ public partial class PoolDefaultsTests
         Assert.Empty(achados);
     }
 
-    [GeneratedRegex(@"pg_(try_)?advisory_lock(_shared)?\s*\(|\bLISTEN\s|CREATE\s+(TEMP|TEMPORARY)\s|set_config\s*\(|\bSET\s+SESSION\b|\bSET\s+(search_path|role|statement_timeout|lock_timeout|TIME\s+ZONE)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"pg_(try_)?advisory_lock(_shared)?\s*\(|\bLISTEN\s|CREATE\s+(TEMP|TEMPORARY)\s|\bPREPARE\s+\w+\s+AS\b|\bWITH\s+HOLD\b|set_config\s*\(|\bSET\s+SESSION\b|\bSET\s+(search_path|role|statement_timeout|lock_timeout|TIME\s+ZONE)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SessionState();
 
     private static string RepoRoot()

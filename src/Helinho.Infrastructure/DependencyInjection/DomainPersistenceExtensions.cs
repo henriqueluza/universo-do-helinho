@@ -15,6 +15,8 @@ public static class DomainPersistenceExtensions
     public const string DataProtectionApplicationName = "universo-do-helinho";
 
     private const string GssEncryptionModeKeyword = "GSS Encryption Mode";
+    private const string MaxPoolSizeKeyword = "Maximum Pool Size";
+    private const string NoResetOnCloseKeyword = "No Reset On Close";
 
     /// <summary>
     /// Conexões por réplica do web (Issue #483). O padrão do Npgsql (100) ocupa o <c>max_connections</c> inteiro do
@@ -60,12 +62,12 @@ public static class DomainPersistenceExtensions
         }
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
-        if (!Declares(builder, "Maximum Pool Size"))
+        if (!Declares(builder, MaxPoolSizeKeyword))
         {
             builder.MaxPoolSize = MaxPoolSizePerReplica;
         }
 
-        if (!Declares(builder, "No Reset On Close"))
+        if (!Declares(builder, NoResetOnCloseKeyword))
         {
             builder.NoResetOnClose = true;
         }
