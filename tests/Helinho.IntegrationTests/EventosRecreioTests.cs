@@ -70,7 +70,7 @@ public class EventosRecreioTests(PostgresFixture postgres, EventosRecreioTests.S
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await db.LiveEvents.ExecuteDeleteAsync(Ct);
-            db.LiveEvents.Add(new LiveEvent("Festival Recreio", "", QuizType.Ambiental, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero)));
+            db.LiveEvents.Add(new LiveEvent("Festival Recreio", "", QuizType.Ambiental, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero), DateTimeOffset.UtcNow));
             await db.SaveChangesAsync(Ct);
         }
 

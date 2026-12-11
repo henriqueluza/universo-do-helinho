@@ -358,6 +358,9 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -379,6 +382,84 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LiveEvents");
+                });
+
+            modelBuilder.Entity("Helinho.Domain.Entities.PushNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RecipientCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("SendAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnitId");
+
+                    b.ToTable("PushNotices");
+                });
+
+            modelBuilder.Entity("Helinho.Domain.Entities.PushNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("LocalDay")
+                        .HasColumnType("date");
+
+                    b.Property<string>("RefKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "LocalDay")
+                        .IsUnique()
+                        .HasFilter("\"Trigger\" <> 'notice'");
+
+                    b.HasIndex("StudentId", "Trigger", "RefKey")
+                        .IsUnique();
+
+                    b.ToTable("PushNotifications");
                 });
 
             modelBuilder.Entity("Helinho.Domain.Entities.PushToken", b =>
@@ -1036,6 +1117,23 @@ namespace Helinho.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Helinho.Domain.Entities.InventoryItem", b =>
+                {
+                    b.HasOne("Helinho.Domain.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Helinho.Domain.Entities.PushNotice", b =>
+                {
+                    b.HasOne("Helinho.Domain.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Helinho.Domain.Entities.PushNotification", b =>
                 {
                     b.HasOne("Helinho.Domain.Entities.Student", null)
                         .WithMany()

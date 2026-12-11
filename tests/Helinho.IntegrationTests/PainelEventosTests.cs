@@ -68,8 +68,8 @@ public class PainelEventosTests(PostgresFixture postgres)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.LiveEvents.Add(new LiveEvent("Festival Ativo", "", QuizType.Esportivo, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero)));
-            db.LiveEvents.Add(new LiveEvent("Festival Antigo", "", QuizType.Cultural, new DateTimeOffset(2020, 1, 10, 2, 30, 0, TimeSpan.Zero)));
+            db.LiveEvents.Add(new LiveEvent("Festival Ativo", "", QuizType.Esportivo, new DateTimeOffset(2090, 6, 15, 13, 0, 0, TimeSpan.Zero), DateTimeOffset.UtcNow));
+            db.LiveEvents.Add(new LiveEvent("Festival Antigo", "", QuizType.Cultural, new DateTimeOffset(2020, 1, 10, 2, 30, 0, TimeSpan.Zero), new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero)));
             await db.SaveChangesAsync(Ct);
         }
 

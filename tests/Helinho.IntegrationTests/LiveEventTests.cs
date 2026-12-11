@@ -23,7 +23,7 @@ public class LiveEventTests(PostgresFixture postgres)
         await using var factory = new HelinhoWebFactory(postgres);
         var web = factory.WithTestSessions();
         var endsAt = DateTimeOffset.UtcNow.AddHours(2);
-        var id = await ResetAndSeedAsync(web, new LiveEvent("Festival do Conhecimento", "XP em dobro com o Byte", QuizType.Conhecimento, endsAt));
+        var id = await ResetAndSeedAsync(web, new LiveEvent("Festival do Conhecimento", "XP em dobro com o Byte", QuizType.Conhecimento, endsAt, DateTimeOffset.UtcNow));
         using var client = web.CreateStudentClient(Guid.NewGuid());
 
         var response = await client.GetAsync("/api/live-event", Ct);
@@ -50,7 +50,7 @@ public class LiveEventTests(PostgresFixture postgres)
     {
         await using var factory = new HelinhoWebFactory(postgres);
         var web = factory.WithTestSessions();
-        await ResetAndSeedAsync(web, new LiveEvent("Antigo", "", QuizType.Cultural, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        await ResetAndSeedAsync(web, new LiveEvent("Antigo", "", QuizType.Cultural, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(-1)));
         using var client = web.CreateStudentClient(Guid.NewGuid());
 
         var response = await client.GetAsync("/api/live-event", Ct);
@@ -74,10 +74,10 @@ public class LiveEventTests(PostgresFixture postgres)
         await using var factory = new HelinhoWebFactory(postgres);
         var web = factory.WithTestSessions();
         var now = DateTimeOffset.UtcNow;
-        var soon = new LiveEvent("Termina antes", "", QuizType.Esportivo, now.AddHours(1));
+        var soon = new LiveEvent("Termina antes", "", QuizType.Esportivo, now.AddHours(1), now);
         await ResetAndSeedAsync(
-            web, new LiveEvent("Termina depois", "", QuizType.Ambiental, now.AddHours(5)), soon,
-            new LiveEvent("Expirado", "", QuizType.Cultural, now.AddHours(-1)));
+            web, new LiveEvent("Termina depois", "", QuizType.Ambiental, now.AddHours(5), now), soon,
+            new LiveEvent("Expirado", "", QuizType.Cultural, now.AddHours(-1), now.AddDays(-1)));
         using var client = web.CreateStudentClient(Guid.NewGuid());
 
         var body = await client.GetFromJsonAsync<JsonElement>("/api/live-event", Ct);
