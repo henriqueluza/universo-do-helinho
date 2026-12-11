@@ -181,6 +181,8 @@ O ADR-0002 §6 cita o upgrade assistido do template como vantagem dele. A docume
 | Custo | base | cerca de US$ 7 a mais por mês (memória e CPU da segunda instância; a Railway não explica a cobrança de réplicas, ver 13) |
 | Efeitos no código | nenhum | os limitadores de taxa em memória (login, `Api__Auth__LoginRateLimit`, em `Composition/Areas/Identidade.cs`; troca de senha, em `RedefinicaoDeSenha.cs`; webhook da Brevo) são por instância: o limite efetivo dobra (o bloqueio por tentativas do Identity, no banco, continua valendo); balanceamento aleatório, sem sticky session [R8] |
 
+**Pool de conexões (Issue #483, teste de carga #473, achados 3 e 4).** Cada réplica abre no máximo 40 conexões (`Maximum Pool Size`, padrão da aplicação em `DomainPersistenceExtensions.WithPoolDefaults`; o padrão do Npgsql, 100, ocupava o `max_connections` inteiro do PostgreSQL, também 100). Conta: 2 réplicas × 40 = 80 ≤ 100 − 20 de reserva para o `psql` e o `pg_dump` do runbook e o painel da Railway, que entram com o mesmo usuário `helinho` (superusuário, criado pela imagem por `POSTGRES_USER`) e por isso não contam com a reserva do servidor (`superuser_reserved_connections`). Com 1 réplica, o deploy sem queda soma a instância velha e a nova: 80, dentro da mesma conta. Com 2 réplicas, um deploy pode somar até 4 instâncias; as novas só abrem conexão sob demanda e a velha devolve as ociosas em 300 s (`Connection Idle Lifetime`), mas a Issue que passar para 2 réplicas confere `pg_stat_activity` no primeiro deploy. Mudar o tamanho: `Maximum Pool Size=<n>` em `ConnectionStrings__Default` prevalece sobre o padrão, e a conta acima tem de continuar fechando. A aplicação também liga `No Reset On Close` (sem o `DISCARD ALL` a cada devolução de conexão, cerca de 9 por requisição no teste): nenhum código deixa estado de sessão na conexão, e `PoolDefaultsTests` barra o que criar.
+
 O que já funciona com mais de uma réplica: a fila usa `FOR UPDATE SKIP LOCKED` (`JobProcessor.cs`), as chaves do Data Protection e as sessões do painel ficam no PostgreSQL (ADR-0002 §9, D4), e a contagem diária de e-mails fica no banco.
 
 **Recomendação (H4): 1 réplica.** O provider aceita `regions.num_replicas` (ADR-0002 §4.2); o módulo não o define e vale o padrão de 1. Passar para 2 é Issue própria de Terraform, se a medição da primeira semana mostrar CPU perto do limite ou se houver queda do web.
@@ -193,6 +195,8 @@ Os limites por réplica não são configuráveis pelo provider (ADR-0002 §4.2):
 |---|---|---|---|
 | `helinho-web` | 1 vCPU / 1 GB | 0,10 vCPU / 0,5 GB | o dobro da memória estimada; o GC do .NET respeita o limite do contêiner |
 | `Postgres` | 1 vCPU / 1 GB | 0,05 vCPU / 0,25 GB | quatro vezes a memória estimada; o banco tem poucos GB |
+
+O pool de conexões por réplica (40, §6) não depende do limite de CPU: com menos CPU, cada requisição segura a conexão por mais tempo e a rajada de login esgota o pool antes (teste de carga #473, achado 1, corrigido em Issue própria).
 
 O limite também fecha o pior caso da fatura: 2 serviços × (1 vCPU × US$ 20 + 1 GB × US$ 10) = US$ 60 de computação por mês, se os dois ficassem no teto o mês inteiro. Volume: 50 GB do Pro (5.5), cobrado pelo usado. Limite baixo demais derruba o serviço: meça a primeira semana antes de apertar.
 
