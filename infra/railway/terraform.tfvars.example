@@ -7,7 +7,8 @@
 #   TF_VAR_brevo_api_key         chave de API da Brevo; obrigatória só com Email__Provider = "Brevo"
 #   TF_VAR_brevo_webhook_secret  opcional; segredo do webhook da Brevo, com 32 caracteres ou mais
 #   TF_VAR_ai_api_key            chave de API da Anthropic; obrigatória só com Ai__Provider = "Anthropic"
-# Passo a passo no README: "Para ligar a Brevo" e "Para ligar o Claude Haiku".
+#   TF_VAR_fcm_service_account_json  JSON da chave da conta de serviço do Firebase, numa linha; obrigatório só com push Fcm
+# Passo a passo no README: "Para ligar a Brevo", "Para ligar o Claude Haiku" e "Para ligar o push (FCM)".
 
 # Id do workspace; obrigatório se o token enxergar mais de um.
 # workspace_id = "00000000-0000-0000-0000-000000000000"
@@ -20,8 +21,10 @@
 # `terraform output dns_dominio_proprio`. Passo a passo: docs/operations/railway-dominio.md.
 # `ai_provider` ("Off", "Fake" ou "Anthropic") é o provedor de IA só deste ambiente e vence variaveis_web.Ai__Provider;
 # omitido: Fake em homologacao, Off em producao. Em producao, Anthropic só liga por aqui.
+# `push_provider` ("Off", "Fake" ou "Fcm") faz o mesmo para o push (ADR-0010): vence variaveis_web.Push__Provider;
+# omitido: Fake em homologacao, Off em producao. Em producao, Fcm só liga por aqui.
 # ambientes = {
-#   homologacao = { seed_enabled = true, subdominio = "helinho-homologacao", dominio_proprio = "", ai_provider = "Fake" } # roda como Staging
+#   homologacao = { seed_enabled = true, subdominio = "helinho-homologacao", dominio_proprio = "", ai_provider = "Fake", push_provider = "Fake" } # roda como Staging
 # }
 
 # repositorio     = "dono/repositorio"
@@ -49,4 +52,6 @@
 #   Ai__TimeoutSeconds           = "90"   # 5 a 300
 #   Ai__DailyQuotaPerAdmin       = "60"   # sugestões por pessoa em 24 h
 #   Ai__DailyGlobalLimit         = "300"  # sugestões no total em 24 h
+#   Push__Provider               = "Fake" # "Off", "Fake" ou "Fcm"; omitido: Fake em homologacao, Off em producao
+#   Push__Fcm__ProjectId         = ""     # obrigatório com Fcm: id do projeto Firebase (ex.: "projeto-sintetico")
 # }

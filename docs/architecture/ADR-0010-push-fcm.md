@@ -1,6 +1,6 @@
 # ADR-0010 — Push real por FCM (Android e iPhone) e os cinco gatilhos de notificação
 
-**Data:** 07/12/2026 · **Status:** proposto (aguarda aceite do Henrique no PR) · **Autor:** agente de implementação, Issue #440 · **Decisor:** Henrique (provedor, contas e gatilhos decididos por ele em 07/12/2026; o resto é proposta deste ADR)
+**Data:** 07/12/2026 · **Status:** aceito (Henrique, 11/12/2026) · **Autor:** agente de implementação, Issue #440 · **Decisor:** Henrique (provedor, contas e gatilhos decididos por ele em 07/12/2026; o resto é proposta deste ADR)
 **Base:** ADR-0001 §2 (provedores atrás de portas, fake em `Infrastructure`), ADR-0002 §10 (variáveis), ADR-0003 §5 e §6 (fila `QueueJobs`, `IJobHandler`, idempotência, retenção), ADR-0004 §6.4 (SDK oficial × `HttpClient` tipado), ADR-0007 §2.1 (conquistas) e §6 (LGPD, "fornecedor novo exige ADR"), ADR-0008 (estado remoto do Terraform, `ADR-0008-estado-remoto-terraform.md`), ADR-0009 (fila de migrações e nota no ADR-0007 §6), PRD §6, discovery §16, `docs/context/propostas-contrato-api.md` (P9, P17), Issue #440.
 
 **Nível de arquitetura:** `clean`. Este ADR não muda o nível.
