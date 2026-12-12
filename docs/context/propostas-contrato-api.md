@@ -51,6 +51,7 @@ Onde este arquivo e `rotas-api.md` divergirem, vale este arquivo.
 | Pergunta que não é a corrente da sessão do aluno (ou inexistente) em `POST /quiz/{question_id}/answer` (PROPOSTA, pendente de aceite da contratante) | 409 | `question_not_current` | Busca a pergunta corrente de novo em `GET /quiz/random` |
 | `POST /user/inventory` fora das regras de P19: mais de 20 itens, `id` ou `slot` fora de `^[a-z0-9-]{1,40}$`, slot repetido ou fora dos 18, `type` diferente do slot, `name` vazio ou acima de 120 caracteres (PROPOSTA, pendente de aceite da contratante) | 400 | `invalid_inventory` | Não deve ocorrer; indica erro do jogo |
 | `POST /devices/push-token` com `token` vazio, acima de 512 caracteres ou `platform` diferente de `android`/`ios` (PROPOSTA, pendente de aceite da contratante) | 400 | `invalid_push_token` | Não deve ocorrer; indica erro do jogo |
+| Servidor sem vaga: fila de login cheia (`POST /login`, rajada de alunos no mesmo segundo) ou banco indisponível em qualquer rota (pool de conexões esgotado, timeout; #482). Vem com `Retry-After` em segundos | 503 | `service_unavailable` | Falha genérica (P17); o aluno tenta de novo |
 
 ## Regras do JsonUtility
 

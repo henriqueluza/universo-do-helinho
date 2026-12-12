@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Helinho.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -93,15 +94,20 @@ public class DataProtectionKeysTests(PostgresFixture postgres)
         Assert.NotEmpty(await StoredKeysAsync(factory));
     }
 
-    /// <summary>A conexão que o anel de chaves abre de forma síncrona não negocia GSS (ver <c>WithoutGssNegotiation</c>).</summary>
+    /// <summary>
+    /// A conexão que o anel de chaves abre de forma síncrona não negocia GSS (ver <c>WithoutGssNegotiation</c>), e o pool
+    /// efetivo na subida tem o tamanho da conta do ADR-0011 §6, sem reset na devolução (Issue #483, <c>WithPoolDefaults</c>).
+    /// </summary>
     [Fact]
-    public async Task Conexao_registrada_no_host_nao_negocia_GSS()
+    public async Task Conexao_registrada_no_host_nao_negocia_GSS_e_tem_o_pool_da_conta_de_replicas()
     {
         await using var factory = new HelinhoWebFactory(postgres, Password);
         await using var scope = factory.Services.CreateAsyncScope();
         var connectionString = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString();
+        var effective = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
 
-        Assert.Equal(Npgsql.GssEncryptionMode.Disable, new Npgsql.NpgsqlConnectionStringBuilder(connectionString).GssEncryptionMode);
+        Assert.Equal(Npgsql.GssEncryptionMode.Disable, effective.GssEncryptionMode);
+        Assert.Equal((40, true), (effective.MaxPoolSize, effective.NoResetOnClose));
     }
 
     [Fact]
@@ -146,7 +152,11 @@ public class DataProtectionKeysTests(PostgresFixture postgres)
         await using var redeploy = Redeploy(factory);
         Protector(redeploy.Services).Protect("valor-sintetico"); // a instância nova lê a chave gravada pela primeira
 
-        var secrets = (await StoredKeysAsync(factory)).Select(xml => XElement.Parse(xml).Descendants("value").Single().Value).ToList();
+        // A linha guarda o segredo cifrado com o certificado (ADR-0011 §5.6): o que não pode ir ao log é o decifrado.
+        var decryptor = new EncryptedXmlDecryptor(factory.Services);
+        var secrets = (await StoredKeysAsync(factory)).Select(xml => decryptor
+            .Decrypt(XElement.Parse(xml).Descendants().Single(e => e.Name.LocalName == "encryptedSecret").Elements().Single())
+            .Descendants("value").Single().Value).ToList();
         var lines = logs.Lines.ToArray();
         Assert.NotEmpty(secrets);
         Assert.Contains(lines, l => l.Contains("Creating key", StringComparison.Ordinal));
