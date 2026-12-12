@@ -72,7 +72,7 @@ public sealed class IndexModel(
 
     private async Task LoadAsync(CancellationToken ct)
     {
-        Rows = await ListNotices.HandleAsync(db, clock, authors, ct);
+        Rows = await ListNotices.HandleAsync(db, clock, user, authors, ct);
         Audience = await NoticeAudience.CountAsync(db, ct);
         Units = await db.Units.AsNoTracking().Where(u => IsMaster || u.Id == user.UnitId)
             .OrderBy(u => u.Name).Select(u => new UnitOption(u.Id, u.Name)).ToListAsync(ct);
