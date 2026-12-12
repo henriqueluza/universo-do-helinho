@@ -48,7 +48,7 @@ public class PanelUnidadesAdminsRecreioTests(PostgresFixture postgres)
         Assert.Contains("Nova unidade", html);
         foreach (var proibido in new[] { "leaflet", "unpkg", "openstreetmap", "tile.", "mapa", "latitude", "lat=", "btn-ai", "tag-ai" })
         {
-            Assert.DoesNotContain(proibido, html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(proibido, HtmlSemToken.Limpar(html), StringComparison.OrdinalIgnoreCase);
         }
     }
 
