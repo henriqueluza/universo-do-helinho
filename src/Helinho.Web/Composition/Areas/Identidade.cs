@@ -4,6 +4,7 @@ using Helinho.Application.Identidade;
 using Helinho.Infrastructure.DependencyInjection;
 using Helinho.Infrastructure.Persistence;
 using Helinho.Web.Api;
+using Helinho.Web.Api.Auth;
 using Helinho.Web.Panel;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
@@ -35,6 +36,7 @@ public static class IdentidadeArea
         // AddApiLogin (AddIdentityCore) volta a registrar a fábrica padrão e apagaria a claim de unidade do cookie do painel.
         services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, UnitClaimsPrincipalFactory>();
         services.AddTokensDeLink();
+        services.AddSingleton<LoginConcurrency>();
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

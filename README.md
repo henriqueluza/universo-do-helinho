@@ -58,6 +58,8 @@ Aplicar migração e gravar dados sintéticos são passos separados. Os dois com
 | `LockoutDuration` | `00:15:00` | Duração do bloqueio |
 | `LoginRateLimit` | `10` | Requisições a `/api/login` por IP por janela; `POST /api/forgot-password` usa os mesmos números, com contagem separada (política `api-forgot-password`) |
 | `LoginRateWindow` | `00:01:00` | Janela do limite de taxa |
+| `LoginConcurrencyLimit` | `8` | Logins processados ao mesmo tempo (hash de senha + banco); o resto espera na fila (#482) |
+| `LoginQueueLimit` | `100` | Logins na fila; com ela cheia, `503 service_unavailable` com `Retry-After: 5` (#482) |
 
 Falha transitória do banco em qualquer rota (pool de conexões esgotado, timeout, conexão caída) responde `503 service_unavailable` com `Retry-After: 5`, sem texto do driver; o log registra a classe do erro e o endpoint (#482).
 
