@@ -243,6 +243,26 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
         await db.SaveChangesAsync(Ct);
     }
 
+    // Issue #516: o duplo clique é barrado no cliente (o servidor não distingue o segundo envio de um recado novo);
+    // aqui confere o gancho na página e a trava no script servido.
+    [Fact]
+    public async Task Enviar_recado_trava_o_segundo_envio_ate_a_pagina_voltar()
+    {
+        await ResetAsync();
+        using var client = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+
+        var html = await client.GetStringAsync("/Avisos", Ct);
+        var js = await client.GetStringAsync("/js/avisos.js", Ct);
+
+        Assert.Matches(@"<button class=""btn btn-primary"" type=""submit"" data-enviar>.*<span data-enviar-rotulo>Enviar recado</span></button>", html);
+        Assert.Contains("/js/avisos.js", html, StringComparison.Ordinal);
+        Assert.Matches(@"addEventListener\('submit', \(e\) => \{\s*if \(enviar\.getAttribute\('aria-busy'\) === 'true'\) \{ e\.preventDefault\(\); return; \}", js);
+        Assert.Contains("enviar.setAttribute('aria-busy', 'true');", js, StringComparison.Ordinal);
+        Assert.Contains("rotuloEnviar.textContent = 'Enviando…';", js, StringComparison.Ordinal);
+        Assert.Contains("addEventListener('pageshow'", js, StringComparison.Ordinal);
+        Assert.Contains("enviar.removeAttribute('aria-busy');", js, StringComparison.Ordinal);
+    }
+
     private sealed class Availability : IPushAvailability
     {
         public bool IsEnabled { get; set; } = true;

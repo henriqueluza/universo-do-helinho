@@ -30,4 +30,21 @@
   unidade?.addEventListener('change', atualizarAlcance);
   atualizarTexto();
   atualizarAlcance();
+  // Um envio por vez (#516): o segundo clique criaria outro recado e gastaria o limite do dia. Padrão do "Sugerir com IA".
+  const enviar = campo.form.querySelector('[data-enviar]');
+  const rotuloEnviar = enviar.querySelector('[data-enviar-rotulo]');
+  const textoEnviar = rotuloEnviar.textContent;
+  campo.form.addEventListener('submit', (e) => {
+    if (enviar.getAttribute('aria-busy') === 'true') { e.preventDefault(); return; }
+    enviar.setAttribute('aria-busy', 'true');
+    enviar.setAttribute('aria-disabled', 'true');
+    rotuloEnviar.textContent = 'Enviando…';
+  });
+  // Voltar pelo histórico (bfcache) traz a página como ficou: o botão volta a valer.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    enviar.removeAttribute('aria-busy');
+    enviar.removeAttribute('aria-disabled');
+    rotuloEnviar.textContent = textoEnviar;
+  });
 })();
