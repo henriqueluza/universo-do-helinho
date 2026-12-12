@@ -44,6 +44,7 @@ Operação do dia a dia (publicar, rollback, backup, restore, rotação, destrui
 | `ambientes`, `repositorio`, `branch`, `regiao`, `serverless`, `postgres_imagem`, `variaveis_web` | Os padrões de `terraform.tfvars.example` já servem. Exceção provável: o subdomínio padrão `helinho-homologacao` é único em toda a Railway e pode estar ocupado; aí defina `ambientes.homologacao.subdominio` | `infra/railway/terraform.tfvars`, só se for mudar | não |
 | `TF_VAR_brevo_api_key` | Painel da Brevo, na Sprint 3 | Não defina agora | sim |
 | `TF_VAR_ai_api_key` | Painel do provedor de IA, na Sprint 4 | Não defina agora | sim |
+| `TF_VAR_data_protection_certificados` | Você gera com `openssl`, um certificado por ambiente ([8.11](#811-certificado-do-data-protection-chaves-cifradas-em-repouso)) | Gerenciador de senhas (PFX anexo e senha). No uso: montado com `jq` no terminal do Terraform. O Terraform grava na Railway `DataProtection__CertificatePfxBase64` e `DataProtection__CertificatePassword`, só no ambiente da chave do mapa. Obrigatório em `producao`; opcional na homologação | sim |
 | Senha do banco | O Terraform gera (`random_password`); você nunca digita | Fica em texto no estado do Terraform e na Railway (variável `PGPASSWORD` do serviço `Postgres`) | sim |
 | `url_publica`, `url_api` | `terraform output`, depois do `apply` | `docs/operations/ambientes.md`; a `url_api` vai para o desenvolvedor Unity | não |
 | Service Instance ID do `Postgres` | Painel: serviço `Postgres` → `Cmd+K` → **Copy Service Instance ID** | Só no terminal da CLI, para o túnel do `pg_dump` ([8.4](#84-pg_dump-para-fora-da-plataforma)) | não |
@@ -827,6 +828,8 @@ O que o rollback faz e não faz:
 
 É o backup rápido, dentro da plataforma. Serve antes de migração arriscada e antes de rotação de senha.
 
+Para voltar a um instante (e não a um dia inteiro), o PITR, depois de ligado, está em [`banco-runbook.md`](banco-runbook.md#parte-1--pitr) (Parte 1).
+
 1. Painel → serviço `Postgres` → aba **Backups** [F11].
 2. Crie um backup manual. A documentação diz que o backup manual existe, mas não dá o nome do botão (o nome pode variar) [F11].
 
@@ -843,6 +846,8 @@ Limites, todos da documentação [F11]:
 - A agenda (diária, semanal, mensal) é um clique nessa mesma aba ([Passo 9](#passo-9--o-que-fica-para-depois)).
 
 ### 8.4 `pg_dump` para fora da plataforma
+
+Em produção, a rotina semanal, o destino, a retenção e o ensaio estão em [`banco-runbook.md`](banco-runbook.md#parte-2--cópia-externa-semanal-pg_dump) (Parte 2); esta seção é a base dela.
 
 É o backup que sobrevive à perda do projeto e à perda do volume. **Faça um antes de qualquer `apply` cujo plano toque o serviço `Postgres`** ([8.1](#81-o-que-dispara-um-deploy-e-como-conferir)), antes de rotação de senha e antes de destruir. O banco não tem domínio público nem TCP proxy, então a conexão passa por um **túnel SSH** até o contêiner do `Postgres`.
 
@@ -1024,6 +1029,8 @@ railway ssh --project <id do projeto> --environment homologacao --service Postgr
 4. Daqui em diante é igual ao caminho normal: `pg_restore --list "$DUMP"`, `age -p`, a conferência do arquivo cifrado e só então o `rm "$DUMP"`.
 
 ### 8.5 Restore do banco
+
+Em produção, depois de qualquer restauração, refaça as exclusões de alunos feitas depois da data da cópia ([`banco-runbook.md`](banco-runbook.md#parte-3--refazer-as-exclusões-lgpd), Parte 3).
 
 Dois caminhos. Antes de qualquer um, faça um backup de volume do estado atual ([8.3](#83-backup-de-volume-da-railway)) ou, se a aba **Backups** não existir no seu plano, um `pg_dump` ([8.4](#84-pg_dump-para-fora-da-plataforma)), para poder voltar atrás. Nos dois, confira no painel que o projeto aberto é o **`helinho-homologacao`** antes de restaurar.
 
@@ -1515,6 +1522,131 @@ O `RAILWAY_TOKEN` não fica no estado: troque-o só se vazou junto ([8.6](#86-ro
 3. Troque `bucket` (e, se for o caso, `use_path_style`) no `estado/<ambiente>.s3.tfbackend`, exporte a chave **nova** com `read -rs` e rode `terraform -chdir=infra/railway init -reconfigure -backend-config=estado/<ambiente>.s3.tfbackend`.
 4. Envie o estado ao bucket novo: `age -d "$HOME/.helinho-infra/tfstate-troca-de-bucket.age" | terraform -chdir=infra/railway state push -`.
 5. `terraform -chdir=infra/railway plan` → `No changes.` Só então apague o bucket antigo no painel e a entrada antiga do gerenciador.
+
+### 8.11 Certificado do Data Protection (chaves cifradas em repouso)
+
+**O que é.** As chaves que assinam o cookie do painel, o antiforgery e os links de convite e de troca de senha ficam na tabela `DataProtectionKeys`. Com o certificado configurado, a aplicação grava essas chaves **cifradas**. Assim, quem tiver uma cópia do banco (backup, PITR, `pg_dump`) e não tiver o certificado não consegue forjar sessão nem link (ADR-0011 §5.6, #474 e #476). O certificado protege as cópias, não quem já tem acesso ao projeto da Railway.
+
+**Regras:**
+
+- **Um certificado por ambiente**, gerado separadamente. Assim, quem tem acesso ao projeto de homologação não decifra as chaves de produção.
+- **Em `producao` ele é obrigatório:** sem ele, o `plan` recusa (`producao exige data_protection_certificados.producao`) e a aplicação não sobe em `Production`. Na homologação (`Staging`) é opcional; sem ele, as chaves ficam em claro como antes.
+- O certificado precisa ser RSA de 2048 bits ou mais e ter a chave privada dentro do PFX. A aplicação confere isso na subida e, se algo estiver errado, a mensagem cita só o nome da variável.
+- **Validade proposta: 2 anos.** Comece a rotação quando faltarem **120 dias** para o vencimento: são 90 dias de vida de cada chave do Data Protection, mais uma folga. Anote o vencimento no gerenciador de senhas e na agenda. Certificado vencido **não derruba** a aplicação (a cifra não confere validade); a rotação é higiene, não emergência.
+- Guarde o PFX (anexo) e a senha numa entrada do gerenciador de senhas por ambiente: `Hélinho — Data Protection <ambiente> — vence <data>`. Não deixe cópia em disco depois do `apply`.
+
+#### Gerar o certificado
+
+Use o OpenSSL 3 do Homebrew. O `openssl` do macOS é LibreSSL e gera PFX com cifras antigas.
+
+No terminal do Terraform ([4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)), escolha o ambiente e prepare uma pasta só sua:
+
+```sh
+AMBIENTE=producao   # ou homologacao
+OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+"$OPENSSL" version
+umask 077 && mkdir -p "$HOME/.helinho-infra/dp" && cd "$HOME/.helinho-infra/dp"
+```
+
+**✔ Confira:** `version` começa por `OpenSSL 3.`. Se o comando não existir, rode `brew install openssl@3`.
+
+Gere a chave e o certificado autoassinado (RSA 3072, SHA-256, 730 dias):
+
+```sh
+"$OPENSSL" req -x509 -newkey rsa:3072 -sha256 -days 730 -noenc \
+  -subj "/CN=helinho-data-protection-$AMBIENTE-$(date +%Y%m)" \
+  -keyout "dp-$AMBIENTE.key" -out "dp-$AMBIENTE.crt"
+```
+
+Gere a senha do PFX sem mostrá-la, empacote chave e certificado no PFX e apague a chave solta:
+
+```sh
+export SENHA_PFX="$("$OPENSSL" rand -base64 32)"
+"$OPENSSL" pkcs12 -export -inkey "dp-$AMBIENTE.key" -in "dp-$AMBIENTE.crt" -out "dp-$AMBIENTE.pfx" -passout env:SENHA_PFX
+rm "dp-$AMBIENTE.key"
+```
+
+Confira o PFX:
+
+```sh
+"$OPENSSL" pkcs12 -in "dp-$AMBIENTE.pfx" -passin env:SENHA_PFX -nokeys | "$OPENSSL" x509 -noout -subject -enddate
+```
+
+**✔ Confira:** aparecem `subject=CN=helinho-data-protection-<ambiente>-<aaaamm>` e `notAfter=` com a data de daqui a 2 anos. Anote essa data.
+
+Guarde no gerenciador: anexe `dp-<ambiente>.pfx` e copie a senha com `printf %s "$SENHA_PFX" | pbcopy`. Cole a senha na entrada e depois limpe a área de transferência com `pbcopy </dev/null`.
+
+#### Preencher a variável e aplicar
+
+A variável `data_protection_certificados` é um mapa por ambiente. O comando abaixo monta o JSON só com o ambiente desta execução e lê os valores de variáveis de ambiente, para que eles não apareçam na linha de comando:
+
+```sh
+export AMBIENTE
+export PFX_B64="$(base64 < "dp-$AMBIENTE.pfx" | tr -d '\n')"
+export TF_VAR_data_protection_certificados="$(jq -cn '{(env.AMBIENTE): {pfx_base64: env.PFX_B64, senha: env.SENHA_PFX}}')"
+echo "certificado: ${#PFX_B64} caracteres em base64 | senha: ${#SENHA_PFX} | variável: ${#TF_VAR_data_protection_certificados}"
+```
+
+**✔ Confira:** o `echo` mostra só **tamanhos**: o do base64 entre 4000 e 5000 (cerca de 4600 com RSA 3072) e o da senha igual a 44.
+
+Rode `terraform -chdir=infra/railway plan` com o backend do ambiente ([5.3](#53-plan)).
+
+**✔ Confira:** a única mudança é em `railway_variable_collection.web`, que passa a listar `DataProtection__CertificatePfxBase64` e `DataProtection__CertificatePassword`. Os valores aparecem como `(sensitive value)`. Rode `apply`. O `apply` reimplanta o web.
+
+Apague os arquivos locais: `rm -P "dp-$AMBIENTE.pfx" "dp-$AMBIENTE.crt" 2>/dev/null || rm "dp-$AMBIENTE.pfx" "dp-$AMBIENTE.crt"`.
+
+**Confira na subida:**
+
+1. `/health/ready` responde 200 ([6.4](#64-healthready)) e o login no painel funciona ([6.5](#65-login-no-painel)).
+2. Com o túnel do [8.4](#84-pg_dump-para-fora-da-plataforma) aberto **no projeto do ambiente** (abra `/Dashboard` uma vez antes, para a aplicação criar uma chave):
+
+```sh
+"$(brew --prefix libpq)/bin/psql" -h 127.0.0.1 -p 5433 -U helinho -d helinho -Atc "select \"Id\", position('encryptedSecret' in \"Xml\") > 0 as cifrada from \"DataProtectionKeys\" order by \"Id\""
+```
+
+**✔ Confira:** a linha mais nova termina em `|t`, ou seja, a chave está cifrada.
+
+**Se der errado:**
+
+- Deploy falha no healthcheck e o log mostra `DataProtection:CertificatePfxBase64 ...` → a mensagem diz o que falta (base64 inválido, senha que não abre o PFX, PFX sem chave privada ou RSA curta). Gere de novo e repita. O deploy anterior continua ativo.
+- `plan` recusa com `producao exige data_protection_certificados.producao` → a variável não foi exportada, ou foi montada com outro `AMBIENTE`.
+- `plan` recusa com `pfx_base64 ... base64 padrão numa linha` → faltou o `tr -d '\n'`.
+
+**Chaves gravadas em claro antes do certificado.** Elas continuam legíveis e só deixam de ser usadas quando vencem (90 dias). Em `producao`, cadastre o certificado **antes do primeiro deploy**, e então não haverá chave em claro. Na homologação, se quiser só chaves cifradas, apague as linhas em claro e reimplante. Isso desloga todos e invalida convites e links de troca de senha em aberto. Primeiro rode a conferência do [8.4](#84-pg_dump-para-fora-da-plataforma) (`helinho|0`) e depois:
+
+```sh
+"$(brew --prefix libpq)/bin/psql" -h 127.0.0.1 -p 5433 -U helinho -d helinho -c "delete from \"DataProtectionKeys\" where position('encryptedSecret' in \"Xml\") = 0"
+```
+
+Em seguida, **Redeploy** do `helinho-web` no painel.
+
+#### Rotação (a cada 2 anos, começando 120 dias antes do vencimento)
+
+1. Gere o certificado novo com os mesmos comandos de "Gerar o certificado", trocando `dp-$AMBIENTE` por `dp-$AMBIENTE-novo` nos nomes de arquivo. Depois guarde a senha nova: `export SENHA_PFX_NOVA="$SENHA_PFX"`.
+2. Pegue no gerenciador o PFX e a senha **atuais**. Eles viram o "anterior":
+
+```sh
+read -rs SENHA_PFX_ANTERIOR && export SENHA_PFX_ANTERIOR
+export PFX_B64="$(base64 < "dp-$AMBIENTE-novo.pfx" | tr -d '\n')" SENHA_PFX="$SENHA_PFX_NOVA"
+export PFX_B64_ANTERIOR="$(base64 < "<caminho do PFX atual baixado do gerenciador>" | tr -d '\n')"
+export TF_VAR_data_protection_certificados="$(jq -cn '{(env.AMBIENTE): {pfx_base64: env.PFX_B64, senha: env.SENHA_PFX, anterior_pfx_base64: env.PFX_B64_ANTERIOR, anterior_senha: env.SENHA_PFX_ANTERIOR}}')"
+```
+
+3. `plan`. **✔ Confira:** `railway_variable_collection.web` passa a listar também `DataProtection__PreviousCertificatePfxBase64` e `DataProtection__PreviousCertificatePassword`. Rode `apply`.
+4. A partir daí, as chaves novas saem cifradas com o certificado novo, e as antigas continuam legíveis pelo anterior. Ninguém é deslogado.
+5. **Mantenha o anterior por pelo menos 90 dias**, a vida da última chave cifrada com ele. Depois, exporte a variável só com `pfx_base64` e `senha` (sem `anterior_*`), rode `plan` e `apply` e apague as chaves vencidas, que estavam cifradas com o anterior:
+
+```sh
+"$(brew --prefix libpq)/bin/psql" -h 127.0.0.1 -p 5433 -U helinho -d helinho -c "delete from \"DataProtectionKeys\" where (xpath('/key/expirationDate/text()', \"Xml\"::xml))[1]::text::timestamptz < now()"
+```
+
+6. No gerenciador, a entrada nova passa a ser a atual. Marque a antiga como encerrada e apague-a depois do passo 5.
+
+**Certificado vazado (troca imediata).** Gere um novo **sem** `anterior_*`, faça `plan` e `apply`, apague **todas** as linhas de `DataProtectionKeys` (`delete from "DataProtectionKeys"`, depois da conferência do túnel) e faça **Redeploy**. Todos são deslogados e os links em aberto deixam de valer. Registre em `docs/operations/ambientes.md` a data e o que foi trocado, **sem nenhum valor**.
+
+Ao terminar: `unset SENHA_PFX SENHA_PFX_NOVA SENHA_PFX_ANTERIOR PFX_B64 PFX_B64_ANTERIOR TF_VAR_data_protection_certificados` e `cd -`.
+
+**Não confirmado:** a documentação da Railway não informa o tamanho máximo do valor de uma variável. Um PFX RSA 3072 rende cerca de 4,6 KB em base64 (medido com estes comandos). Se o `apply` recusar o tamanho, registre na #476.
 
 ---
 
