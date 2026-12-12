@@ -14,6 +14,7 @@ namespace Helinho.IntegrationTests;
 public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 11, 13, 0, 0, TimeSpan.Zero); // 10h em Brasília
+    private readonly Availability _push = new();
     private HelinhoWebFactory _factory = null!;
     private Guid _unitA;
     private Guid _unitB;
@@ -22,7 +23,8 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
 
     public async ValueTask InitializeAsync()
     {
-        _factory = new HelinhoWebFactory(postgres, clock: new FixedClock());
+        // Mesmo host para ligado e desligado: o push Off troca só a disponibilidade (último registro vence).
+        _factory = new HelinhoWebFactory(postgres, clock: new FixedClock(), configure: s => s.AddSingleton<IPushAvailability>(_push));
         await _factory.EnsureDatabaseAsync();
         await using var scope = _factory.Services.CreateAsyncScope();
         var units = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Units.IgnoreQueryFilters().OrderBy(u => u.Name).Take(2).ToListAsync(Ct);
@@ -125,6 +127,82 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(await NoticesAsync());
+    }
+
+    [Fact]
+    public async Task Com_o_push_desligado_mostra_o_aviso_sem_formulario_e_o_post_nao_grava()
+    {
+        await ResetAsync();
+        using var client = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+        var token = Token().Match(await client.GetStringAsync("/Avisos", Ct)).Groups[1].Value; // do layout, antes de desligar
+        _push.IsEnabled = false;
+        try
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Avisos", Ct));
+            var form = new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["Input.Body"] = "Recado sintético" };
+            var response = await client.PostAsync("/Avisos", new FormUrlEncodedContent(form), Ct);
+
+            Assert.Contains("id=\"avisos-desligado\"", html, StringComparison.Ordinal);
+            Assert.Contains("Envio de notificações desligado neste ambiente", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Enviar recado", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("name=\"Input.Body\"", html, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Empty(await NoticesAsync());
+        }
+        finally
+        {
+            _push.IsEnabled = true;
+        }
+    }
+
+    [Fact]
+    public async Task Lista_mostra_autor_unidade_situacao_e_alunos_e_o_formulario_conta_no_singular_e_no_plural()
+    {
+        await ResetAsync();
+        using var client = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.PushTokens.ExecuteDeleteAsync(Ct);
+            var author = new AppUser { UserName = "coordenacao-sintetica" };
+            db.Add(author);
+            var sent = new PushNotice(author.Id, _unitA, "Feira de ciências sintética", Now.AddHours(-3), Now.AddHours(-2));
+            sent.MarkSent(Now.AddHours(-2), 7);
+            db.PushNotices.Add(sent);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var none = WebUtility.HtmlDecode(await client.GetStringAsync("/Avisos", Ct));
+        await AddReceiverAsync();
+        var one = WebUtility.HtmlDecode(await client.GetStringAsync("/Avisos", Ct));
+        await AddReceiverAsync();
+        var two = WebUtility.HtmlDecode(await client.GetStringAsync("/Avisos", Ct));
+
+        Assert.Matches(@"<td>coordenacao-sintetica</td>(\s*<td>[^<]*</td>){2}\s*<td>7</td>\s*<td><span class=""tag tag-ok"">Enviado</span>", none);
+        Assert.Contains("Feira de ciências sintética", none, StringComparison.Ordinal);
+        Assert.Matches(@"<b data-recipients>0</b> <span data-recipients-label>alunos recebem</span>", none);
+        Assert.Matches(@"<b data-recipients>1</b> <span data-recipients-label>aluno recebe</span>", one);
+        Assert.Matches(@"<b data-recipients>2</b> <span data-recipients-label>alunos recebem</span>", two);
+    }
+
+    /// <summary>Aluno sintético da unidade A, aprovado e com um aparelho: passa a receber.</summary>
+    private async Task AddReceiverAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = new AppUser { UserName = $"aluno-{Guid.NewGuid():N}", UnitId = _unitA };
+        db.Add(user);
+        var student = new Student(user.Id, _unitA, $"P-{Guid.NewGuid():N}"[..8], "Aluno Fictício", "Rua Sintética, 1",
+            new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", new DateOnly(2026, 12, 1));
+        student.ApproveByGuardian();
+        db.Add(student);
+        db.PushTokens.Add(new PushToken(user.Id, $"token-sintetico-{Guid.NewGuid():N}", "android", Now));
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private sealed class Availability : IPushAvailability
+    {
+        public bool IsEnabled { get; set; } = true;
     }
 
     private sealed class FixedClock : IClock
