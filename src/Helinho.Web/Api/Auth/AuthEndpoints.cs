@@ -14,10 +14,12 @@ public static class AuthEndpoints
         api.MapPost("/login", LoginAsync)
             .AllowAnonymous()
             .RequireRateLimiting(IdentidadeArea.LoginRateLimitPolicy)
+            .AddEndpointFilter(LoginConcurrency.FilterAsync)
             .Produces<LoginResponse>()
             .Produces<ErrorResponse>(StatusCodes.Status401Unauthorized)
             .Produces<ErrorResponse>(StatusCodes.Status403Forbidden)
-            .Produces(StatusCodes.Status429TooManyRequests);
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .Produces<ErrorResponse>(StatusCodes.Status503ServiceUnavailable);
 
         // P23: anônima como o login; sempre 204, exista a conta ou não.
         api.MapPost("/forgot-password", ForgotPasswordAsync)
