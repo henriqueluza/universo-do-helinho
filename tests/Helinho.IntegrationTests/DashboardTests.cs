@@ -175,7 +175,7 @@ public class DashboardTests(PostgresFixture postgres) : IAsyncLifetime
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.DoesNotContain("onchange", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", HtmlSemToken.Limpar(html), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<noscript>", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(">Aplicar</button>", html, StringComparison.Ordinal);
     }

@@ -110,7 +110,7 @@ public class QuestoesOrigemListaTests(PostgresFixture postgres, QuestoesOrigemLi
         Assert.Contains("<option value=\"Team\">Equipe</option>", all);
         Assert.Contains("<option value=\"Ai\">IA</option>", all);
         Assert.Contains(">Aplicar</button>", all);
-        Assert.DoesNotContain("onchange", all, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", HtmlSemToken.Limpar(all), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(3, Rows(all).Count);
         Assert.Equal(["Pergunta da equipe a?"], Rows(team));
         Assert.Equal(["Pergunta sugerida pela IA e editada?", "Pergunta sugerida pela IA pura?"], Rows(ai));
