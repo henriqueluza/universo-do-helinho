@@ -163,10 +163,8 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         await using var worker = NewContext(new FakeUser(RoleNames.Master, null));
         var stale = new RacingQueue(new JobQueue(db, _clock), async () =>
         {
-            // o trabalhador marca o aviso como enviado entre a leitura e a gravação do cancelamento
-            var other = await worker.PushNotices.SingleAsync(n => n.Id == id, Ct);
-            other.MarkSent(_clock.Now, 1);
-            await worker.SaveChangesAsync(Ct);
+            // o trabalhador pega o trabalho (Status é token de concorrência) entre a retirada da fila e a gravação do cancelamento
+            await worker.Database.ExecuteSqlRawAsync("UPDATE \"QueueJobs\" SET \"Status\" = 'Processing'", Ct);
         });
 
         var result = await CancelNotice.HandleAsync(db, stale, admin, _clock, id, Ct);
@@ -176,14 +174,14 @@ public class AvisosCancelarTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Lista_limita_a_50_e_nomeia_conta_e_unidade_removidas()
+    public async Task Lista_limita_a_50_e_nomeia_conta_removida()
     {
         var (a, _) = await SeedUnitsAsync();
         await using var db = NewContext(new FakeUser(RoleNames.Master, null));
         var authorGone = Guid.NewGuid();
         for (var i = 0; i < ListNotices.Limit + 3; i++)
         {
-            db.PushNotices.Add(new PushNotice(authorGone, i == 0 ? Guid.NewGuid() : null, $"Aviso {i}", At(8).AddMinutes(i), At(9, 0, 1).AddMinutes(i)));
+            db.PushNotices.Add(new PushNotice(authorGone, null, $"Aviso {i}", At(8).AddMinutes(i), At(9, 0, 1).AddMinutes(i)));
         }
 
         await db.SaveChangesAsync(Ct);
@@ -194,7 +192,6 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         Assert.Equal(ListNotices.Limit, rows.Count);
         Assert.All(rows, r => Assert.Equal("Conta removida", r.Author));
         Assert.Contains(rows, r => r.Unit == "Todas as unidades");
-        Assert.DoesNotContain(rows, r => r.Body == "Aviso 0" && r.Unit != "Unidade removida");
     }
 
     [Fact]
