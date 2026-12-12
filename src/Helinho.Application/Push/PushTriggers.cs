@@ -21,16 +21,15 @@ public sealed class PushTriggers(IJobQueue queue, IPushAvailability availability
     }
 
     /// <summary>
-    /// Gatilho 4: só dentro da janela. Fora dela o tratador descartaria a conquista (§6), e depois das 19h a validade
-    /// (19h do dia, §8.2) já passou.
+    /// Gatilho 4: fora da janela <see cref="PushRules.FanoutOrNull"/> devolve nulo (o tratador descartaria a conquista, §6),
+    /// e a resposta do quiz grava sem o aviso.
     /// </summary>
     public async Task BadgeAsync(Guid studentId, string badgeCode, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (availability.IsEnabled && PushRules.IsInWindow(now))
+        if (availability.IsEnabled && PushRules.FanoutOrNull(PushTrigger.Badge, badgeCode, studentId,
+                PushRules.FanoutExpiresAt(PushTrigger.Badge, now), now) is { } request)
         {
-            await queue.EnqueueAsync(
-                PushRules.Fanout(PushTrigger.Badge, badgeCode, studentId, PushRules.FanoutExpiresAt(PushTrigger.Badge, now), now),
-                cancellationToken);
+            await queue.EnqueueAsync(request, cancellationToken);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
@@ -199,9 +200,22 @@ public class BadgeUnlockTests(PostgresFixture postgres)
         Assert.All(items, i => Assert.Equal(i.GetProperty("id").GetString(), i.GetProperty("visual").GetString()));
     }
 
-    private async Task<Game> StartAsync(QuizType type, int questions = 4)
+    [Fact]
+    public async Task Conquista_fora_da_janela_do_push_nao_quebra_a_resposta_e_nao_enfileira()
     {
-        var factory = new HelinhoWebFactory(postgres);
+        // 20h de Brasília: push ligado (Fake), mas a conquista fora da janela é descartada (ADR-0010 §6) e a validade já passou.
+        var night = PushRules.At(PushRules.LocalDay(DateTimeOffset.UtcNow), TimeSpan.FromHours(20));
+        await using var game = await StartAsync(QuizType.Cultural, clock: new FixedClock(night));
+
+        await game.AnswerAsync("cultural", "b"); // falha se a resposta não for 2xx
+
+        Assert.Equal([BadgeCatalog.VisitouOAtelie], await game.CodesAsync());
+        Assert.False(await game.HasFanoutAsync());
+    }
+
+    private async Task<Game> StartAsync(QuizType type, int questions = 4, FixedClock? clock = null)
+    {
+        var factory = new HelinhoWebFactory(postgres, clock: clock);
         var web = factory.WithTestSessions();
         await using var scope = web.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -307,6 +321,13 @@ public class BadgeUnlockTests(PostgresFixture postgres)
             var response = await Client.PostAsJsonAsync($"/api/quiz/{id}/answer", new { option_id = option }, Ct);
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
             return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        }
+
+        public async Task<bool> HasFanoutAsync()
+        {
+            await using var scope = web.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().QueueJobs
+                .AnyAsync(j => j.Type == PushRules.FanoutJobType && j.SubjectId == studentId, Ct);
         }
 
         public async Task<List<string>> CodesAsync()
