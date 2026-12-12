@@ -176,7 +176,7 @@ public class PainelEventosTests(PostgresFixture postgres)
         var clock = new FixedClock(new DateTimeOffset(2090, 3, 4, 5, 6, 7, TimeSpan.FromHours(-3)));
 
         var id = await CreateLiveEvent.HandleAsync(
-            db, clock, "Relógio fixo", "", QuizType.Esportivo, clock.UtcNow.AddDays(1), Ct);
+            db, clock, scope.ServiceProvider.GetRequiredService<PushTriggers>(), "Relógio fixo", "", QuizType.Esportivo, clock.UtcNow.AddDays(1), Ct);
 
         var saved = await db.LiveEvents.AsNoTracking().SingleAsync(e => e.Id == id, Ct);
         Assert.Equal(clock.UtcNow.ToUniversalTime(), saved.CreatedAt);
