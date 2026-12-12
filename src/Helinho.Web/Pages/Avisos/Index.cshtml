@@ -130,7 +130,7 @@ else
                 <thead>
                     <tr>
                         <th scope="col">Recado</th><th scope="col">Autor</th><th scope="col">Criado</th><th scope="col">Sai às</th>
-                        <th scope="col">Alunos</th><th scope="col">Situação</th>
+                        <th scope="col">Alunos</th><th scope="col">Situação</th><th scope="col" class="actions">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -147,6 +147,14 @@ else
                             <td>@BrasiliaTime.ToLocal(r.SendAt).ToString("dd/MM HH:mm")</td>
                             <td>@(r.Recipients?.ToString() ?? "—")</td>
                             <td><span class="tag @css">@text</span></td>
+                            <td class="actions">
+                                @if (r.State == NoticeState.Scheduled)
+                                {
+                                    <form method="post" asp-page-handler="Cancelar" asp-route-id="@r.Id">
+                                        <button class="btn btn-sm" type="submit">Cancelar<span class="visually-hidden"> o recado das @BrasiliaTime.ToLocal(r.SendAt).ToString("HH:mm")</span></button>
+                                    </form>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -154,3 +162,7 @@ else
         </div>
     }
 </section>
+
+@section Scripts {
+    <script src="~/js/avisos.js" asp-append-version="true" defer></script>
+}
