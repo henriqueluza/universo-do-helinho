@@ -1122,5 +1122,4 @@
   .pn-app { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-3); }
   .pn-title { margin-top: 2px; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 800; line-height: 1.2; color: var(--ink); }
   .pn-body { margin-top: 2px; font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; color: var(--ink-2); }
-  .pn-body.is-empty { color: var(--ink-3); font-style: italic; }
 }

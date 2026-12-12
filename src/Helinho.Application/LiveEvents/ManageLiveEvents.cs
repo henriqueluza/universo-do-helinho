@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,10 @@ public static class ListLiveEvents
     }
 }
 
-/// <summary>Criação de evento: o evento aponta para exatamente um tipo de quiz e o término precisa estar no futuro.</summary>
+/// <summary>
+/// Criação de evento: o evento aponta para exatamente um tipo de quiz e o término precisa estar no futuro. O push do
+/// evento novo (ADR-0010 §5, gatilho 1) é gravado na mesma transação do evento.
+/// </summary>
 public static class CreateLiveEvent
 {
     public const int TitleMax = 120;
@@ -33,8 +37,8 @@ public static class CreateLiveEvent
 
     /// <exception cref="DomainException">Dado inválido (mensagem em português, própria para exibir).</exception>
     public static async Task<Guid> HandleAsync(
-        IAppDbContext db, IClock clock, string? title, string? subtitle, QuizType quizType, DateTimeOffset endsAt,
-        CancellationToken cancellationToken)
+        IAppDbContext db, IClock clock, PushTriggers push, string? title, string? subtitle, QuizType quizType,
+        DateTimeOffset endsAt, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(quizType))
         {
@@ -51,13 +55,15 @@ public static class CreateLiveEvent
             throw new DomainException($"O subtítulo deve ter até {SubtitleMax} caracteres.");
         }
 
-        if (endsAt <= clock.UtcNow)
+        var now = clock.UtcNow;
+        if (endsAt <= now)
         {
             throw new DomainException("O término deve estar no futuro.");
         }
 
-        var liveEvent = new LiveEvent(title ?? "", subtitle?.Trim() ?? "", quizType, endsAt.ToUniversalTime(), clock.UtcNow);
+        var liveEvent = new LiveEvent(title ?? "", subtitle?.Trim() ?? "", quizType, endsAt.ToUniversalTime(), now);
         db.LiveEvents.Add(liveEvent);
+        await push.EventNewAsync(liveEvent, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return liveEvent.Id;
     }

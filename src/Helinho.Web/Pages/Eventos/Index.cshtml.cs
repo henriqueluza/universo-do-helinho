@@ -1,13 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using Helinho.Application.Abstractions;
 using Helinho.Application.LiveEvents;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Helinho.Web.Pages.Eventos;
 
-public sealed class IndexModel(IAppDbContext db, IClock clock) : PageModel
+public sealed class IndexModel(IAppDbContext db, IClock clock, PushTriggers push) : PageModel
 {
     public IReadOnlyList<LiveEventRow> Events { get; private set; } = [];
 
@@ -28,7 +29,7 @@ public sealed class IndexModel(IAppDbContext db, IClock clock) : PageModel
             try
             {
                 var endsAt = BrasiliaTime.ToUtc(Input.EndsAt!.Value);
-                await CreateLiveEvent.HandleAsync(db, clock, Input.Title, Input.Subtitle, Input.QuizType!.Value, endsAt, ct);
+                await CreateLiveEvent.HandleAsync(db, clock, push, Input.Title, Input.Subtitle, Input.QuizType!.Value, endsAt, ct);
                 Saved = "Evento criado.";
                 return RedirectToPage();
             }
