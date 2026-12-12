@@ -44,6 +44,8 @@ O que não foi conferido e fica para a Issue do adaptador (seção 16): a assina
 - `FirebaseApp.Create(AppOptions, string)`, `AppOptions.HttpClientFactory`, `FirebaseMessaging.GetMessaging(FirebaseApp)`, `SendAsync(Message, CancellationToken)` e `FirebaseMessagingException.MessagingErrorCode` com os sete códigos da seção 4.2 existem como descritos. `Create` lança `ArgumentException` se o nome já existe.
 - A repetição embutida do SDK (`RetryOptions.Default`, interna) faz até 4 tentativas, com espera exponencial e teto de 30 s, só em **503** e falha de transporte; 500 não é repetido pelo SDK e cai na política da fila.
 
+**Conferido na fatia 3b (#453, 11/12/2026).** No `FirebaseAdmin` 3.7.1, `Message.Token` está marcado como obsoleto em favor de `Fid`. O adaptador mantém `Token` (com `#pragma` para CS0618), porque o jogo envia o token de registro do FCM (contrato P24). `CreateWithHttpClientFactory` é aplicado à credencial para que a busca do token OAuth passe pelo mesmo cliente HTTP do envio. O vocabulário de `LastError` é fechado e vem da tabela da seção 4.2: `token_unregistered`, `token_sender_mismatch`, `token_invalid`, `payload_invalid`, `fcm_quota_exceeded` (espera mínima de 1 minuto ou `Retry-After`), `fcm_unavailable` (503, falha de rede e códigos desconhecidos), `fcm_internal`, `fcm_timeout`, `fcm_third_party_auth`, `fcm_unauthenticated`, `fcm_permission_denied`, `fcm_auth_failed` (servidor de token OAuth recusou) e `fcm_auth_unavailable` (servidor de token com 5xx).
+
 ## 3. Decisão (resumo)
 
 | # | Decisão | Seção |
@@ -135,7 +137,7 @@ Regras comuns a todos:
 | 1 | Evento novo criado no painel | Todos os alunos elegíveis (o evento é global: `LiveEvent` não tem unidade) | Na criação do evento, na mesma transação (`IJobQueue.Enqueue` sem salvar, ADR-0003 §5.5). Fora da janela, sai às 9h do dia seguinte se o evento ainda estiver ativo | "Evento novo no Universo do Helinho!" / "Os quizzes de {tipo} valem mais por tempo limitado. Vem jogar!" | `event-new:{eventId}` |
 | 2 | Evento terminando (faltam 24 horas) | Alunos elegíveis que **ainda não responderam** no evento: nenhuma resposta com alternativa (`QuizAnswer.OptionKey` não nulo) a pergunta do `quiz_type` do evento desde `LiveEvent.CreatedAt` | Pelo relógio do push (seção 8.3), no primeiro minuto dentro da janela em que faltam 24 horas ou menos para `EndsAt`. **Não dispara** se o evento foi criado com menos de 24 horas de duração (o gatilho 1 já avisou) | "O evento está acabando!" / "Faltam poucas horas para o evento de {tipo}. Ainda dá tempo de jogar." | `event-ending:{eventId}` |
 | 3 | Missões do dia | Alunos elegíveis que **não jogaram no dia** (nenhuma `QuizAnswer` com `AnsweredAt` no dia corrente de Brasília) | Pelo relógio, **às 17h de Brasília**, todos os dias, só se houver ao menos uma missão cadastrada | "Suas missões de hoje estão esperando" / "Complete as missões do dia e ganhe XP extra." | `daily-quests:{yyyy-mm-dd}` |
-| 4 | Conquista desbloqueada | O próprio aluno | Na gravação que desbloqueia (`BadgeRules.UnlockAsync`), na mesma transação da resposta. Fora da janela ou sem vaga no dia, **é descartada** (não é adiada) | "Conquista nova!" / "Você desbloqueou \"{título da conquista}\". Veja no seu perfil." | `badge:{badgeCode}` |
+| 4 | Conquista desbloqueada | O próprio aluno | Na gravação que desbloqueia (`BadgeRules.UnlockAsync`), na mesma transação da resposta. Fora da janela ou sem vaga no dia, **é descartada** (não é adiada) | "Conquista nova!" / "Você desbloqueou \"{título da conquista}\". Veja no seu perfil." | `badge:{badgeCode}` (a `IdempotencyKey` do `push.fanout` leva também o aluno: ver §8.1) |
 | 5 | Aviso manual | Alunos elegíveis da unidade escolhida (ou de todas, se master) | 5 minutos depois da confirmação no painel; fora da janela, às 9h do dia seguinte | Título fixo "Recado da sua unidade" (administrador) ou "Recado do Universo do Helinho" (master, todas as unidades) / corpo escrito pelo administrador (seção 7) | `notice:{noticeId}` |
 
 `{tipo}` é o rótulo de exibição do `quiz_type` (Ambiental, Conhecimento, Esportivo, Cultural, Diversidade). `{título da conquista}` sai de `BadgeCatalog`, nunca de texto digitado.
@@ -159,6 +161,7 @@ Como a prioridade funciona, já que os gatilhos chegam em horas diferentes e uma
 
 - **Quem chega primeiro na janela leva a vaga do dia.** A prioridade decide os empates: quando vários trabalhos de distribuição ficam prontos no mesmo instante (às 9h, quando saem os adiados da noite), o relógio os agenda com 30 segundos de diferença na ordem acima, e o laço do tratador os pega por `NextAttemptAt`.
 - **Evento novo sem vaga é adiado**, uma vez, para as 9h do dia seguinte, se o evento ainda estiver ativo nesse horário. É o único que vale a pena guardar.
+- **Nota (11/12/2026, fatia 4a): como o adiamento foi feito.** O tratador adia com `Retry` do próprio trabalho (`outside_window` fora da janela, `no_slot` sem vaga), sem criar um segundo trabalho: o payload e a chave `push.fanout:<RefKey>` não mudam, e o processador grava o que já foi distribuído junto com o `Retry`. "Adiado uma vez" vale por motivo: um evento criado à noite espera as 9h (`outside_window`) e, se às 9h ainda não houver vaga, adia mais uma vez (`no_slot`) para as 9h seguintes; depois disso quem continua sem vaga fica sem. **Custo:** cada `Retry` gasta uma das 3 tentativas do §8.2, então esse evento usa as 3 e não sobra folga para erro transitório no último dia. Aceito nesta fatia; se a falta de folga incomodar, subir `MaxAttempts` do fanout.
 - **Evento terminando, conquista e lembrete sem vaga são descartados.** O jogo continua mostrando o evento e as missões na Home; ninguém perde nada além do aviso.
 - **O lembrete das 17h é naturalmente o último:** só alcança quem não recebeu nada no dia e não jogou.
 - **Fora da janela:** gatilhos 1 e 5 esperam as 9h; gatilhos 2 e 3 só são criados dentro da janela; o gatilho 4 é descartado. A entrega que, por repetição, cairia depois das 19h espera as 9h seguintes se o prazo dela (`ExpiresAt`) permitir; senão expira.
@@ -189,7 +192,7 @@ Alternativa descartada: segurar os automáticos para um horário único do dia, 
 | Quem cria | Gatilhos 1 e 4 na transação da regra de negócio; gatilhos 2 e 3 pelo relógio (8.3); gatilho 5 ao confirmar o aviso, com `NextAttemptAt` = `SendAt` | o tratador de `push.fanout` |
 | `SubjectId` | o evento, o aluno (conquista), o aviso ou nulo (lembrete) | o `PushToken` |
 | `Payload` | `{"v":1,"trigger":"event_new","ref":"<id ou código>"}` e mais nada | `{"v":1,"notificationId":"<id>"}` e mais nada |
-| `IdempotencyKey` | `push.fanout:<RefKey>` (ex.: `push.fanout:daily-quests:2026-12-07`) | `push.deliver:<notificationId>:<pushTokenId>` |
+| `IdempotencyKey` | `push.fanout:<RefKey>` (ex.: `push.fanout:daily-quests:2026-12-07`). Na conquista é `push.fanout:badge:<código>:<studentId>`: a chave de idempotência é global, e sem o aluno a conquista de um barraria a mesma conquista de todos os outros | `push.deliver:<notificationId>:<pushTokenId>` |
 | O que faz | Resolve destinatários, aplica janela, limite e prioridade (seção 6), grava uma linha em `PushNotifications` por aluno e um `push.deliver` por aparelho. Tudo no contexto, salvo junto com a conclusão (ADR-0003 §6.6) | Monta a `PushMessage` com o texto fixo do gatilho (ou o corpo do aviso), chama `IPushSender`, apaga o token quando o FCM diz que é inválido |
 
 O `Payload` segue a regra do ADR-0003 §5.1: sem destinatário, sem token, sem texto digitado. O corpo do aviso fica em `PushNotices` e é lido na entrega; o token fica em `PushTokens` e é lido pelo `SubjectId`.
@@ -205,6 +208,8 @@ O `Payload` segue a regra do ADR-0003 §5.1: sem destinatário, sem token, sem t
 | Posse | 2 min | 4 min (20 × 10 s + folga) |
 | `ExpiresAt` | evento novo: `EndsAt`; evento terminando: `EndsAt`; lembrete: 19h do dia; conquista: 19h do dia; aviso: `SendAt` + 24 h | o da notificação: igual ao da distribuição, limitado a 24 horas |
 
+Nota (fatia 4a): o adiamento do tratador (`Retry` por `outside_window` ou `no_slot`) conta como tentativa; ver a nota do §6.
+
 Resultados: `Sent` → `Succeeded`; `TokenInvalid` → apaga o token e `Fail`; `PayloadInvalid` → `Fail` com log em `Error`; `Transient` → `Retry`; `AccountProblem` → `Suspend` (ADR-0003 §6.3). O tratador de entrega só apaga o token se ele ainda for o mesmo (`PushToken.Id` e `Token` iguais), para não apagar um registro novo do mesmo aparelho.
 
 ### 8.3 Relógio do push
@@ -213,7 +218,7 @@ Os gatilhos 2 e 3 não nascem de uma ação de alguém. Um laço a mais no `Back
 
 - **Lembrete:** se são 17h ou mais e ainda não há trabalho do dia, enfileira `push.fanout` com a chave `push.fanout:daily-quests:<data>`.
 - **Evento terminando:** para cada evento ativo com `EndsAt − agora ≤ 24 h` e `EndsAt − CreatedAt > 24 h`, enfileira com a chave `push.fanout:event-ending:<eventId>`.
-- **Adiados da noite:** não precisam do relógio; foram enfileirados com `NextAttemptAt` = 9h.
+- **Adiados da noite:** não precisam do relógio. Nota (fatia 4a): o tratador os adia com `Retry` e `NextAttemptAt` = 9h no próprio trabalho (ver a nota do §6), e não com um trabalho novo; o custo é uma tentativa do §8.2 por adiamento.
 
 O índice único de `IdempotencyKey` faz o relógio ser seguro com duas réplicas (deploy) e a cada minuto: a segunda tentativa de enfileirar cai no índice e é ignorada. As linhas finais somem em 30 dias (ADR-0003 §5.6), mas a chave só precisa valer no dia (lembrete) ou até `EndsAt` (evento).
 

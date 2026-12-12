@@ -3,6 +3,8 @@ using System.Threading.RateLimiting;
 using Helinho.Application.Identidade;
 using Helinho.Infrastructure.DependencyInjection;
 using Helinho.Infrastructure.Persistence;
+using Helinho.Web.Api;
+using Helinho.Web.Api.Auth;
 using Helinho.Web.Panel;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
@@ -34,6 +36,7 @@ public static class IdentidadeArea
         // AddApiLogin (AddIdentityCore) volta a registrar a fábrica padrão e apagaria a claim de unidade do cookie do painel.
         services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, UnitClaimsPrincipalFactory>();
         services.AddTokensDeLink();
+        services.AddSingleton<LoginConcurrency>();
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -81,6 +84,8 @@ public static class IdentidadeArea
     /// </summary>
     public static WebApplication UsePaginaDeLimite(this WebApplication app)
     {
+        // Primeiro do pipeline do app (dentro da página de exceção de Development): pega também o banco do Bearer (#482).
+        app.UseMiddleware<TransientDatabaseFailure>();
         app.UseWhen(
             context => UsaPaginaDeLimite(context.Request.Path),
             branch => branch.UseStatusCodePagesWithReExecute(LimiteExcedidoPath, "?c={0}"));

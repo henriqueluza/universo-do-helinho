@@ -36,7 +36,7 @@ public class PushTokenTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Registrar_o_mesmo_token_de_novo_nao_duplica()
+    public async Task Registrar_o_mesmo_token_de_novo_nao_duplica_e_renova_a_data_de_registro()
     {
         await using var factory = new HelinhoWebFactory(postgres);
         var web = factory.WithTestSessions();
@@ -45,9 +45,19 @@ public class PushTokenTests(PostgresFixture postgres)
         var body = new { token = "tok-b-" + userId, platform = "ios" };
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/devices/push-token", body, Ct)).StatusCode);
+        var first = Assert.Single(await RowsAsync(web, userId));
+        await using (var scope = web.Services.CreateAsyncScope())
+        {
+            var stale = DateTimeOffset.UtcNow.AddDays(-80); // ADR-0010 §8.4: perto dos 90 dias da limpeza
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().PushTokens.Where(t => t.Id == first.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(t => t.RegisteredAt, stale), Ct);
+        }
+
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/devices/push-token", body, Ct)).StatusCode);
 
-        Assert.Single(await RowsAsync(web, userId));
+        var renewed = Assert.Single(await RowsAsync(web, userId));
+        Assert.Equal((first.Id, first.Token), (renewed.Id, renewed.Token)); // mesma linha: o push.deliver pendente continua valendo
+        Assert.True(renewed.RegisteredAt >= first.RegisteredAt, "RegisteredAt não foi renovado.");
     }
 
     [Fact]
