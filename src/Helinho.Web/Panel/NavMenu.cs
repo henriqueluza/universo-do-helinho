@@ -20,6 +20,7 @@ public static class NavMenu
         new("Dashboard", "/Dashboard", "i-dash", 1),
         new("Alunos", "/Alunos", "i-alunos", 2),
         new("Desempenho", "/Desempenho", "i-desemp", 9),
+        new("Avisos", "/Avisos", "i-aviso", 3),
         new("Questões", "/Questoes", "i-quest", 4, GroupContent),
         new("Missões", "/Missoes", "i-miss", 3, GroupContent),
         new("Curiosidades", "/Curiosidades", "i-curio", 5, GroupContent),

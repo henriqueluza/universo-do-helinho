@@ -1,0 +1,156 @@
+@page
+@model Helinho.Web.Pages.Avisos.IndexModel
+@using Helinho.Application.LiveEvents
+@using Helinho.Application.Push
+@{
+    ViewData["Title"] = "Avisos";
+    var bodyError = ModelState["Input.Body"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var unitError = ModelState["Input.UnitId"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var selected = Model.Input.UnitId;
+    var recipients = Model.IsMaster
+        ? (selected is { } s ? Model.Audience.ByUnit.GetValueOrDefault(s) : Model.Audience.All)
+        : Model.Audience.All;
+    var body = Model.Input.Body?.Trim();
+    var allUnits = Model.IsMaster && selected is null;
+}
+<div class="page-head">
+    <p class="sub">Recados que chegam como notificação no celular dos alunos. O recado sai 5 minutos depois de enviado; até lá, dá para cancelar.</p>
+</div>
+
+@if (Model.Saved is not null)
+{
+    <div class="note ok" role="status"><svg aria-hidden="true"><use href="#i-ok" /></svg><span>@Model.Saved</span></div>
+}
+@if (Model.Failed is not null)
+{
+    <div class="note" role="alert"><svg aria-hidden="true"><use href="#i-alert" /></svg><span>@Model.Failed</span></div>
+}
+
+@if (!Model.Enabled)
+{
+    <section class="panel panel-pad" id="avisos-desligado" aria-label="Envio desligado">
+        <div class="empty">
+            <img src="~/img/cara-helinho.webp" alt="" width="117" height="120" />
+            <b>Envio de notificações desligado neste ambiente.</b>
+            <p>Não dá para escrever recados aqui. A lista abaixo continua disponível.</p>
+        </div>
+    </section>
+}
+else
+{
+    <div class="maker" data-notice>
+        <form class="maker-form panel panel-pad form" method="post" novalidate aria-labelledby="novo-aviso-titulo">
+            <div class="panel-head"><h2 id="novo-aviso-titulo">Novo recado</h2></div>
+            @if (bodyError is not null || unitError is not null)
+            {
+                <div class="alert" role="alert" tabindex="-1" id="resumo-erros" autofocus>
+                    <svg aria-hidden="true"><use href="#i-alert" /></svg>
+                    <ul>
+                        @if (unitError is not null) { <li><a href="#Input_UnitId">@unitError</a></li> }
+                        @if (bodyError is not null) { <li><a href="#Input_Body">@bodyError</a></li> }
+                    </ul>
+                </div>
+            }
+            <div class="note info"><svg aria-hidden="true"><use href="#i-info" /></svg><span>@NoticeText.Guidance</span></div>
+            <div class="form-grid">
+                @if (Model.IsMaster)
+                {
+                    <div class="field full">
+                        <label asp-for="Input.UnitId">Quem recebe</label>
+                        <select class="select select-lg" asp-for="Input.UnitId" data-unit
+                                aria-invalid="@(unitError is null ? null : "true")" aria-describedby="@(unitError is null ? null : "Input_UnitId-erro")">
+                            <option value="" data-recipients="@Model.Audience.All">Todas as unidades</option>
+                            @foreach (var u in Model.Units)
+                            {
+                                <option value="@u.Id" data-recipients="@Model.Audience.ByUnit.GetValueOrDefault(u.Id)">@u.Name</option>
+                            }
+                        </select>
+                        @if (unitError is not null) { <p id="Input_UnitId-erro" class="field-error">@unitError</p> }
+                    </div>
+                }
+                else
+                {
+                    <p class="field full sub-label">Recebem os alunos da unidade @Model.OwnUnit.</p>
+                }
+                <div class="field full">
+                    <label asp-for="Input.Body">Recado <span class="req">(obrigatório)</span></label>
+                    <textarea class="input textarea" asp-for="Input.Body" rows="3" maxlength="140" data-body
+                              aria-invalid="@(bodyError is null ? null : "true")"
+                              aria-describedby="Input_Body-ajuda@(bodyError is null ? "" : " Input_Body-erro")"></textarea>
+                    <small id="Input_Body-ajuda">Uma linha, até 140 caracteres, sem link, e-mail, telefone nem números longos.<span class="count-hint" data-chars hidden></span></small>
+                    @if (bodyError is not null) { <p id="Input_Body-erro" class="field-error">@bodyError</p> }
+                </div>
+            </div>
+            <ul class="tips" aria-label="Orientações para escrever o recado">
+                <li>Escreva para crianças de 6 a 14 anos.</li>
+                <li>Sem compra, propaganda nem pedido de dado.</li>
+                <li>Sem urgência artificial (&ldquo;só hoje!&rdquo;) nem medo.</li>
+                <li>Fale da atividade da unidade e do jogo.</li>
+            </ul>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit"><svg aria-hidden="true"><use href="#i-aviso" /></svg>Enviar recado</button>
+                <span class="hint" aria-live="polite"><b data-recipients>@recipients</b> <span data-recipients-label>@(recipients == 1 ? "aluno recebe" : "alunos recebem")</span></span>
+            </div>
+        </form>
+
+        <aside class="maker-preview" aria-labelledby="t-prev-aviso">
+            <p class="pv-label"><span id="t-prev-aviso">Como aparece no celular</span><span>mostra o que está no formulário</span></p>
+            @* Ilustração: repete o que o formulário já diz, então fica fora da leitura de tela. *@
+            <div class="phone" aria-hidden="true">
+                <div class="screen">
+                    <div class="pn">
+                        <img src="~/img/helinho-rosto.webp" width="40" height="40" alt="" />
+                        <div>
+                            <p class="pn-app">Universo do Helinho <span>agora</span></p>
+                            <p class="pn-title" data-title data-all="@Helinho.Web.Pages.Avisos.IndexModel.Title(true)" data-one="@Helinho.Web.Pages.Avisos.IndexModel.Title(false)">@Helinho.Web.Pages.Avisos.IndexModel.Title(allUnits)</p>
+                            <p class="pn-body @(string.IsNullOrEmpty(body) ? "is-empty" : null)" data-preview data-empty="Seu recado aparece aqui">@(string.IsNullOrEmpty(body) ? "Seu recado aparece aqui" : body)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+}
+
+<section class="panel panel-pad" aria-label="Recados enviados">
+    <div class="panel-head"><h2>Recados</h2></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty" id="avisos-vazio">
+            <img src="~/img/cara-helinho.webp" alt="" width="117" height="120" />
+            <b>Nenhum recado ainda.</b>
+            <p>Os recados escritos aqui aparecem nesta lista, com quem enviou e quando.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <caption class="visually-hidden">Recados, com autor, horários (Brasília), situação e número de alunos</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Recado</th><th scope="col">Autor</th><th scope="col">Criado</th><th scope="col">Sai às</th>
+                        <th scope="col">Alunos</th><th scope="col">Situação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var (css, text) = Helinho.Web.Pages.Avisos.IndexModel.Badge(r.State);
+                        <tr>
+                            <th scope="row">
+                                @(r.Body ?? "Texto apagado")
+                                <small>@r.Unit</small>
+                            </th>
+                            <td>@r.Author</td>
+                            <td>@BrasiliaTime.ToLocal(r.CreatedAt).ToString("dd/MM HH:mm")</td>
+                            <td>@BrasiliaTime.ToLocal(r.SendAt).ToString("dd/MM HH:mm")</td>
+                            <td>@(r.Recipients?.ToString() ?? "—")</td>
+                            <td><span class="tag @css">@text</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
