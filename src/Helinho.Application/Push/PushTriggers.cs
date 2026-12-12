@@ -19,4 +19,17 @@ public sealed class PushTriggers(IJobQueue queue, IPushAvailability availability
             await queue.EnqueueAsync(request, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Gatilho 4: fora da janela <see cref="PushRules.FanoutOrNull"/> devolve nulo (o tratador descartaria a conquista, §6),
+    /// e a resposta do quiz grava sem o aviso.
+    /// </summary>
+    public async Task BadgeAsync(Guid studentId, string badgeCode, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (availability.IsEnabled && PushRules.FanoutOrNull(PushTrigger.Badge, badgeCode, studentId,
+                PushRules.FanoutExpiresAt(PushTrigger.Badge, now), now) is { } request)
+        {
+            await queue.EnqueueAsync(request, cancellationToken);
+        }
+    }
 }

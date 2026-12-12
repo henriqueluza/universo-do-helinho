@@ -1,5 +1,6 @@
 using Helinho.Application.Abstractions;
 using Helinho.Application.Contracts;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,7 @@ public static class AnswerQuiz
     private static readonly TimeSpan BrasiliaOffset = TimeSpan.FromHours(-3);
 
     public static async Task<AnswerResult> HandleAsync(
-        IAppDbContext db, ICurrentStudent current, IClock clock, string? questionId, string? optionId,
+        IAppDbContext db, ICurrentStudent current, IClock clock, PushTriggers push, string? questionId, string? optionId,
         CancellationToken cancellationToken)
     {
         var studentId = current.StudentId;
@@ -113,7 +114,7 @@ public static class AnswerQuiz
 
         // P22: conquistas na mesma gravação da resposta. O XP novo (nível 10) é o do aluno mais o ganho desta resposta.
         await BadgeRules.UnlockAsync(
-            db, new BadgeContext(studentId, question.QuizType, isCorrect, timedOut, !hasNext, student.Xp + xpGained, now), cancellationToken);
+            db, push, new BadgeContext(studentId, question.QuizType, isCorrect, timedOut, !hasNext, student.Xp + xpGained, now), cancellationToken);
 
         int xp;
         try

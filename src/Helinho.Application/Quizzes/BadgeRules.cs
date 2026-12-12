@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,8 @@ public sealed record BadgeContext(
 /// Regras de desbloqueio das seis conquistas oficiais (P22), avaliadas na mesma gravação do POST /quiz/{id}/answer.
 /// As contagens somam a resposta atual (ainda não gravada) às já gravadas. Só respostas com alternativa contam,
 /// exceto a conclusão da sessão de diversidade (<c>leitor-da-lia</c>). <c>visitou-o-atelie</c> = primeira resposta em cultural.
-/// Cada selo é concedido uma vez (índice único aluno+selo + checagem prévia).
+/// Cada selo é concedido uma vez (índice único aluno+selo + checagem prévia). Cada selo novo enfileira o push da conquista
+/// (ADR-0010 §5, gatilho 4) na mesma gravação.
 /// </summary>
 public static class BadgeRules
 {
@@ -25,7 +27,7 @@ public static class BadgeRules
 
     private static readonly TimeSpan BrasiliaOffset = TimeSpan.FromHours(-3);
 
-    public static async Task UnlockAsync(IAppDbContext db, BadgeContext ctx, CancellationToken cancellationToken)
+    public static async Task UnlockAsync(IAppDbContext db, PushTriggers push, BadgeContext ctx, CancellationToken cancellationToken)
     {
         var owned = await db.StudentBadges.Where(sb => sb.StudentId == ctx.StudentId)
             .Select(sb => sb.BadgeId).ToListAsync(cancellationToken);
@@ -76,6 +78,7 @@ public static class BadgeRules
         foreach (var code in earned)
         {
             db.StudentBadges.Add(new StudentBadge(ctx.StudentId, pending[code].Id, ctx.Now));
+            await push.BadgeAsync(ctx.StudentId, code, ctx.Now, cancellationToken);
         }
     }
 
