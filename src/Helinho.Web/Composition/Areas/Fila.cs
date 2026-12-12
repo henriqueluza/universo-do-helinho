@@ -66,6 +66,7 @@ public sealed partial class JobWorker(
         {
             _lanes = JobLane.From(scope.ServiceProvider.GetServices<IJobHandler>()); // política inválida: a aplicação não sobe
             // ADR-0010 §8.5: com o push desligado o relógio não roda. Sem a área Push (testes só com a fila), também não.
+            // Lido uma vez: Push:Provider vem de variável de ambiente e só muda com novo deploy, que reinicia o trabalhador.
             _pushClock = scope.ServiceProvider.GetService<IPushAvailability>() is { IsEnabled: true }
                 && scope.ServiceProvider.GetService<PushClock>() is not null;
         }
