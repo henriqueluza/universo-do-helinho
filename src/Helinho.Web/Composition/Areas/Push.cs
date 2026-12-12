@@ -1,4 +1,5 @@
 using Helinho.Application.Abstractions;
+using Helinho.Application.Push;
 using Helinho.Infrastructure.Fakes;
 using Helinho.Infrastructure.Push;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -42,6 +43,8 @@ public static class PushArea
             { UsesFcm: true } => provider.GetRequiredService<FcmPushSender>(),
             _ => provider.GetRequiredService<FakePushSender>(),
         });
+        // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
+        services.AddScoped<IJobHandler, PushFanoutJob>();
         return services;
     }
 

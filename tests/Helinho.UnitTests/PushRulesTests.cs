@@ -85,6 +85,20 @@ public class PushRulesTests
     }
 
     [Fact]
+    public void Conquista_fora_da_janela_ou_pedido_vencido_vira_nulo_em_vez_de_quebrar_quem_chama()
+    {
+        var (student, badge) = (Guid.NewGuid(), BadgeCatalog.Nivel10);
+        var late = Brasilia(20, 0);
+
+        Assert.Null(PushRules.FanoutOrNull(PushTrigger.Badge, badge, student, PushRules.FanoutExpiresAt(PushTrigger.Badge, late), late));
+        Assert.Null(PushRules.FanoutOrNull(PushTrigger.Badge, badge, student, Brasilia(19, 0), Brasilia(8, 59))); // prazo ok, fora da janela
+        Assert.Null(PushRules.FanoutOrNull(PushTrigger.EventNew, Guid.NewGuid().ToString(), null, Brasilia(10, 0), Brasilia(10, 0)));
+        Assert.NotNull(PushRules.FanoutOrNull(PushTrigger.Badge, badge, student, Brasilia(19, 0), Brasilia(18, 59)));
+        Assert.NotNull(PushRules.FanoutOrNull(PushTrigger.EventNew, Guid.NewGuid().ToString(), null, Brasilia(10, 0, day: 1), late));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PushRules.Fanout(PushTrigger.Badge, badge, student, Brasilia(19, 0), late));
+    }
+
+    [Fact]
     public void Entrega_e_uma_por_aparelho_e_vale_no_maximo_24_horas()
     {
         var (notification, token) = (Guid.NewGuid(), Guid.NewGuid());
