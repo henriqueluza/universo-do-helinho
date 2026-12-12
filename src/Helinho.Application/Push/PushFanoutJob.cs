@@ -62,7 +62,8 @@ public sealed class PushFanoutJob(IAppDbContext db, IJobQueue queue, IPushAvaila
             {
                 s.Id,
                 s.UserId,
-                Busy = limited && db.PushNotifications.Any(n => n.StudentId == s.Id && n.LocalDay == day && n.Trigger != PushTrigger.Notice),
+                Busy = limited && db.PushNotifications.Count(n => n.StudentId == s.Id && n.LocalDay == day && n.Trigger != PushTrigger.Notice)
+                    >= PushRules.DailyAutomaticLimit,
             })
             .ToListAsync(cancellationToken);
         var granted = candidates.Where(c => !c.Busy).ToList();
