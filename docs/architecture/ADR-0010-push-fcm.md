@@ -161,6 +161,7 @@ Como a prioridade funciona, já que os gatilhos chegam em horas diferentes e uma
 
 - **Quem chega primeiro na janela leva a vaga do dia.** A prioridade decide os empates: quando vários trabalhos de distribuição ficam prontos no mesmo instante (às 9h, quando saem os adiados da noite), o relógio os agenda com 30 segundos de diferença na ordem acima, e o laço do tratador os pega por `NextAttemptAt`.
 - **Evento novo sem vaga é adiado**, uma vez, para as 9h do dia seguinte, se o evento ainda estiver ativo nesse horário. É o único que vale a pena guardar.
+- **Nota (11/12/2026, fatia 4a): como o adiamento foi feito.** O tratador adia com `Retry` do próprio trabalho (`outside_window` fora da janela, `no_slot` sem vaga), sem criar um segundo trabalho: o payload e a chave `push.fanout:<RefKey>` não mudam, e o processador grava o que já foi distribuído junto com o `Retry`. "Adiado uma vez" vale por motivo: um evento criado à noite espera as 9h (`outside_window`) e, se às 9h ainda não houver vaga, adia mais uma vez (`no_slot`) para as 9h seguintes; depois disso quem continua sem vaga fica sem. **Custo:** cada `Retry` gasta uma das 3 tentativas do §8.2, então esse evento usa as 3 e não sobra folga para erro transitório no último dia. Aceito nesta fatia; se a falta de folga incomodar, subir `MaxAttempts` do fanout.
 - **Evento terminando, conquista e lembrete sem vaga são descartados.** O jogo continua mostrando o evento e as missões na Home; ninguém perde nada além do aviso.
 - **O lembrete das 17h é naturalmente o último:** só alcança quem não recebeu nada no dia e não jogou.
 - **Fora da janela:** gatilhos 1 e 5 esperam as 9h; gatilhos 2 e 3 só são criados dentro da janela; o gatilho 4 é descartado. A entrega que, por repetição, cairia depois das 19h espera as 9h seguintes se o prazo dela (`ExpiresAt`) permitir; senão expira.
@@ -207,6 +208,8 @@ O `Payload` segue a regra do ADR-0003 §5.1: sem destinatário, sem token, sem t
 | Posse | 2 min | 4 min (20 × 10 s + folga) |
 | `ExpiresAt` | evento novo: `EndsAt`; evento terminando: `EndsAt`; lembrete: 19h do dia; conquista: 19h do dia; aviso: `SendAt` + 24 h | o da notificação: igual ao da distribuição, limitado a 24 horas |
 
+Nota (fatia 4a): o adiamento do tratador (`Retry` por `outside_window` ou `no_slot`) conta como tentativa; ver a nota do §6.
+
 Resultados: `Sent` → `Succeeded`; `TokenInvalid` → apaga o token e `Fail`; `PayloadInvalid` → `Fail` com log em `Error`; `Transient` → `Retry`; `AccountProblem` → `Suspend` (ADR-0003 §6.3). O tratador de entrega só apaga o token se ele ainda for o mesmo (`PushToken.Id` e `Token` iguais), para não apagar um registro novo do mesmo aparelho.
 
 ### 8.3 Relógio do push
@@ -215,7 +218,7 @@ Os gatilhos 2 e 3 não nascem de uma ação de alguém. Um laço a mais no `Back
 
 - **Lembrete:** se são 17h ou mais e ainda não há trabalho do dia, enfileira `push.fanout` com a chave `push.fanout:daily-quests:<data>`.
 - **Evento terminando:** para cada evento ativo com `EndsAt − agora ≤ 24 h` e `EndsAt − CreatedAt > 24 h`, enfileira com a chave `push.fanout:event-ending:<eventId>`.
-- **Adiados da noite:** não precisam do relógio; foram enfileirados com `NextAttemptAt` = 9h.
+- **Adiados da noite:** não precisam do relógio. Nota (fatia 4a): o tratador os adia com `Retry` e `NextAttemptAt` = 9h no próprio trabalho (ver a nota do §6), e não com um trabalho novo; o custo é uma tentativa do §8.2 por adiamento.
 
 O índice único de `IdempotencyKey` faz o relógio ser seguro com duas réplicas (deploy) e a cada minuto: a segunda tentativa de enfileirar cai no índice e é ignorada. As linhas finais somem em 30 dias (ADR-0003 §5.6), mas a chave só precisa valer no dia (lembrete) ou até `EndsAt` (evento).
 
