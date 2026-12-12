@@ -10,13 +10,14 @@ using Microsoft.Extensions.Options;
 namespace Helinho.IntegrationTests;
 
 /// <summary>
-/// Issue #460 (parte 2 da #452): a área Push na subida (ADR-0010 §8.5 e §9). Um host real só (com <c>Off</c>), para não esgotar inotify no CI;
+/// Issues #460 (parte 2 da #452) e #453: a área Push na subida (ADR-0010 §8.5 e §9). Um host real só (com <c>Off</c>), para não esgotar inotify no CI;
 /// os outros provedores passam pela mesma composição (<c>AddPush</c>) e pelo mesmo <see cref="IStartupValidator"/> que o host roda.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class PushProviderTests(PostgresFixture postgres)
 {
     private const string Key = "chave-privada-sintetica";
+    private const string NotServiceAccount = "Push:Fcm:ServiceAccountJson é obrigatório com Push:Provider=Fcm e precisa ser o JSON de uma conta de serviço (type service_account, com client_email e private_key).";
 
     private static ServiceProvider Compose(params (string Key, string Value)[] settings) =>
         new ServiceCollection().AddLogging()
@@ -38,19 +39,41 @@ public class PushProviderTests(PostgresFixture postgres)
         }
     }
 
+    [Fact]
+    public void Fcm_com_conta_de_servico_valida_sobe_e_a_porta_e_o_adaptador_do_FCM()
+    {
+        using var provider = Compose(("Push:Provider", "Fcm"), ("Push:Fcm:ProjectId", "projeto-sintetico"), ("Push:Fcm:ServiceAccountJson", SyntheticServiceAccount()));
+
+        provider.GetRequiredService<IStartupValidator>().Validate();
+
+        Assert.IsType<FcmPushSender>(provider.GetRequiredService<IPushSender>());
+        Assert.Same(provider.GetRequiredService<IPushSender>(), provider.GetRequiredService<IPushSender>());
+        Assert.True(provider.GetRequiredService<IPushAvailability>().IsEnabled);
+    }
+
     [Theory]
-    [InlineData("{\"type\":\"service_account\",\"client_email\":\"envio@example.org\",\"private_key\":\"" + Key + "\"}", 1)]
-    [InlineData("{\"type\":\"authorized_user\",\"private_key\":\"" + Key + "\"}", 2)]
-    public void Fcm_derruba_a_subida_ate_a_fatia_3b_sem_repetir_o_segredo(string json, int failures)
+    [InlineData("{\"type\":\"service_account\",\"client_email\":\"envio@example.org\",\"private_key\":\"" + Key + "\"}", PushArea.FcmCredentialUnusable)]
+    [InlineData("{\"type\":\"authorized_user\",\"private_key\":\"" + Key + "\"}", NotServiceAccount)]
+    public void Fcm_com_credencial_inutilizavel_derruba_a_subida_sem_repetir_o_segredo(string json, string expected)
     {
         using var provider = Compose(("Push:Provider", "Fcm"), ("Push:Fcm:ProjectId", "projeto-sintetico"), ("Push:Fcm:ServiceAccountJson", json));
 
         var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
 
-        Assert.Equal(failures, failure.Failures.Count());
-        Assert.Equal(PushArea.FcmNotAvailable, failure.Failures.Last());
+        var message = Assert.Single(failure.Failures);
+        Assert.Equal(expected, message);
+        Assert.StartsWith("Push:Fcm:ServiceAccountJson", message, StringComparison.Ordinal);
         Assert.DoesNotContain(Key, failure.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>Chave RSA gerada na hora: a credencial é montada de verdade, sem chave no repositório.</summary>
+    private static string SyntheticServiceAccount() => System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+    {
+        ["type"] = "service_account",
+        ["private_key"] = System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKeyPem(),
+        ["client_email"] = "envio@projeto-sintetico.iam.gserviceaccount.com",
+        ["token_uri"] = "https://oauth2.googleapis.com/token",
+    });
 
     [Fact]
     public void Provedor_desconhecido_derruba_a_subida()
@@ -72,6 +95,7 @@ public class PushProviderTests(PostgresFixture postgres)
         var message = new PushMessage("token-sintetico", "ios", "titulo", "corpo", new Dictionary<string, string>(), "evento", DateTimeOffset.UnixEpoch);
 
         Assert.False(scope.ServiceProvider.GetRequiredService<IPushAvailability>().IsEnabled);
+        Assert.Equal("Warning", factory.Services.GetRequiredService<IConfiguration>()["Logging:LogLevel:System.Net.Http.HttpClient"]); // #453
         Assert.IsType<DisabledPushSender>(sender);
         Assert.IsType<PushSendResult.AccountProblem>(await sender.SendAsync(message, TestContext.Current.CancellationToken));
     }

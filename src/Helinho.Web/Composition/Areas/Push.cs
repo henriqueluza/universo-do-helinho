@@ -2,6 +2,7 @@ using Helinho.Application.Abstractions;
 using Helinho.Application.Push;
 using Helinho.Infrastructure.Fakes;
 using Helinho.Infrastructure.Push;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.Web.Composition;
@@ -12,9 +13,9 @@ namespace Helinho.Web.Composition;
 /// </summary>
 public static class PushArea
 {
-    /// <summary>Até a fatia 3b trazer o adaptador, <c>Fcm</c> derruba a subida em vez de cair no Fake sem aviso.</summary>
-    public const string FcmNotAvailable =
-        "Push:Provider=Fcm ainda não é aceito nesta versão: o adaptador do FCM entra na fatia 3b do ADR-0010. Use Fake ou Off.";
+    /// <summary>O JSON tem a forma de conta de serviço, mas o SDK não consegue montar a credencial (chave privada inválida).</summary>
+    public const string FcmCredentialUnusable =
+        "Push:Fcm:ServiceAccountJson não forma uma credencial de conta de serviço utilizável (confira a private_key).";
 
     public static IServiceCollection AddPush(this IServiceCollection services)
     {
@@ -29,15 +30,19 @@ public static class PushArea
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PushOptions>, PushOptionsValidator>();
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<FakePushSender>();
         services.AddSingleton<DisabledPushSender>();
+        // Singleton: a instância nomeada do FirebaseApp é criada uma vez e apagada quando o host para.
+        services.AddSingleton<FcmPushSender>();
         services.AddSingleton<IPushAvailability, PushAvailability>();
-        // Transitório, como e-mail e IA: o adaptador do FCM entra aqui sem mudar o tempo de vida da porta.
-        // IOptionsMonitor é a mesma instância que o ValidateOnStart já validou.
-        services.AddTransient<IPushSender>(provider =>
-            provider.GetRequiredService<IOptionsMonitor<PushOptions>>().CurrentValue.IsOff
-                ? provider.GetRequiredService<DisabledPushSender>()
-                : provider.GetRequiredService<FakePushSender>());
+        // Transitório, como e-mail e IA. IOptionsMonitor é a mesma instância que o ValidateOnStart já validou.
+        services.AddTransient<IPushSender>(provider => provider.GetRequiredService<IOptionsMonitor<PushOptions>>().CurrentValue switch
+        {
+            { IsOff: true } => provider.GetRequiredService<DisabledPushSender>(),
+            { UsesFcm: true } => provider.GetRequiredService<FcmPushSender>(),
+            _ => provider.GetRequiredService<FakePushSender>(),
+        });
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
 
@@ -49,8 +54,10 @@ public static class PushArea
     private sealed class PushOptionsValidator : IValidateOptions<PushOptions>
     {
         public ValidateOptionsResult Validate(string? name, PushOptions options) =>
-            options.Errors().Concat(options.UsesFcm ? [FcmNotAvailable] : []).ToList() is { Count: > 0 } errors
+            options.Errors().ToList() is { Count: > 0 } errors
                 ? ValidateOptionsResult.Fail(errors)
+                : options.UsesFcm && !FcmPushSender.AcceptsCredential(options.ServiceAccountJson) // forma ok, chave quebrada
+                ? ValidateOptionsResult.Fail(FcmCredentialUnusable)
                 : ValidateOptionsResult.Success;
     }
 }
