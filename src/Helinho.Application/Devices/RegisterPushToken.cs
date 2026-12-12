@@ -7,8 +7,9 @@ namespace Helinho.Application.Devices;
 
 /// <summary>
 /// Caso de uso do POST /devices/push-token (P9). Só registra o aparelho do aluno do token; não envia nada.
-/// Idempotente por (usuário, token). Um token pertence a um único usuário: se era de outro aluno (tablet
-/// compartilhado), o registro antigo é removido e o token passa para o atual. O token nunca é logado.
+/// Idempotente por (usuário, token): repetir renova <c>RegisteredAt</c> (ADR-0010 §10). Um token pertence a um único
+/// usuário: se era de outro aluno (tablet compartilhado), o registro antigo é removido e o token passa para o atual.
+/// O token nunca é logado.
 /// </summary>
 public static class RegisterPushToken
 {
@@ -39,13 +40,16 @@ public static class RegisterPushToken
         // do mesmo aluno) leem o estado antigo e gravam duas linhas. O índice do banco é só (UserId, Token).
         await using var transaction = await db.BeginLockedTransactionAsync("push-token:" + token, cancellationToken);
         var existing = await db.PushTokens.Where(t => t.Token == token).ToListAsync(cancellationToken);
-        if (existing.Count == 1 && existing[0].UserId == userId && existing[0].Platform == platform)
+        if (existing is [var same] && same.UserId == userId && same.Platform == platform)
         {
-            return true;
+            same.Renew(clock.UtcNow); // ADR-0010 §8.4 e §10: novo registro renova o prazo de 90 dias; Id e Token ficam
+        }
+        else
+        {
+            db.PushTokens.RemoveRange(existing);
+            db.PushTokens.Add(new PushToken(userId.Value, token, platform, clock.UtcNow));
         }
 
-        db.PushTokens.RemoveRange(existing);
-        db.PushTokens.Add(new PushToken(userId.Value, token, platform, clock.UtcNow));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
