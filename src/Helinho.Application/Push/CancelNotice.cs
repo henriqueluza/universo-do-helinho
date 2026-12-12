@@ -25,8 +25,12 @@ public static class CancelNotice
         }
 
         const string late = "Este recado já saiu ou já foi cancelado.";
-        if (notice.SentAt is not null || notice.CancelledAt is not null
-            || await queue.CancelPendingAsync(PushRules.FanoutJobType, notice.Id, cancellationToken) == 0)
+        if (notice.SentAt is not null || notice.CancelledAt is not null)
+        {
+            return new(NoticeStatus.TooLate, late);
+        }
+
+        if (await queue.CancelPendingAsync(PushRules.FanoutJobType, notice.Id, cancellationToken) == 0)
         {
             return new(NoticeStatus.TooLate, late); // sem trabalho pendente: a distribuição já começou
         }

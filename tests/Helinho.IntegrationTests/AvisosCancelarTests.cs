@@ -4,6 +4,7 @@ using Helinho.Application.Push;
 using Helinho.Domain;
 using Helinho.Domain.Entities;
 using Helinho.Infrastructure.Persistence;
+using Helinho.Infrastructure.Push;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -119,7 +120,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         async Task<IReadOnlyList<NoticeRow>> ListAsync(FakeUser user)
         {
             await using var db = NewContext(user);
-            return await ListNotices.HandleAsync(db, _clock, new Names(), Ct);
+            return await ListNotices.HandleAsync(db, _clock, user, new Names(), Ct);
         }
 
         var forA = await ListAsync(new FakeUser(RoleNames.Admin, a));
@@ -129,6 +130,83 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         Assert.Equal(3, (await ListAsync(new FakeUser(RoleNames.Master, null))).Count);
         _clock.Now = At(10, 6);
         Assert.Equal(NoticeState.Sending, (await ListAsync(new FakeUser(RoleNames.Admin, a)))[0].State);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(RoleNames.Student)]
+    public async Task Sem_papel_de_gestao_nao_cancela_nem_lista(string role)
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        await CreateAsync(new FakeUser(RoleNames.Admin, a), null, "Aviso");
+        await using var db = NewContext(new FakeUser(RoleNames.Master, null));
+        var id = (await db.PushNotices.SingleAsync(Ct)).Id;
+
+        Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(role, a), id)).Status);
+        Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(RoleNames.Admin, null), id)).Status);
+        Assert.Empty(await ListNotices.HandleAsync(db, _clock, new FakeUser(role, a), new Names(), Ct));
+        Assert.Null((await db.PushNotices.AsNoTracking().SingleAsync(Ct)).CancelledAt);
+    }
+
+    [Fact]
+    public async Task Trabalhador_que_grava_primeiro_faz_o_cancelamento_virar_tarde_demais()
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        var admin = new FakeUser(RoleNames.Admin, a);
+        await CreateAsync(admin, null, "Corrida");
+        await using var db = NewContext(admin);
+        var id = (await db.PushNotices.SingleAsync(Ct)).Id;
+        // o trabalhador pega o trabalho (Status é token de concorrência) entre a retirada da fila e a gravação
+        var stale = new RacingQueue(new JobQueue(db, _clock), () =>
+            NewContext(admin).Database.ExecuteSqlRawAsync("UPDATE \"QueueJobs\" SET \"Status\" = 'Processing'", Ct));
+
+        var result = await CancelNotice.HandleAsync(db, stale, admin, _clock, id, Ct);
+
+        Assert.Equal(NoticeStatus.TooLate, result.Status);
+        Assert.Null((await NewContext(admin).PushNotices.AsNoTracking().SingleAsync(n => n.Id == id, Ct)).CancelledAt);
+    }
+
+    [Fact]
+    public async Task Lista_limita_a_50_e_nomeia_conta_removida()
+    {
+        await SeedUnitsAsync();
+        await using var db = NewContext(new FakeUser(RoleNames.Master, null));
+        var authorGone = Guid.NewGuid();
+        for (var i = 0; i < ListNotices.Limit + 3; i++)
+        {
+            db.PushNotices.Add(new PushNotice(authorGone, null, $"Aviso {i}", At(8).AddMinutes(i), At(9, 0, 1).AddMinutes(i)));
+        }
+
+        await db.SaveChangesAsync(Ct);
+        _clock.Now = At(12);
+
+        var rows = await ListNotices.HandleAsync(db, _clock, new FakeUser(RoleNames.Master, null), new Names(withNames: false), Ct);
+
+        Assert.Equal(ListNotices.Limit, rows.Count);
+        Assert.All(rows, r => Assert.Equal("Conta removida", r.Author));
+        Assert.Contains(rows, r => r.Unit == "Todas as unidades");
+    }
+
+    [Fact]
+    public async Task Nome_do_autor_nunca_expoe_o_email()
+    {
+        await SeedUnitsAsync();
+        await using var db = NewContext(new FakeUser(RoleNames.Master, null));
+        AppUser[] users =
+        [
+            new() { Id = Guid.NewGuid(), UserName = "master@exemplo.test", NormalizedUserName = "MASTER@EXEMPLO.TEST", Email = "master@exemplo.test" },
+            new() { Id = Guid.NewGuid(), UserName = "ana.admin", NormalizedUserName = "ANA.ADMIN", Email = "ana@exemplo.test" },
+        ];
+        db.Users.AddRange(users);
+        await db.SaveChangesAsync(Ct);
+
+        var names = await new AuthorNames(db).NamesAsync([.. users.Select(u => u.Id)], Ct);
+
+        Assert.Equal(AuthorNames.Hidden, names[users[0].Id]);
+        Assert.Equal("ana.admin", names[users[1].Id]);
+        Assert.DoesNotContain(names.Values, v => v.Contains('@'));
     }
 
     private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
@@ -142,10 +220,23 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         public bool IsInRole(string r) => r == role;
     }
 
-    private sealed class Names : IAuthorNames
+    private sealed class Names(bool withNames = true) : IAuthorNames
     {
         public Task<IReadOnlyDictionary<Guid, string>> NamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, string>>(userIds.ToDictionary(id => id, _ => "Autor Sintético"));
+            Task.FromResult<IReadOnlyDictionary<Guid, string>>(withNames ? userIds.ToDictionary(id => id, _ => "Autor Sintético") : new Dictionary<Guid, string>());
+    }
+
+    /// <summary>Fila que roda uma ação logo depois de retirar o trabalho, simulando o trabalhador que grava primeiro.</summary>
+    private sealed class RacingQueue(IJobQueue inner, Func<Task<int>> beforeSave) : IJobQueue
+    {
+        public Task<Guid?> EnqueueAsync(JobRequest request, CancellationToken cancellationToken) => inner.EnqueueAsync(request, cancellationToken);
+
+        public async Task<int> CancelPendingAsync(string type, Guid subjectId, CancellationToken cancellationToken)
+        {
+            var count = await inner.CancelPendingAsync(type, subjectId, cancellationToken);
+            await beforeSave();
+            return count;
+        }
     }
 
     private sealed class Clock : IClock
