@@ -150,8 +150,15 @@ else
                             <td class="actions">
                                 @if (r.State == NoticeState.Scheduled)
                                 {
-                                    <form method="post" asp-page-handler="Cancelar" asp-route-id="@r.Id">
-                                        <button class="btn btn-sm" type="submit">Cancelar<span class="visually-hidden"> o recado das @BrasiliaTime.ToLocal(r.SendAt).ToString("HH:mm")</span></button>
+                                    var hora = BrasiliaTime.ToLocal(r.SendAt).ToString("HH:mm");
+                                    <form method="post" asp-page-handler="Cancelar" asp-route-id="@r.Id" data-cancelar-form>
+                                        <button class="btn btn-sm" type="submit" data-cancelar>Cancelar<span class="visually-hidden"> o recado das @hora</span></button>
+                                        @* Confirmação em dois passos (#518): fica escondida; sem JavaScript o botão acima envia direto. *@
+                                        <span class="cancel-ask" role="group" aria-label="Confirmar o cancelamento" data-cancelar-pergunta hidden>
+                                            <span class="cancel-ask-q" data-cancelar-texto>Cancelar este recado?</span>
+                                            <button class="btn btn-sm btn-quiet-bad" type="submit" data-cancelar-sim><span data-cancelar-sim-rotulo>Sim, cancelar</span><span class="visually-hidden"> o recado das @hora</span></button>
+                                            <button class="btn btn-sm" type="button" data-cancelar-voltar>Voltar</button>
+                                        </span>
                                     </form>
                                 }
                             </td>
