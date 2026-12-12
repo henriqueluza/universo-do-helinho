@@ -113,7 +113,8 @@ public static class PushRules
     /// <summary>
     /// Pedido de <c>push.fanout</c> (§8.1): payload <c>{"v":1,"trigger":…,"ref":…}</c> e mais nada, chave
     /// <c>push.fanout:&lt;RefKey&gt;</c>. A conquista é de um aluno só: a chave dela leva o id dele (<paramref name="subjectId"/>),
-    /// senão a conquista de um aluno barraria a do outro.
+    /// senão a conquista de um aluno barraria a do outro. Exige <paramref name="expiresAt"/> &gt; <paramref name="now"/> e lança
+    /// se não: quem chama confere, ou usa <see cref="FanoutOrNull"/>.
     /// </summary>
     public static JobRequest Fanout(PushTrigger trigger, string reference, Guid? subjectId, DateTimeOffset expiresAt, DateTimeOffset now)
     {
@@ -129,7 +130,18 @@ public static class PushRules
             trigger == PushTrigger.Badge ? $"{key}:{subjectId ?? throw new ArgumentNullException(nameof(subjectId))}" : key);
     }
 
-    /// <summary>Pedido de <c>push.deliver</c> (§8.1): um por aparelho, com a validade da distribuição limitada a 24 horas.</summary>
+    /// <summary>
+    /// Como <see cref="Fanout"/>, mas devolve nulo em vez de lançar quando o pedido nasceria vencido ou quando é conquista fora
+    /// da janela (§6: descartada). É a entrada dos gatilhos gravados junto com outra regra, como a resposta do quiz: o aviso some,
+    /// a resposta não quebra.
+    /// </summary>
+    public static JobRequest? FanoutOrNull(PushTrigger trigger, string reference, Guid? subjectId, DateTimeOffset expiresAt, DateTimeOffset now) =>
+        expiresAt > now && (trigger != PushTrigger.Badge || IsInWindow(now)) ? Fanout(trigger, reference, subjectId, expiresAt, now) : null;
+
+    /// <summary>
+    /// Pedido de <c>push.deliver</c> (§8.1): um por aparelho, com a validade da distribuição limitada a 24 horas. Exige
+    /// <paramref name="fanoutExpiresAt"/> &gt; <paramref name="now"/>; o tratador da distribuição só roda antes da validade.
+    /// </summary>
     public static JobRequest Deliver(Guid notificationId, Guid pushTokenId, DateTimeOffset fanoutExpiresAt, DateTimeOffset now) =>
         new(DeliverJobType, pushTokenId, new JobPayload().WithId(PayloadNotificationId, notificationId),
             TimeSpan.FromTicks(Math.Min((fanoutExpiresAt - now).Ticks, DeliverMaxLifetime.Ticks)),

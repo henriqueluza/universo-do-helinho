@@ -51,33 +51,21 @@ public class ArchitectureRules
 
     /// <summary>ADR-0010 §4.1 (#450): o SDK do FCM e as bibliotecas do Google só existem na infraestrutura, atrás da porta.</summary>
     [Fact]
-    public void Domain_e_Application_nao_conhecem_o_SDK_do_FCM()
+    public void So_a_infraestrutura_conhece_o_SDK_do_FCM()
     {
         string[] sdk = ["FirebaseAdmin", "Google"];
-        foreach (var assembly in new[] { Domain, Application })
+        foreach (var assembly in new[] { Domain, Application, Web })
         {
             var result = Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny(sdk).GetResult();
 
             Assert.True(result.IsSuccessful, Describe(result));
         }
 
-        // Controle: cada prefixo enxerga o SDK num tipo que de fato o usa (o adaptador ainda não existe, fatia 3b).
-        var tipos = Types.InAssembly(typeof(ArchitectureRules).Assembly);
-        foreach (var (controle, prefixo) in new[] { (nameof(ControleFirebase), sdk[0]), (nameof(ControleGoogle), sdk[1]) })
-        {
-            Assert.Single(tipos.That().HaveName(controle).GetTypes());
-            Assert.False(tipos.That().HaveName(controle).ShouldNot().HaveDependencyOn(prefixo).GetResult().IsSuccessful);
-        }
-    }
-
-    internal static class ControleFirebase
-    {
-        internal static string Nome(FirebaseAdmin.Messaging.MessagingErrorCode codigo) => codigo.ToString();
-    }
-
-    internal static class ControleGoogle
-    {
-        internal static string? Conta(Google.Apis.Auth.OAuth2.ServiceAccountCredential credencial) => credencial.Id;
+        // Controle: cada prefixo enxerga o SDK no adaptador que de fato o usa (#453; os tipos de controle da #450 saíram).
+        var adaptador = Types.InAssembly(typeof(AppDbContext).Assembly).That().HaveName("FcmPushSender");
+        Assert.Single(adaptador.GetTypes());
+        Assert.All(sdk, prefixo => Assert.False(adaptador.ShouldNot().HaveDependencyOn(prefixo).GetResult().IsSuccessful));
+        Assert.True(adaptador.ShouldNot().HaveDependencyOn("Microsoft.Extensions.Logging").GetResult().IsSuccessful); // não loga token nem texto
     }
 
     /// <summary>

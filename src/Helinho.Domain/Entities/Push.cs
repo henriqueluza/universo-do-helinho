@@ -68,10 +68,14 @@ public class PushNotice
     public Guid? CancelledBy { get; private set; }
     public int? RecipientCount { get; private set; }
 
-    /// <summary>A distribuição saiu (§7): quando e para quantos alunos.</summary>
+    /// <summary>
+    /// A distribuição saiu (§7): quando e para quantos alunos. Idempotente: num reprocessamento o <c>SentAt</c> da primeira
+    /// passada fica, e os alunos novos somam à contagem, sem apagar a anterior.
+    /// </summary>
     public void MarkSent(DateTimeOffset now, int recipientCount)
     {
-        SentAt = now.ToUniversalTime();
-        RecipientCount = recipientCount >= 0 ? recipientCount : throw new DomainException("Contagem de alunos inválida.");
+        var count = recipientCount >= 0 ? recipientCount : throw new DomainException("Contagem de alunos inválida.");
+        SentAt ??= now.ToUniversalTime();
+        RecipientCount = (RecipientCount ?? 0) + count;
     }
 }
