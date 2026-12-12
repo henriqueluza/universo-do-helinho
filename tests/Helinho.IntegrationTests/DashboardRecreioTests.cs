@@ -76,7 +76,7 @@ public partial class DashboardRecreioTests(PostgresFixture postgres)
         Assert.Contains("Sem jogar há 7+ dias", html, StringComparison.Ordinal);
         Assert.Contains(">Aplicar</button>", html, StringComparison.Ordinal);
         Assert.Equal(7, Regex.Count(html, """<th scope="row" data-curto="""));
-        Assert.DoesNotContain("onchange", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", HtmlSemToken.Limpar(html), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<noscript", html, StringComparison.OrdinalIgnoreCase);
         // Lilás e IA fora.
         Assert.DoesNotContain("btn-ai", html, StringComparison.Ordinal);

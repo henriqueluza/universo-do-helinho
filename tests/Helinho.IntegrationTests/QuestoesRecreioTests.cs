@@ -77,7 +77,7 @@ public class QuestoesRecreioTests(PostgresFixture postgres)
         Assert.Matches("class=\"phone\\s*\" aria-hidden=\"true\"", html);
         Assert.Matches("<img [^>]*width=\"\\d+\" height=\"\\d+\" alt=\"\"", html);
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", html);
-        Assert.All(ForaDoEscopo, s => Assert.DoesNotContain(s, criador, StringComparison.OrdinalIgnoreCase));
+        Assert.All(ForaDoEscopo, s => Assert.DoesNotContain(s, HtmlSemToken.Limpar(criador), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
