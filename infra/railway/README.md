@@ -117,7 +117,7 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `ASPNETCORE_ENVIRONMENT` | `Staging` em `homologacao`, `Production` em `producao` | fixo pelo nome do ambiente (`main.tf`); não há como pedir `Development` |
 | `PORT` | `8080` | fixo; é a porta do domínio e do healthcheck |
 | `Proxy__TrustForwardedHeaders` | `true` | fixo |
-| `ConnectionStrings__Default` | `Host=${{Postgres.PGHOST}};Port=…;Database=…;Username=…;Password=${{Postgres.PGPASSWORD}};Timeout=5;Command Timeout=30` | montada no módulo por referência; a Railway resolve no deploy. O valor resolvido contém a senha do banco |
+| `ConnectionStrings__Default` | `Host=${{Postgres.PGHOST}};Port=…;Database=…;Username=…;Password=${{Postgres.PGPASSWORD}};Timeout=5;Command Timeout=30` | montada no módulo por referência; a Railway resolve no deploy. O valor resolvido contém a senha do banco. O pool (`Maximum Pool Size=40`) e `No Reset On Close=true` vêm do código (`WithPoolDefaults`, ADR-0011 §6); valor explícito aqui prevalece |
 | `Seed__Enabled` | `true` | só quando `seed_enabled`; só é aceito em `homologacao` |
 | `HELINHO_SEED_PASSWORD` | `seed_password` (master e administradores) | idem |
 | `HELINHO_SEED_STUDENT_PASSWORD` | `seed_student_password` (alunos) | idem |
@@ -131,6 +131,8 @@ Os limites inferiores e o prazo de 5 a 300 s vêm dos ADRs; os tetos de 10000 e 
 | `Brevo__SenderEmail`, `Brevo__SenderName`, `Ai__Model` | não enviadas enquanto vazias | `variaveis_web` |
 | `App__PublicBaseUrl` | `https://<dominio_proprio>` quando o ambiente tem domínio próprio; não enviada sem domínio | `variaveis_web`, se preenchida (vence o domínio); senão `ambientes.<nome>.dominio_proprio` |
 | `Brevo__WebhookSecret` | não enviada enquanto vazia | `brevo_webhook_secret` |
+| `DataProtection__CertificatePfxBase64`, `DataProtection__CertificatePassword` | certificado X.509 que cifra em repouso as chaves do Data Protection (ADR-0011 §5.6); obrigatório em `producao`, não enviado sem ele na homologação | `data_protection_certificados.<ambiente>` (`pfx_base64`, `senha`): só o do ambiente desta execução. Geração e rotação em `docs/operations/railway-runbook.md` 8.11 |
+| `DataProtection__PreviousCertificatePfxBase64`, `DataProtection__PreviousCertificatePassword` | só durante a rotação: o certificado anterior, que só decifra | `data_protection_certificados.<ambiente>` (`anterior_pfx_base64`, `anterior_senha`) |
 | `Brevo__ApiKey`, `Ai__ApiKey` | só com `Email__Provider = "Brevo"` e só com o provedor de IA efetivo `Anthropic`, respectivamente; nunca vazias | `brevo_api_key`, `ai_api_key`. Exportada com outro provedor, a chave fica no shell e não vai à Railway (Issue #350) |
 
 `variaveis_web` é um objeto fechado: só as chaves declaradas em `variables.tf` chegam à Railway. Chave fora da lista não dá erro: o Terraform a descarta em silêncio, inclusive um nome com erro de digitação (`{ AllowedHosts = "*" }` planeja sem erro e não chega ao serviço), então confira no `plan` os nomes enviados. Variável nova entra por PR. De propósito, **não** são definidas `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nem `AllowedHosts` (o healthcheck da Railway chega com `Host: healthcheck.railway.app`).

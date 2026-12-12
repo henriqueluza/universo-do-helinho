@@ -58,6 +58,10 @@ Aplicar migração e gravar dados sintéticos são passos separados. Os dois com
 | `LockoutDuration` | `00:15:00` | Duração do bloqueio |
 | `LoginRateLimit` | `10` | Requisições a `/api/login` por IP por janela; `POST /api/forgot-password` usa os mesmos números, com contagem separada (política `api-forgot-password`) |
 | `LoginRateWindow` | `00:01:00` | Janela do limite de taxa |
+| `LoginConcurrencyLimit` | `8` | Logins processados ao mesmo tempo (hash de senha + banco); o resto espera na fila (#482) |
+| `LoginQueueLimit` | `100` | Logins na fila; com ela cheia, `503 service_unavailable` com `Retry-After: 5` (#482) |
+
+Falha transitória do banco em qualquer rota (pool de conexões esgotado, timeout, conexão caída) responde `503 service_unavailable` com `Retry-After: 5`, sem texto do driver; o log registra a classe do erro e o endpoint (#482).
 
 `POST /api/forgot-password` (anônima, corpo `{ "username": "..." }` com matrícula, usuário ou e-mail) responde sempre `204` sem corpo, exista a conta ou não, inclusive com corpo inválido; só o limite de taxa responde `429`. Para aluno aprovado com e-mail do responsável, enfileira o mesmo e-mail de acesso do botão "Enviar acesso" do painel (link de 1 h se a conta tem senha, 72 h se não tem). Não enfileira de novo se já há envio pendente para o aluno e respeita o limite de 3 por hora por aluno. Há piso de tempo de 250 ms nos dois caminhos.
 
@@ -122,6 +126,7 @@ A homologação roda na Railway e é descrita pelo Terraform de `infra/railway/`
 - Passo a passo (token, `apply`, primeiro deploy, rollback, backup, rotação e destruição): [`docs/operations/railway-runbook.md`](docs/operations/railway-runbook.md)
 - Envio real de e-mails (conta Brevo, domínio, remetente, chave de API e variáveis na Railway): [`docs/operations/brevo-runbook.md`](docs/operations/brevo-runbook.md)
 - Push real por FCM (projeto Firebase, conta de serviço, chave do APNs, rotação e teste de fumaça): [`docs/operations/push-runbook.md`](docs/operations/push-runbook.md)
+- Banco: PITR (ligar, ensaiar, restaurar e trocar a referência do web) e cópia externa semanal com `pg_dump` cifrado, retenção e ensaio de restauração: [`docs/operations/banco-runbook.md`](docs/operations/banco-runbook.md)
 - O que está no ar, URLs e usuários sintéticos de teste (sem senha): [`docs/operations/ambientes.md`](docs/operations/ambientes.md)
 - Decisão de hospedagem e custos: `docs/architecture/ADR-0002-hospedagem-railway.md` e `docs/operations/custos.md`
 
