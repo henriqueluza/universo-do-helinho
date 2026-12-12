@@ -94,7 +94,7 @@ public class QuestoesListaRecreioTests(PostgresFixture postgres, QuestoesListaRe
         Assert.Contains("1 questão · página 1 de 1", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
         Assert.DoesNotContain("aria-label=\"Paginação\"", html, StringComparison.Ordinal);
         Assert.Equal(1, Regex.Count(html, "<h1"));
-        Assert.All(ForaDoEscopo, s => Assert.DoesNotContain(s, html, StringComparison.OrdinalIgnoreCase));
+        Assert.All(ForaDoEscopo, s => Assert.DoesNotContain(s, HtmlSemToken.Limpar(html), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
