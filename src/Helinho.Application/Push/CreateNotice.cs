@@ -60,6 +60,7 @@ public static class CreateNotice
         var sendAt = PushRules.IsInWindow(at) ? at : PushRules.NextWindowStart(at);
 
         // Um lock para a contagem e a gravação: duas confirmações ao mesmo tempo não passam do limite.
+        // O lock é global (não por unidade) de propósito: o aviso do master para todas conta para cada unidade, então um lock por unidade deixaria passar a corrida master x administrador.
         await using var transaction = await db.BeginLockedTransactionAsync("push-notice-limit", cancellationToken);
         if (await LimitReachedAsync(db, target, sendAt, cancellationToken))
         {

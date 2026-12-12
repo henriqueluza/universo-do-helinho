@@ -11,6 +11,9 @@ namespace Helinho.Application.Push;
 /// </summary>
 public sealed class PushClock(IAppDbContext db, IJobQueue queue, IPushAvailability availability, TimeProvider time)
 {
+    /// <summary>§8.3: o trabalhador da fila roda uma volta por minuto.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
     /// <summary>PROPOSTA (§5, gatilho 3): o lembrete sai a partir das 17h de Brasília.</summary>
     public static readonly TimeSpan DailyQuestsAt = TimeSpan.FromHours(17);
 
@@ -18,8 +21,9 @@ public sealed class PushClock(IAppDbContext db, IJobQueue queue, IPushAvailabili
     public static readonly TimeSpan EndingNotice = TimeSpan.FromHours(24);
 
     /// <summary>
-    /// Uma volta; devolve quantos trabalhos entraram. Grava um pedido por vez; chave já usada (volta anterior, outra réplica) é
-    /// pulada. Na corrida com outra réplica o índice único recusa e lança <see cref="DbUpdateException"/>: quem chama repete a volta.
+    /// Uma volta; devolve quantos trabalhos entraram. Grava um pedido por vez: chave já usada (volta anterior ou outra réplica)
+    /// é pulada. Se outra réplica gravar a mesma chave entre a conferência e a gravação, o índice único recusa e
+    /// <c>SaveChanges</c> lança <see cref="DbUpdateException"/>: quem chama repete a volta num contexto novo, que pula a chave.
     /// </summary>
     public async Task<int> TickAsync(CancellationToken cancellationToken)
     {

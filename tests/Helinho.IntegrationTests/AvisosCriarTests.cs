@@ -157,6 +157,37 @@ public class AvisosCriarTests(PostgresFixture postgres)
         Assert.Equal(NoticeStatus.Done, (await CreateAsync(adminA, null, "Outro dia")).Status);
     }
 
+    [Fact]
+    public async Task Confirmacoes_simultaneas_do_mesmo_administrador_nao_passam_do_limite()
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        var admin = new FakeUser(RoleNames.Admin, a);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => CreateAsync(admin, null, $"Recado simultâneo {i}")));
+
+        Assert.Equal((2, 3), (results.Count(r => r.Status == NoticeStatus.Done), results.Count(r => r.Status == NoticeStatus.LimitReached)));
+        await using var db = NewContext(new FakeUser(RoleNames.Master, null));
+        Assert.Equal((2, 2), (await db.PushNotices.CountAsync(Ct), await db.QueueJobs.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task Master_para_todas_e_administrador_da_unidade_ao_mesmo_tempo_nao_passam_do_limite()
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        var (admin, master) = (new FakeUser(RoleNames.Admin, a), new FakeUser(RoleNames.Master, null));
+
+        var results = await Task.WhenAll(
+            CreateAsync(master, null, "Todas 1"), CreateAsync(admin, null, "Unidade 1"),
+            CreateAsync(master, null, "Todas 2"), CreateAsync(admin, null, "Unidade 2"));
+
+        Assert.Equal(2, results.Count(r => r.Status == NoticeStatus.Done));
+        Assert.Equal(2, results.Count(r => r.Status == NoticeStatus.LimitReached));
+        await using var db = NewContext(new FakeUser(RoleNames.Master, null));
+        Assert.Equal((2, 2), (await db.PushNotices.CountAsync(Ct), await db.QueueJobs.CountAsync(Ct)));
+    }
+
     private sealed class FakeUser(string role, Guid? unitId) : ICurrentUser
     {
         public bool IsAuthenticated => role != "";
