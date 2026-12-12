@@ -253,6 +253,8 @@ O backup de volume e o PITR ficam no mesmo projeto da Railway [B2]: só a cópia
 
 Nada aqui cria conta nem roda sozinho. Os requisitos vêm do ADR-0011 §5.3; o desenho é proposta deste runbook, para o Henrique aceitar ou trocar.
 
+> **Destino adiado (Henrique, 12/12/2026, ADR-0011 "Aceite").** Não há disco externo, então a proposta abaixo não vale por enquanto. A alternativa em nuvem (bucket com a cópia já cifrada pelo `age`) é fornecedor novo: pede ADR próprio e menção no contrato com a FUNDHAS (#37). O destino e o ensaio da [2.6](#26-ensaio-de-restauração) continuam obrigatórios **antes do primeiro dado real**.
+
 | Item | Proposta | Por quê | Alternativa |
 |---|---|---|---|
 | Destino | **Disco externo dedicado**, formatado como APFS criptografado, guardado longe do Mac quando não está em uso | Fora da Railway e sem fornecedor novo: o ADR-0007 §6 exige ADR para fornecedor novo, e o dado é de menores | Bucket em outro provedor (Backblaze B2, Cloudflare R2, Amazon S3): sobrevive a roubo ou incêndio, mas é fornecedor novo, pede ADR, aval da contratante e conta nova. **Não use** iCloud Drive, Dropbox ou Google Drive pessoal: fornecedor novo e cópias de versão fora do controle da retenção |
