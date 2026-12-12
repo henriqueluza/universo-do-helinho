@@ -51,6 +51,8 @@ public static class PushArea
 
         // Relógio dos gatilhos 2 e 3 (§8.3): o trabalhador da fila roda uma volta por minuto, só com o push ligado.
         services.AddScoped<PushClock>();
+        // Tela /Avisos (ADR-0010 §7): nome do autor de cada aviso.
+        services.AddScoped<IAuthorNames, AuthorNames>();
         return services;
     }
 
