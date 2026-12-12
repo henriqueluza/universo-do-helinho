@@ -49,6 +49,9 @@ public static class PushArea
         // Gatilhos que enfileiram na gravação da regra de negócio (ADR-0010 §5).
         services.AddScoped<PushTriggers>();
 
+        // Tratador da raia push.deliver (ADR-0010 §8.1 e §8.2): entrega por aparelho pela porta escolhida acima.
+        services.AddScoped<IJobHandler, PushDeliverJob>();
+
         // Relógio dos gatilhos 2 e 3 (§8.3): o trabalhador da fila roda uma volta por minuto, só com o push ligado.
         services.AddScoped<PushClock>();
         return services;
