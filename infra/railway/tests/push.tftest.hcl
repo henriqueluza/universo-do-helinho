@@ -4,9 +4,11 @@ mock_provider "railway" {}
 mock_provider "random" {}
 
 variables {
-  seed_password            = "Sintetica-de-teste-1!" # valores sintéticos, só para satisfazer a validação
-  seed_student_password    = "Sintetica-de-aluno-2!"
-  fcm_service_account_json = jsonencode({ type = "service_account", client_email = "push@example.org", private_key = "sintetica" })
+  seed_password         = "Sintetica-de-teste-1!" # valores sintéticos, só para satisfazer a validação
+  seed_student_password = "Sintetica-de-aluno-2!"
+  # ADR-0011 §5.6: producao exige o certificado do Data Protection (sintético: base64 de texto).
+  data_protection_certificados = { producao = { pfx_base64 = "c2ludGV0aWNvLXByb2R1Y2Fv", senha = "Sintetica-pfx-prod-3!" } }
+  fcm_service_account_json     = jsonencode({ type = "service_account", client_email = "push@example.org", private_key = "sintetica" })
 }
 
 # O JSON fica exportado no shell, mas só vai ao ambiente com Fcm; o padrão é Fake em homologacao e Off em producao.

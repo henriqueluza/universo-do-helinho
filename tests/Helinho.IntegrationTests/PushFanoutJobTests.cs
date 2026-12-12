@@ -155,6 +155,127 @@ public class PushFanoutJobTests(PostgresFixture postgres)
         Assert.Equal((0, 0), (await db.PushNotifications.CountAsync(Ct), await db.QueueJobs.CountAsync(Ct)));
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("{\"v\":1,\"trigger\":\"desconhecido\",\"ref\":\"00000000-0000-0000-0000-000000000001\"}")]
+    [InlineData("{\"v\":1,\"trigger\":\"event-new\",\"ref\":\"nao-e-guid\"}")]
+    [InlineData("{\"v\":1,\"trigger\":\"event-new\",\"ref\":7}")]
+    [InlineData("{\"v\":1,\"trigger\":\"daily-quests\",\"ref\":\"11/12/2026\"}")]
+    public async Task Payload_fora_do_formato_falha_sem_gravar_nada(string json)
+    {
+        await SeedAsync();
+        _clock.Now = At(10);
+        await using var db = NewContext();
+        using var payload = JsonDocument.Parse(json);
+        var job = new JobContext(Guid.NewGuid(), PushRules.FanoutJobType, null, payload.RootElement, 1, At(10), At(12, day: 3));
+
+        var result = await new PushFanoutJob(db, new JobQueue(db, _clock), new Availability(true), _clock).HandleAsync(job, Ct);
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal(PushFanoutJob.PayloadInvalid, Assert.IsType<JobResult.Fail>(result).ErrorCode);
+        Assert.Equal((0, 0), (await db.PushNotifications.CountAsync(Ct), await db.QueueJobs.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task Aviso_fora_da_janela_espera_as_9h_sem_marcar_o_envio()
+    {
+        var (unit, _, _, _) = await SeedAsync();
+        var notice = await AddNoticeAsync(unit, sendAt: At(19));
+
+        var result = await RunAsync(PushRules.Fanout(PushTrigger.Notice, notice.ToString(), notice, At(19, day: 1), At(19)), At(19), At(19));
+
+        var retry = Assert.IsType<JobResult.Retry>(result);
+        Assert.Equal((PushFanoutJob.OutsideWindow, (DateTimeOffset?)At(9, day: 1)), (retry.ErrorCode, retry.NotBefore));
+        Assert.Empty(await SentAsync());
+        await using var db = NewContext();
+        Assert.Null((await db.PushNotices.IgnoreQueryFilters().SingleAsync(Ct)).SentAt);
+    }
+
+    [Fact]
+    public async Task Aviso_reprocessado_mantem_o_envio_e_a_contagem_da_primeira_passada()
+    {
+        var (unit, _, _, _) = await SeedAsync();
+        var notice = await AddNoticeAsync(unit, sendAt: At(10));
+        var request = PushRules.Fanout(PushTrigger.Notice, notice.ToString(), notice, At(10, day: 1), At(10));
+
+        await RunAsync(request, At(10), At(10));
+        await RunAsync(request, At(10), At(11)); // posse expirou: a RefKey já existe e ninguém é novo
+
+        await using var db = NewContext();
+        var sent = await db.PushNotices.IgnoreQueryFilters().SingleAsync(Ct);
+        Assert.Equal(((DateTimeOffset?)At(10), (int?)1), (sent.SentAt, sent.RecipientCount));
+        Assert.Single(await SentAsync());
+    }
+
+    [Fact]
+    public async Task Aviso_que_ainda_nao_chegou_na_hora_nao_sai()
+    {
+        var (unit, _, _, _) = await SeedAsync();
+        var notice = await AddNoticeAsync(unit, sendAt: At(15));
+
+        var result = await RunAsync(PushRules.Fanout(PushTrigger.Notice, notice.ToString(), notice, At(15, day: 1), At(10)), At(10), At(10));
+
+        Assert.IsType<JobResult.Succeeded>(result);
+        Assert.Empty(await SentAsync());
+    }
+
+    [Fact]
+    public async Task Condicao_que_nao_vale_mais_termina_sem_envio()
+    {
+        var (unit, _, _, ev) = await SeedAsync();
+        var cancelled = await AddNoticeAsync(unit, sendAt: At(10), cancel: true);
+
+        var results = new[]
+        {
+            await RunAsync(PushRules.Fanout(PushTrigger.Notice, cancelled.ToString(), cancelled, At(10, day: 1), At(10)), At(10), At(10)),
+            await RunAsync(PushRules.Fanout(PushTrigger.EventNew, ev.ToString(), ev, At(12, day: 3), At(10)), At(10), At(12, day: 3)), // evento encerrado
+            await RunAsync(PushRules.Fanout(PushTrigger.DailyQuests, "2026-12-12", null, At(19, day: 1), At(17, day: 1)), At(17, day: 1), At(17, day: 1)), // sem missão
+            await RunAsync(PushRules.Fanout(PushTrigger.DailyQuests, "2026-12-11", null, At(19), At(17)), At(17), At(17, day: 1)), // outro dia
+        };
+
+        Assert.All(results, r => Assert.IsType<JobResult.Succeeded>(r));
+        Assert.Empty(await SentAsync());
+    }
+
+    [Fact]
+    public async Task Evento_criado_a_noite_espera_as_9h_e_sem_vaga_adia_mais_uma_vez()
+    {
+        var (_, a, b, ev) = await SeedAsync();
+        var request = PushRules.Fanout(PushTrigger.EventNew, ev.ToString(), ev, At(12, day: 3), At(20));
+        Assert.Equal(PushFanoutJob.OutsideWindow, Assert.IsType<JobResult.Retry>(await RunAsync(request, At(20), At(20))).ErrorCode);
+        Assert.IsType<JobResult.Succeeded>(await RunAsync(PushRules.Fanout(PushTrigger.Badge, BadgeCatalog.Nivel10, a, At(19, day: 1), At(9, day: 1)), At(9, day: 1), At(9, day: 1)));
+
+        var second = Assert.IsType<JobResult.Retry>(await RunAsync(request, At(20), At(9, day: 1))); // a ficou sem vaga: segunda e última espera
+        Assert.Equal((PushFanoutJob.NoSlot, (DateTimeOffset?)At(9, day: 2)), (second.ErrorCode, second.NotBefore));
+        Assert.IsType<JobResult.Succeeded>(await RunAsync(request, At(20), At(9, day: 2)));
+
+        Assert.Contains((b, PushTrigger.EventNew), await SentAsync());
+    }
+
+    [Fact]
+    public void O_tratador_segue_a_politica_do_adr()
+    {
+        var policy = PushFanoutJob.FanoutPolicy;
+
+        Assert.Equal((3, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10), 1, TimeSpan.FromSeconds(60), TimeSpan.FromMinutes(2)),
+            (policy.MaxAttempts, policy.MinBackoff, policy.MaxBackoff, policy.BatchSize, policy.ItemTimeout, policy.Lease));
+    }
+
+    private async Task<Guid> AddNoticeAsync(Guid unit, DateTimeOffset sendAt, bool cancel = false)
+    {
+        var notice = new PushNotice(Guid.NewGuid(), unit, "Recado sintético", At(8), sendAt);
+        await using var db = NewContext();
+        db.PushNotices.Add(notice);
+        await db.SaveChangesAsync(Ct);
+        if (cancel)
+        {
+            await db.PushNotices.IgnoreQueryFilters().Where(n => n.Id == notice.Id).ExecuteUpdateAsync(u => u.SetProperty(n => n.CancelledAt, At(9)), Ct);
+        }
+
+        return notice.Id;
+    }
+
     /// <summary>
     /// Unidade com o aluno <c>a</c> (aprovado, um aparelho), sem aprovação e sem token; outra unidade com <c>b</c> (aprovado,
     /// dois aparelhos); e um evento Cultural criado às 8h do dia, ativo por três dias.

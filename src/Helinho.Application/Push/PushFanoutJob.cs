@@ -62,7 +62,8 @@ public sealed class PushFanoutJob(IAppDbContext db, IJobQueue queue, IPushAvaila
             {
                 s.Id,
                 s.UserId,
-                Busy = limited && db.PushNotifications.Any(n => n.StudentId == s.Id && n.LocalDay == day && n.Trigger != PushTrigger.Notice),
+                Busy = limited && db.PushNotifications.Count(n => n.StudentId == s.Id && n.LocalDay == day && n.Trigger != PushTrigger.Notice)
+                    >= PushRules.DailyAutomaticLimit,
             })
             .ToListAsync(cancellationToken);
         var granted = candidates.Where(c => !c.Busy).ToList();
@@ -125,7 +126,7 @@ public sealed class PushFanoutJob(IAppDbContext db, IJobQueue queue, IPushAvaila
             default:
                 var noticeId = Guid.Parse(reference);
                 // ignora-filtro: o trabalhador da fila não tem usuário; o aviso é lido pelo id que veio no payload.
-                var notice = await db.PushNotices.IgnoreQueryFilters().FirstOrDefaultAsync(n => n.Id == noticeId && n.CancelledAt == null, ct);
+                var notice = await db.PushNotices.IgnoreQueryFilters().FirstOrDefaultAsync(n => n.Id == noticeId && n.CancelledAt == null && n.SendAt <= now, ct);
                 return notice is null ? null : new(notice.UnitId is { } unit ? students.Where(s => s.UnitId == unit) : students, Notice: notice);
         }
     }
