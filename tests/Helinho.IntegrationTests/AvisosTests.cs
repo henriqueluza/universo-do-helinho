@@ -173,6 +173,23 @@ public sealed partial class AvisosTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Recado_agendado_traz_cancelar_direto_e_a_pergunta_escondida_para_o_script()
+    {
+        // O primeiro clique, o foco e o Esc são só do cliente (avisos.js); aqui fica o que o servidor entrega:
+        // sem JavaScript o botão envia o POST direto, e a pergunta nasce escondida com o horário em texto oculto.
+        await ResetAsync();
+        using var client = _factory.CreateFormClientAs(RoleNames.Admin, _unitA);
+        await PostAsync(client, "/Avisos", ("Input.Body", "Recado sintético"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Avisos", Ct));
+
+        Assert.Contains("data-cancelar-form", html, StringComparison.Ordinal);
+        Assert.Matches(@"<button[^>]*type=""submit""[^>]*data-cancelar>Cancelar<span class=""visually-hidden""> o recado das \d{2}:\d{2}</span>", html);
+        Assert.Matches(@"data-cancelar-pergunta hidden>", html);
+        Assert.Matches(@"data-cancelar-sim>.*?Sim, cancelar.*?<span class=""visually-hidden""> o recado das \d{2}:\d{2}</span>", html);
+        Assert.Contains("data-cancelar-voltar", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Com_o_push_desligado_mostra_o_aviso_sem_formulario_e_o_post_nao_grava()
     {
         await ResetAsync();

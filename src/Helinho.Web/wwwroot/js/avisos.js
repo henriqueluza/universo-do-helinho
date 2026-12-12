@@ -1,6 +1,51 @@
 // Tela /Avisos: a prévia do celular acompanha o formulário. O servidor já entrega a prévia e o número de alunos ao enviar;
 // aqui só acompanha a digitação e a escolha da unidade. Texto sempre por textContent.
 (() => {
+  // Cancelar um recado agendado (#518): não se desfaz, então o primeiro clique só faz a pergunta no próprio item.
+  // Sem JavaScript o botão "Cancelar" envia direto. O "Sim, cancelar" tem a mesma trava de duplo envio do "Enviar recado".
+  document.querySelectorAll('[data-cancelar-form]').forEach((form) => {
+    const cancelar = form.querySelector('[data-cancelar]');
+    const pergunta = form.querySelector('[data-cancelar-pergunta]');
+    const sim = form.querySelector('[data-cancelar-sim]');
+    const rotuloSim = form.querySelector('[data-cancelar-sim-rotulo]');
+    const voltar = form.querySelector('[data-cancelar-voltar]');
+    const textoSim = rotuloSim.textContent;
+    const abrir = () => {
+      cancelar.hidden = true;
+      pergunta.hidden = false;
+      sim.focus();
+    };
+    const fechar = () => {
+      pergunta.hidden = true;
+      cancelar.hidden = false;
+      cancelar.focus();
+    };
+    cancelar.addEventListener('click', (e) => { e.preventDefault(); abrir(); });
+    voltar.addEventListener('click', fechar);
+    pergunta.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || sim.getAttribute('aria-busy') === 'true') return;
+      e.preventDefault();
+      fechar();
+    });
+    form.addEventListener('submit', (e) => {
+      if (e.submitter !== sim) return;
+      if (sim.getAttribute('aria-busy') === 'true') { e.preventDefault(); return; }
+      sim.setAttribute('aria-busy', 'true');
+      sim.setAttribute('aria-disabled', 'true');
+      voltar.disabled = true;
+      rotuloSim.textContent = 'Cancelando…';
+    });
+    // Voltar pelo histórico (bfcache) traz a página como ficou: a pergunta fecha e o botão volta a valer.
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      sim.removeAttribute('aria-busy');
+      sim.removeAttribute('aria-disabled');
+      voltar.disabled = false;
+      rotuloSim.textContent = textoSim;
+      pergunta.hidden = true;
+      cancelar.hidden = false;
+    });
+  });
   const raiz = document.querySelector('[data-notice]');
   if (!raiz) return;
   const campo = raiz.querySelector('[data-body]');
