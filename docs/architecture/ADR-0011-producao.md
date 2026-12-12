@@ -1,6 +1,6 @@
 # ADR-0011 — Produção na Railway: banco, backup, réplicas, limites e custos
 
-**Data:** 11/12/2026 · **Status:** proposto (aguarda aceite do Henrique no PR) · **Autor:** agente de implementação, Issue #464 · **Decisor:** Henrique
+**Data:** 11/12/2026 · **Status:** aceito em 12/12/2026 (Henrique; ver "Aceite") · **Autor:** agente de implementação, Issue #464 · **Decisor:** Henrique
 **Base:** ADR-0001 §2 e §7, ADR-0002 (§5.2, §6, §9, §10.1, §11, §12 D1, D4 e D5, §16), ADR-0007 §5 (M14, IA-4, IA-7) e §6 (região us-east4 e fornecedores), ADR-0008 (`ADR-0008-estado-remoto-terraform.md`), ADR-0010 §9 (variáveis do push) e §11 (push só depois do contrato), `docs/operations/producao-deploy.md`, `custos.md`, `ambientes.md`, `infra/railway/`.
 
 **Nível de arquitetura:** `clean`. Este ADR não muda o nível.
@@ -8,6 +8,17 @@
 **Este PR é só documentação.** Nenhum código, Terraform ou workflow entra aqui. A seção 12 lista o que vira Issue depois do aceite. `terraform plan`, `apply`, criação de projeto, conta, token e cliques no painel são só do Henrique.
 
 ---
+
+## Aceite (12/12/2026)
+
+O Henrique respondeu às decisões da seção 1 da #465 (registro na #519):
+
+1. **ADR aceito** com as recomendações de H1 a H12 como estão, inclusive H5 (2 vCPU / 1 GB no web e no `Postgres`) e H6 (teto de referência US$ 40, alerta em US$ 30, sem limite rígido).
+2. **Limite de login por IP: não entra.** Fica só o limite de concorrência do login (#482: 8 simultâneos, fila de 100), porque escolas saem pelo mesmo IP (NAT). Rever com os logs da primeira semana de produção (seção 10, passo 15).
+3. **Destino do `pg_dump` externo: adiado (pendência).** Não há disco externo; o bucket em nuvem com a cópia já cifrada pelo `age` é fornecedor novo e pede ADR próprio e menção no contrato com a FUNDHAS (#37). **Prazo: antes do primeiro dado real**, a 5.3 continua exigindo o destino e um ensaio de restauração a partir do dump (`banco-runbook.md` 2.1).
+4. **Chaves do Data Protection sem cifra na homologação** (achado LOW do `insecure-defaults`): risco aceito, porque a homologação só tem dados sintéticos. A produção continua exigindo o certificado (H11, 5.6).
+
+A `CollapseKey` = tipo da notificação (ADR-0010 §4.3) foi mantida na mesma resposta.
 
 ## Decisões que só o Henrique pode tomar
 
