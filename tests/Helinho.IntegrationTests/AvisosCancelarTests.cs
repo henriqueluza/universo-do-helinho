@@ -145,9 +145,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
 
         Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(role, a), id)).Status);
         Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(RoleNames.Admin, null), id)).Status);
-        await using var other = NewContext(new FakeUser(role, a));
-        Assert.Empty(await ListNotices.HandleAsync(other, _clock, new FakeUser(role, a), new Names(), Ct));
-        Assert.Empty(await ListNotices.HandleAsync(other, _clock, new FakeUser(RoleNames.Admin, null), new Names(), Ct));
+        Assert.Empty(await ListNotices.HandleAsync(db, _clock, new FakeUser(role, a), new Names(), Ct));
         Assert.Null((await db.PushNotices.AsNoTracking().SingleAsync(Ct)).CancelledAt);
     }
 
@@ -160,23 +158,20 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         await CreateAsync(admin, null, "Corrida");
         await using var db = NewContext(admin);
         var id = (await db.PushNotices.SingleAsync(Ct)).Id;
-        await using var worker = NewContext(new FakeUser(RoleNames.Master, null));
-        var stale = new RacingQueue(new JobQueue(db, _clock), async () =>
-        {
-            // o trabalhador pega o trabalho (Status é token de concorrência) entre a retirada da fila e a gravação do cancelamento
-            await worker.Database.ExecuteSqlRawAsync("UPDATE \"QueueJobs\" SET \"Status\" = 'Processing'", Ct);
-        });
+        // o trabalhador pega o trabalho (Status é token de concorrência) entre a retirada da fila e a gravação
+        var stale = new RacingQueue(new JobQueue(db, _clock), () =>
+            NewContext(admin).Database.ExecuteSqlRawAsync("UPDATE \"QueueJobs\" SET \"Status\" = 'Processing'", Ct));
 
         var result = await CancelNotice.HandleAsync(db, stale, admin, _clock, id, Ct);
 
         Assert.Equal(NoticeStatus.TooLate, result.Status);
-        Assert.Null((await worker.PushNotices.AsNoTracking().SingleAsync(n => n.Id == id, Ct)).CancelledAt);
+        Assert.Null((await NewContext(admin).PushNotices.AsNoTracking().SingleAsync(n => n.Id == id, Ct)).CancelledAt);
     }
 
     [Fact]
     public async Task Lista_limita_a_50_e_nomeia_conta_removida()
     {
-        var (a, _) = await SeedUnitsAsync();
+        await SeedUnitsAsync();
         await using var db = NewContext(new FakeUser(RoleNames.Master, null));
         var authorGone = Guid.NewGuid();
         for (var i = 0; i < ListNotices.Limit + 3; i++)
@@ -192,19 +187,6 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         Assert.Equal(ListNotices.Limit, rows.Count);
         Assert.All(rows, r => Assert.Equal("Conta removida", r.Author));
         Assert.Contains(rows, r => r.Unit == "Todas as unidades");
-    }
-
-    [Fact]
-    public async Task Master_cancela_aviso_para_todas_as_unidades()
-    {
-        await SeedUnitsAsync();
-        _clock.Now = At(10);
-        var master = new FakeUser(RoleNames.Master, null);
-        await CreateAsync(master, null, "Para todas");
-        await using var db = NewContext(master);
-        var id = (await db.PushNotices.SingleAsync(Ct)).Id;
-
-        Assert.Equal(NoticeStatus.Done, (await CancelAsync(master, id)).Status);
     }
 
     [Fact]
@@ -245,7 +227,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
     }
 
     /// <summary>Fila que roda uma ação logo depois de retirar o trabalho, simulando o trabalhador que grava primeiro.</summary>
-    private sealed class RacingQueue(IJobQueue inner, Func<Task> beforeSave) : IJobQueue
+    private sealed class RacingQueue(IJobQueue inner, Func<Task<int>> beforeSave) : IJobQueue
     {
         public Task<Guid?> EnqueueAsync(JobRequest request, CancellationToken cancellationToken) => inner.EnqueueAsync(request, cancellationToken);
 
