@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Helinho.Web.Pages.Avisos;
 
-/// <summary>Avisos manuais do painel (ADR-0010 §7). A regra fica em <see cref="CreateNotice"/>.</summary>
+/// <summary>Avisos manuais do painel (ADR-0010 §7). A regra fica em <see cref="CreateNotice"/> e <see cref="CancelNotice"/>.</summary>
 public sealed class IndexModel(
     IAppDbContext db, IJobQueue queue, ICurrentUser user, IClock clock, IPushAvailability push, IAuthorNames authors) : PageModel
 {
@@ -57,6 +57,26 @@ public sealed class IndexModel(
 
         await LoadAsync(ct);
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostCancelarAsync(Guid id, CancellationToken ct)
+    {
+        var result = await CancelNotice.HandleAsync(db, queue, user, clock, id, ct);
+        switch (result.Status)
+        {
+            case NoticeStatus.Done:
+                Saved = "Recado cancelado. Ele não vai sair.";
+                break;
+            case NoticeStatus.Forbidden:
+                return Forbid();
+            case NoticeStatus.NotFound:
+                return NotFound();
+            default:
+                Failed = result.Message;
+                break;
+        }
+
+        return RedirectToPage();
     }
 
     /// <summary>Título fixo que o aparelho mostra (ADR-0010 §5); o corpo é o que o painel escreveu.</summary>
