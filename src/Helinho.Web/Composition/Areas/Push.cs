@@ -46,6 +46,9 @@ public static class PushArea
         // Tratador da raia push.fanout: o trabalhador da fila o descobre por IJobHandler (ADR-0003 §6.6).
         services.AddScoped<IJobHandler, PushFanoutJob>();
 
+        // Tratador da raia push.deliver (ADR-0010 §8.1 e §8.2): entrega por aparelho pela porta escolhida acima.
+        services.AddScoped<IJobHandler, PushDeliverJob>();
+
         // Relógio dos gatilhos 2 e 3 (§8.3): o trabalhador da fila roda uma volta por minuto, só com o push ligado.
         services.AddScoped<PushClock>();
         return services;
