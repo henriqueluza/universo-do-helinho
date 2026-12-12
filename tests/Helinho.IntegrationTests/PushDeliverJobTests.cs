@@ -61,6 +61,14 @@ public sealed class PushDeliverJobTests(PostgresFixture postgres) : IDisposable
         Assert.DoesNotContain(_logs.Linhas, l => l.Contains(seed.TokenValue, StringComparison.Ordinal) || l.Contains("Cultural", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Politica_de_entrega_segue_o_ADR_0010_8_2()
+    {
+        var p = PushDeliverJob.DeliverPolicy;
+        Assert.Equal((5, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(30), 20, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(4)),
+            (p.MaxAttempts, p.MinBackoff, p.MaxBackoff, p.BatchSize, p.ItemTimeout, p.Lease));
+    }
+
     public static TheoryData<string> Results => ["token", "payload", "transient", "account"];
 
     [Theory]

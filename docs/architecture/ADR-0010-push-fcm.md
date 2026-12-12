@@ -210,6 +210,8 @@ O `Payload` segue a regra do ADR-0003 §5.1: sem destinatário, sem token, sem t
 
 Nota (fatia 4a): o adiamento do tratador (`Retry` por `outside_window` ou `no_slot`) conta como tentativa; ver a nota do §6.
 
+Nota (fatia 4b): o `push.deliver` decide três pontos. (a) Fora da janela (`outside_window`) o `Retry` para as 9h gasta uma das 5 tentativas, porque a checagem é feita na captura e prever a espera da fila duplicaria a regra do `JobTransition`; se passar do `ExpiresAt`, a fila encerra como `expired`. (b) Token que passou para outro aluno termina `Succeeded` sem envio, porque a notificação é do aluno antigo. (c) `CollapseKey` = `type` (§4.3): dois avisos manuais no mesmo dia se substituem no aparelho.
+
 Resultados: `Sent` → `Succeeded`; `TokenInvalid` → apaga o token e `Fail`; `PayloadInvalid` → `Fail` com log em `Error`; `Transient` → `Retry`; `AccountProblem` → `Suspend` (ADR-0003 §6.3). O tratador de entrega só apaga o token se ele ainda for o mesmo (`PushToken.Id` e `Token` iguais), para não apagar um registro novo do mesmo aparelho.
 
 ### 8.3 Relógio do push

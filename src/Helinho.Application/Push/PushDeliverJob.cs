@@ -44,7 +44,7 @@ public sealed partial class PushDeliverJob(IAppDbContext db, IPushSender sender,
             return new JobResult.Retry(OutsideWindow, PushRules.NextWindowStart(now));
         }
 
-        var notification = await db.PushNotifications.FirstOrDefaultAsync(n => n.Id == notificationId, cancellationToken);
+        var notification = await db.PushNotifications.AsNoTracking().FirstOrDefaultAsync(n => n.Id == notificationId, cancellationToken);
         var token = await db.PushTokens.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tokenId, cancellationToken);
         // ignora-filtro: o trabalhador da fila não tem usuário; o aluno é o da notificação, e o token precisa ainda ser dele.
         if (notification is null || token is null || !await db.Students.IgnoreQueryFilters().AnyAsync(
@@ -93,7 +93,7 @@ public sealed partial class PushDeliverJob(IAppDbContext db, IPushSender sender,
         switch (notification.Trigger)
         {
             case PushTrigger.EventNew or PushTrigger.EventEnding:
-                var eventId = Guid.Parse(reference);
+                if (!Guid.TryParse(reference, out var eventId)) return null;
                 var ev = await db.LiveEvents.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId && e.EndsAt > now, ct);
                 return ev is null ? null : (PushRules.Text(notification.Trigger, ev.QuizType),
                     Data(PushRules.Code(notification.Trigger), "home", ev.QuizType.ToString().ToLowerInvariant(), reference));
@@ -102,7 +102,7 @@ public sealed partial class PushDeliverJob(IAppDbContext db, IPushSender sender,
             case PushTrigger.Badge:
                 return (PushRules.Text(PushTrigger.Badge, badgeCode: reference), Data("badge_unlocked", "profile", refValue: reference));
             default:
-                var noticeId = Guid.Parse(reference);
+                if (!Guid.TryParse(reference, out var noticeId)) return null;
                 // ignora-filtro: o trabalhador da fila não tem usuário; o aviso é o da notificação, já distribuído por unidade.
                 var notice = await db.PushNotices.IgnoreQueryFilters().AsNoTracking()
                     .FirstOrDefaultAsync(n => n.Id == noticeId && n.CancelledAt == null && n.Body != null, ct);
