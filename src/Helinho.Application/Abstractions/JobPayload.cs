@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -5,7 +6,7 @@ namespace Helinho.Application.Abstractions;
 
 /// <summary>
 /// Parâmetros do trabalho, versionados (<c>{"v":1,…}</c>). Por construção não cabe texto livre (ADR-0003 §5.1 e §6.8 A5):
-/// só identificadores, inteiros, booleanos e códigos de vocabulário fechado. Dados próprios do trabalho ficam em
+/// só identificadores, inteiros, booleanos, datas e códigos de vocabulário fechado. Dados próprios do trabalho ficam em
 /// outro registro, e o payload leva só o id dele.
 /// </summary>
 public sealed partial class JobPayload
@@ -20,6 +21,9 @@ public sealed partial class JobPayload
     public JobPayload WithNumber(string name, int number) => Set(name, JsonValue.Create(number));
 
     public JobPayload WithFlag(string name, bool flag) => Set(name, JsonValue.Create(flag));
+
+    /// <summary>Data no formato <c>aaaa-mm-dd</c>, como o dia do lembrete de missões (ADR-0010 §5).</summary>
+    public JobPayload WithDate(string name, DateOnly date) => Set(name, JsonValue.Create(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
 
     /// <summary>Código vindo de constante do código-fonte (<c>resend</c>, <c>auto-approval</c>), nunca de entrada de alguém.</summary>
     public JobPayload WithCode(string name, string code) => Set(name, JsonValue.Create(JobCode.Require(code, nameof(code))));
