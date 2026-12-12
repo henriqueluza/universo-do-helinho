@@ -46,4 +46,19 @@ public class PushDomainTests
 
         Assert.Equal((Now, TimeSpan.Zero), (token.RegisteredAt, token.RegisteredAt.Offset));
     }
+
+    [Fact]
+    public void Cancelar_aviso_guarda_quando_e_quem_e_recusa_o_que_ja_saiu_ou_foi_cancelado()
+    {
+        var by = Guid.NewGuid();
+        var notice = new PushNotice(Guid.NewGuid(), null, "Aviso", Now, Now.AddMinutes(5));
+        notice.Cancel(Now, by);
+
+        Assert.Equal((Now, by), (notice.CancelledAt, notice.CancelledBy));
+        Assert.Throws<DomainException>(() => notice.Cancel(Now, by));
+
+        var sent = new PushNotice(Guid.NewGuid(), null, "Aviso", Now, Now.AddMinutes(5));
+        sent.MarkSent(Now, 1);
+        Assert.Throws<DomainException>(() => sent.Cancel(Now, by));
+    }
 }
