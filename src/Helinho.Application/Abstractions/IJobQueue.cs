@@ -23,8 +23,12 @@ public interface IJobQueue
 }
 #pragma warning restore CA1711
 
-/// <summary>Pedido de enfileiramento. <paramref name="ExpiresIn"/> conta a partir da criação (§6.2).</summary>
-public sealed partial record JobRequest(string Type, Guid? SubjectId, JobPayload Payload, TimeSpan ExpiresIn, string? IdempotencyKey = null)
+/// <summary>
+/// Pedido de enfileiramento. <paramref name="ExpiresIn"/> conta a partir da criação (§6.2); <paramref name="NotBefore"/>
+/// é a primeira tentativa (<c>NextAttemptAt</c>): nulo = já.
+/// </summary>
+public sealed partial record JobRequest(
+    string Type, Guid? SubjectId, JobPayload Payload, TimeSpan ExpiresIn, string? IdempotencyKey = null, DateTimeOffset? NotBefore = null)
 {
     /// <summary>Tipo em minúsculas com ponto, como <c>email.admin-invite</c>; até 60 caracteres.</summary>
     public string Type { get; } = Type is { Length: <= 60 } && TypePattern().IsMatch(Type)

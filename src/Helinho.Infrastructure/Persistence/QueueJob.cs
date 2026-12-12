@@ -28,7 +28,8 @@ public class QueueJob
         SubjectId = request.SubjectId;
         Payload = request.Payload.ToJson();
         IdempotencyKey = request.IdempotencyKey;
-        CreatedAt = NextAttemptAt = now.ToUniversalTime();
+        CreatedAt = now.ToUniversalTime();
+        NextAttemptAt = request.NotBefore?.ToUniversalTime() ?? CreatedAt;
         ExpiresAt = CreatedAt + request.ExpiresIn;
     }
 
