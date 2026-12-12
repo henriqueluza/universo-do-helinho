@@ -19,9 +19,14 @@ public class NoticeTextTests
     [InlineData("linha um\nlinha dois")]
     [InlineData("linha um\r\nlinha dois")]
     [InlineData("com\ttab")]                      // Cc
-    [InlineData("com​zero largura")]          // Cf
-    [InlineData("com‮inversão")]             // Cf
-    [InlineData("comprivado")]               // Co
+    [InlineData("com\u200Bzero largura")]          // Cf
+    [InlineData("com\u202Einversão")]             // Cf
+    [InlineData("com\uE000privado")]               // Co
+    [InlineData("com\u2028separador de linha")]   // Zl
+    [InlineData("com\u2029separador de parágrafo")] // Zp
+    [InlineData("com\U000E0041tag invisível")]    // Cf suplementar (tags)
+    [InlineData("com\U000F0000uso privado")]      // Co do plano 15
+    [InlineData("com\U0010FFFDuso privado")]      // Co do plano 16
     [InlineData("veja http://exemplo")]
     [InlineData("VEJA HTTPS://X")]
     [InlineData("entre em www.site")]
@@ -43,6 +48,38 @@ public class NoticeTextTests
         Assert.Null(body);
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
+
+    [Fact]
+    public void Par_substituto_solto_e_recusado_sem_lancar_excecao()
+    {
+        // Fora de InlineData: o xUnit serializa o dado do teste e troca o par solto por U+FFFD.
+        foreach (var raw in new[] { "par solto " + (char)0xD800, "par solto " + (char)0xDC00 + " no meio" })
+        {
+            var (body, error) = NoticeText.Validate(raw);
+
+            Assert.Null(body);
+            Assert.False(string.IsNullOrWhiteSpace(error));
+        }
+    }
+
+    [Fact]
+    public void Texto_bruto_enorme_e_recusado_antes_de_normalizar() =>
+        Assert.Null(NoticeText.Validate(new string(' ', 10_000) + "oi").Body);
+
+    [Theory]
+    [InlineData("a")]                       // limite inferior de 1 a 140
+    [InlineData("ver x.a")]                 // sufixo de 1 letra não é domínio
+    [InlineData("arquivo.abcdefg")]         // 7 letras: fora de 2 a 6, passa (brecha conhecida, defesa em profundidade)
+    [InlineData("Oi 😀 vamos jogar")]       // emoji comum é permitido
+    [InlineData("Se 3 < 5 & 2 > 1, ok")]    // < > & passam: a saída precisa ser codificada
+    [InlineData("Dia 12-12-26")]            // 6 dígitos com separador: abaixo do limite de telefone
+    public void Fronteiras_que_passam(string raw) => Assert.Equal(raw, NoticeText.Validate(raw).Body);
+
+    [Theory]
+    [InlineData("12-12-2026")]              // decisão: 8 dígitos com separador parecem telefone e são recusados
+    [InlineData("12.12.2026")]
+    [InlineData("Fim.Amanhã")]              // decisão: ponto sem espaço + 2 a 6 letras parece domínio
+    public void Falsos_positivos_conhecidos_sao_recusados(string raw) => Assert.Null(NoticeText.Validate(raw).Body);
 
     [Fact]
     public void Limite_e_de_140_depois_do_Trim()
