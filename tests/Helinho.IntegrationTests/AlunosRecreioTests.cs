@@ -35,7 +35,7 @@ public partial class AlunosRecreioTests(PostgresFixture postgres)
             Assert.DoesNotContain(marca, html, StringComparison.Ordinal);
         }
 
-        Assert.DoesNotContain("onchange", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", HtmlSemToken.Limpar(html), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<noscript", html, StringComparison.OrdinalIgnoreCase);
     }
 

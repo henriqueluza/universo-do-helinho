@@ -1,5 +1,6 @@
 using Helinho.Application.Abstractions;
 using Helinho.Application.Ai;
+using Helinho.Application.Push;
 using Microsoft.Extensions.Options;
 
 namespace Helinho.Web.Composition;
@@ -108,6 +109,12 @@ public sealed partial class JobWorker(
                 AiPurged(ai.Suggestions, ai.Subjects);
             }
 
+            if (scope.ServiceProvider.GetService<IAppDbContext>() is { } pushDb)
+            {
+                var push = await PushRetention.PurgeAsync(pushDb, time.GetUtcNow(), stoppingToken); // ADR-0010 §8.4
+                PushPurged(push.Tokens, push.Notifications, push.Notices);
+            }
+
             return PurgeInterval;
         }
 
@@ -157,6 +164,9 @@ public sealed partial class JobWorker(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Fila: retenção da IA apagou o texto de {Suggestions} sugestão(ões) e {Subjects} assunto(s).")]
     private partial void AiPurged(int suggestions, int subjects);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fila: limpeza do push apagou {Tokens} token(s) parado(s), {Notifications} notificação(ões) e o texto de {Notices} aviso(s).")]
+    private partial void PushPurged(int tokens, int notifications, int notices);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Fila: o laço {Loop} falhou com {ExceptionType}; segue depois da espera.")]
     private partial void LoopFailed(string loop, string exceptionType);

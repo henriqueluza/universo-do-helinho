@@ -139,7 +139,7 @@ public partial class QuestoesSugerirIaTests(PostgresFixture postgres, QuestoesSu
         var enter = page.IndexOf("<button type=\"submit\" class=\"visually-hidden\" tabindex=\"-1\" aria-hidden=\"true\">Salvar</button>", StringComparison.Ordinal);
         Assert.InRange(enter, 0, page.IndexOf("class=\"ai-help\"", StringComparison.Ordinal) - 1); // o botão padrão do Enter (Salvar) existe e vem antes do Sugerir
         Assert.DoesNotMatch("<script(?![^>]*\\bsrc=)", page);
-        Assert.DoesNotContain("onchange", page, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onchange", HtmlSemToken.Limpar(page), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("style=", page); // nenhum style= (#197)
     }
 

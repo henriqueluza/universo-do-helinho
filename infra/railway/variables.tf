@@ -301,3 +301,38 @@ variable "fcm_service_account_json" {
     error_message = "fcm_service_account_json precisa ser o JSON da chave de uma conta de serviço: objeto com \"type\": \"service_account\", client_email e private_key."
   }
 }
+
+# ADR-0011 §5.6 (H11): um certificado por ambiente, para quem acessa um projeto não decifrar as chaves do outro.
+variable "data_protection_certificados" {
+  description = "Certificado X.509 que cifra em repouso as chaves do Data Protection, por ambiente: PFX em base64 numa linha e senha. Só o do ambiente desta execução é enviado (DataProtection__Certificate*); anterior_* vira DataProtection__PreviousCertificate* na rotação e só decifra. Obrigatório em producao."
+  type = map(object({
+    pfx_base64          = string
+    senha               = string
+    anterior_pfx_base64 = optional(string, "")
+    anterior_senha      = optional(string, "")
+  }))
+  sensitive = true
+  default   = {}
+  nullable  = false
+
+  validation {
+    condition     = alltrue([for nome in keys(var.data_protection_certificados) : contains(["homologacao", "producao"], nome)])
+    error_message = "data_protection_certificados aceita só as chaves homologacao e producao."
+  }
+  validation {
+    condition     = !contains(keys(var.ambientes), "producao") || contains(keys(var.data_protection_certificados), "producao")
+    error_message = "producao exige data_protection_certificados.producao: sem o certificado a aplicação não sobe em Production (ADR-0011 §5.6)."
+  }
+  # Só a forma: o valor nunca aparece na mensagem. A aplicação abre o PFX e confere chave privada e RSA na subida.
+  validation {
+    condition = alltrue([for c in var.data_protection_certificados : c.pfx_base64 != "" && c.anterior_pfx_base64 != c.pfx_base64 && alltrue([
+      for pfx in compact([c.pfx_base64, c.anterior_pfx_base64]) : length(pfx) % 4 == 0 && can(regex("^[A-Za-z0-9+/]+={0,2}$", pfx))
+    ])])
+    error_message = "pfx_base64 (obrigatório) e anterior_pfx_base64 (se preenchido, diferente do atual) são o PFX em base64 padrão numa linha: base64 < arquivo.pfx | tr -d '\\n'."
+  }
+  validation {
+    condition = alltrue([for c in var.data_protection_certificados :
+    c.senha != "" && (c.anterior_pfx_base64 == "") == (c.anterior_senha == "") && !can(regex("[\\r\\n]", "${c.senha}${c.anterior_senha}"))])
+    error_message = "senha é obrigatória e sem quebra de linha; anterior_senha vem junto com anterior_pfx_base64, e só com ele."
+  }
+}

@@ -11,13 +11,31 @@ namespace Helinho.Application.Push;
 /// </summary>
 public static partial class NoticeText
 {
+    private const int RawMax = 4 * PushNotice.BodyMax;
+    private const string InvalidChars = "O recado só pode ter letras, números e pontuação comuns.";
+
     public const string Guidance = "Não escreva nome de aluno, notas nem dados pessoais. O recado aparece na tela bloqueada do aparelho, que pode ser compartilhado.";
 
     /// <summary>Normaliza em NFKC e apara; devolve o corpo pronto ou a mensagem para o campo (nunca as duas coisas).</summary>
     public static (string? Body, string? Error) Validate(string? raw)
     {
-        // Antes de normalizar: o NFKC pode transformar caracteres de largura total (e quebras) em outros.
-        var text = (raw ?? "").Normalize(NormalizationForm.FormKC).Trim();
+        // Teto sobre o texto bruto, antes de normalizar: o NFKC pode expandir (ligaduras viram várias letras), mas não em 4x.
+        if ((raw?.Length ?? 0) > RawMax)
+        {
+            return (null, $"O recado deve ter até {PushNotice.BodyMax} caracteres.");
+        }
+
+        string text;
+        try
+        {
+            // Antes de validar: o NFKC pode transformar caracteres de largura total (e quebras) em outros.
+            text = (raw ?? "").Normalize(NormalizationForm.FormKC).Trim();
+        }
+        catch (ArgumentException)
+        {
+            return (null, InvalidChars); // par substituto solto (UTF-16 inválido): o NFKC não aceita
+        }
+
         if (text.Length == 0)
         {
             return (null, "Escreva o recado.");
@@ -33,11 +51,26 @@ public static partial class NoticeText
             return (null, "O recado deve ter uma linha só, sem quebra de linha.");
         }
 
-        if (text.Any(c => CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse))
+        // Runas, não char: as tags U+E0000 (Cf) e o uso privado dos planos 15 e 16 (Co) são pares substitutos em UTF-16.
+        // Os separadores de linha e de parágrafo (U+2028 e U+2029) quebram a linha na tela bloqueada, como o \n.
+        if (text.EnumerateRunes().Any(r => Rune.GetUnicodeCategory(r) is UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.PrivateUse or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator))
         {
-            return (null, "O recado só pode ter letras, números e pontuação comuns.");
+            return (null, InvalidChars);
         }
 
+        try
+        {
+            return Check(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return (null, InvalidChars); // texto que custa caro para conferir é recusado
+        }
+    }
+
+    private static (string? Body, string? Error) Check(string text)
+    {
         if (Link().IsMatch(text))
         {
             return (null, "O recado não pode ter link.");
