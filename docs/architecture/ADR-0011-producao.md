@@ -126,6 +126,7 @@ O que não foi possível confirmar está na seção 13.
 1. **Imagem.** `postgres_imagem` aceita hoje só `postgres:17.<minor>@sha256:<digest>` (`infra/railway/variables.tf`). Passa a aceitar a imagem da Railway, com a versão maior 17. A documentação do PITR recomenda tag de versão maior (`postgres-ssl:16`, não `postgres-ssl:16.10`) [R3]; a Issue **fixa também o digest**, como a #319 fez, e só deixa de fixar se registrar o impedimento. Mesmo `PGDATA`, mesmo volume, mesmas variáveis `POSTGRES_*` e `PG*` (a imagem é feita sobre a oficial [R6]).
    O teste que proíbe `railway_tcp_proxy` e domínio no banco continua valendo, e o serviço restaurado pelo PITR (5.3) também nasce sem domínio público nem TCP proxy.
 2. **Variáveis do PITR.** Ligar o PITR no painel cria o bucket `Postgres-PITR` e grava variáveis `WAL_ARCHIVE_*` no serviço `Postgres` [R3]. O módulo gerencia todas as variáveis do banco numa `railway_variable_collection` (ADR-0002 §4.1): o `apply` seguinte **apagaria** as do PITR e reimplantaria o banco (limitação L4 do ADR-0002 §4.3: mudar a coleção reimplanta o serviço). A Issue precisa resolver isso antes de o PITR ser ligado (por exemplo, declarar as variáveis do PITR por referência ao bucket, ou passar o banco para `railway_variable` uma a uma), com teste em `infra/railway/tests/`. Se a credencial do bucket do PITR passar pelo Terraform, ela fica no estado: a Issue exige `sensitive = true`, `plan` sem o valor, o `.tfplan` apagado depois do `apply` e a credencial incluída na rotação e no plano de vazamento (`railway-runbook.md` 8.7 e 8.10).
+   **Revisão de 13/12/2026 (#527):** o digest saiu. Ao clicar em **Enable PITR** na produção, a Railway recusou a imagem fixada por digest ("needs the image on its major version tag so it keeps receiving Railway's updates"). Esse é o impedimento que este item pedia registrar: `postgres_imagem` passa a ser só `postgres-ssl:17`, e a versão menor atualiza a cada reimplantação do banco.
 3. **Homologação primeiro.** A mesma mudança vale para a homologação, onde o PITR é ligado e a restauração é ensaiada antes da produção (seção 10, passo 3). Trocar a imagem da homologação reimplanta o banco: backup de volume antes (`railway-runbook.md` 8.3).
 
 ### 5.3 Níveis de proteção do banco em produção (B)
@@ -180,7 +181,7 @@ As chaves que assinam o cookie do painel, o antiforgery e os links de troca de s
 
 O ADR-0002 §6 cita o upgrade assistido do template como vantagem dele. A documentação lida não descreve esse recurso para a imagem da opção B (seção 13).
 
-**Recomendação: ficar no PostgreSQL 17**, a mesma versão do `compose.yaml` e dos testes, suportado até 08/11/2029 [R15]. O upgrade para o 18 (suportado até 14/11/2030 [R15]) não entra no lançamento: abre-se uma Issue com ADR quando faltar um ano para o fim do suporte do 17, com o caminho por `pg_dump` e restauração num serviço novo, ensaiado na homologação. A atualização de versão menor continua como hoje, por PR `chore` que troca a tag e o digest.
+**Recomendação: ficar no PostgreSQL 17**, a mesma versão do `compose.yaml` e dos testes, suportado até 08/11/2029 [R15]. O upgrade para o 18 (suportado até 14/11/2030 [R15]) não entra no lançamento: abre-se uma Issue com ADR quando faltar um ano para o fim do suporte do 17, com o caminho por `pg_dump` e restauração num serviço novo, ensaiado na homologação. A versão menor deixou de vir por PR: desde a revisão #527 (§5.2), a imagem segue a tag `17` sem digest e a minor chega a cada reimplantação do banco.
 
 ## 6. Réplicas do `helinho-web`
 
@@ -338,6 +339,7 @@ Cada passo aponta o runbook; nenhum conteúdo é repetido aqui.
 **Negativas e riscos**
 - O banco é nó único: uma falha dele tira o sistema do ar até o restart (H3).
 - A troca da imagem tira a fixação por digest da imagem oficial (#319), a depender da Issue 1, e passa a depender da imagem mantida pela Railway.
+- **A #527 abandona também o digest da `postgres-ssl`** (a Railway recusa o PITR com digest). A imagem do banco passa a mudar sem PR: a cada reimplantação do `Postgres` sobe a versão mais recente da tag `17`, e o `plan` não detecta isso. Risco de cadeia de suprimentos aceito pelo Henrique em 13/12/2026 em troca do PITR; mitigação: backup de volume antes de reimplantação planejada do banco, versão anotada depois (`SELECT version();`) e restauração pelo PITR ou pelo backup se a imagem nova falhar.
 - Se as variáveis do PITR passarem pelo Terraform, a credencial do bucket do PITR vai para o estado, como as chaves da Brevo e da IA (5.2).
 - Exclusões de alunos só somem das cópias depois de até 90 dias (5.3).
 - PITR e backups de volume ficam no mesmo projeto da Railway: só o `pg_dump` externo protege contra perder o projeto ou a conta.

@@ -13,8 +13,8 @@ run "homologacao_na_imagem_da_railway_sem_variaveis_do_pitr" {
   command = plan
 
   assert {
-    condition     = can(regex("^ghcr\\.io/railwayapp-templates/postgres-ssl:17@sha256:[0-9a-f]{64}$", module.ambiente["homologacao"].postgres.imagem))
-    error_message = "O padrão de postgres_imagem é a postgres-ssl:17 da Railway, fixada por digest."
+    condition     = module.ambiente["homologacao"].postgres.imagem == "ghcr.io/railwayapp-templates/postgres-ssl:17"
+    error_message = "O padrão de postgres_imagem é a postgres-ssl:17 da Railway, pela tag da versão maior e sem digest (o PITR recusa digest)."
   }
   assert {
     condition     = module.ambiente["homologacao"].postgres.imagem == var.postgres_imagem

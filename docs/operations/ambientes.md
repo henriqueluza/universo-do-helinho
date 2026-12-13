@@ -30,7 +30,7 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (com volume `postgres-dados`). Desde 13/12/2026 a imagem é `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (#471, ADR-0011 §5.2), aplicada com backup manual do volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)); o PITR ainda está desligado |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (com volume `postgres-dados`). Desde 13/12/2026 a imagem é `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (#471, ADR-0011 §5.2; a #527 troca para a tag sem digest, pendente de `apply`), aplicada com backup manual do volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)); o PITR ainda está desligado |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |

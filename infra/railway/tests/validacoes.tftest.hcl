@@ -276,24 +276,34 @@ run "nulo_explicito_vale_o_padrao" {
   }
 }
 
-run "aceita_imagem_postgres_com_digest" {
+run "aceita_imagem_postgres_pela_tag_da_major" {
+  command = plan
+
+  variables {
+    postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:17"
+  }
+
+  assert {
+    condition     = keys(output.ambientes) == ["homologacao"]
+    error_message = "A imagem da Railway pela tag 17, sem digest, deve ser aceita (o PITR exige a tag da versão maior)."
+  }
+}
+
+run "recusa_imagem_postgres_com_digest" {
   command = plan
 
   variables {
     postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:0000000000000000000000000000000000000000000000000000000000000000"
   }
 
-  assert {
-    condition     = keys(output.ambientes) == ["homologacao"]
-    error_message = "A imagem da Railway com a tag 17 e digest de 64 hex deve ser aceita."
-  }
+  expect_failures = [var.postgres_imagem]
 }
 
-run "recusa_imagem_postgres_sem_digest" {
+run "recusa_imagem_postgres_com_versao_menor" {
   command = plan
 
   variables {
-    postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:17"
+    postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:17.12"
   }
 
   expect_failures = [var.postgres_imagem]
@@ -303,7 +313,7 @@ run "recusa_imagem_postgres_de_outra_major" {
   command = plan
 
   variables {
-    postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:16@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    postgres_imagem = "ghcr.io/railwayapp-templates/postgres-ssl:16"
   }
 
   expect_failures = [var.postgres_imagem]
