@@ -78,7 +78,7 @@ Tudo tem padrão, menos `seed_password` e `seed_student_password`. Valores sem s
 | `auto_deploy` | não | não | `terraform.tfvars` | `false` |
 | `regiao` | não | não | `terraform.tfvars` | `us-east4-eqdc4a` (não mude com o banco criado, ver abaixo) |
 | `serverless` | não | não | `terraform.tfvars` | `false` |
-| `postgres_imagem` | não | não | `terraform.tfvars` | `postgres-ssl:17` + digest (valor completo em `variables.tf`) |
+| `postgres_imagem` | não | não | `terraform.tfvars` | `ghcr.io/railwayapp-templates/postgres-ssl:17` (só a tag da versão maior, sem digest: o PITR recusa digest, #527) |
 | `variaveis_web` | não | não | `terraform.tfvars` | tabela abaixo |
 | `brevo_api_key` | só com `Email__Provider = "Brevo"`; só é enviada com ele | sim | `TF_VAR_brevo_api_key`; painel da Brevo | vazio |
 | `brevo_webhook_secret` | não; preenchido, exige 32 caracteres ou mais | sim | `TF_VAR_brevo_webhook_secret`; você gera | vazio (webhook desligado) |
@@ -171,7 +171,7 @@ As regras de e-mail repetem no `plan` o que a aplicação recusa na subida (`Ema
 
 A imagem é a `postgres-ssl` da Railway (feita sobre a oficial, com TLS e o pgBackRest do PITR), pela tag da versão maior `17`, **sem digest**. Até 13/12/2026 ela era fixada também por digest (#471); ao ligar o PITR, a Railway recusou: *"Point-in-time recovery needs the image on its major version tag so it keeps receiving Railway's updates"* (#527). A tag `17` é reconstruída pela Railway com frequência; com ela, a versão menor do PostgreSQL 17 e as correções da imagem chegam quando o serviço `Postgres` reimplanta, sem mudança no repositório.
 
-- **Versão menor:** atualiza sozinha dentro da 17 a cada reimplantação do `Postgres`. Confira a versão em uso na aba de deploy do serviço ou com `SELECT version();`.
+- **Versão menor:** atualiza sozinha dentro da 17 a cada reimplantação do `Postgres`, **qualquer que seja o motivo** (mudança de variável, ligar o PITR, restart). Faça backup de volume antes de toda reimplantação planejada do banco, não só antes de trocar a imagem, e anote a versão em uso depois (`SELECT version();`) no `ambientes.md`. Confira a versão em uso na aba de deploy do serviço ou com `SELECT version();`.
 - **Outra major** (18 ou acima) é Issue própria (ADR-0011 §5.7): a validação de `postgres_imagem` só aceita a tag `17`.
 - O `plan` não detecta reconstrução da tag: a referência no estado é a mesma. Trocar a imagem de lugar (outra major) reimplanta o serviço `Postgres`: `pg_dump` e backup de volume antes (`railway-runbook.md` 8.4 e 8.3), `plan` conferido e só então `apply`. Só o Henrique roda `plan` e `apply`.
 

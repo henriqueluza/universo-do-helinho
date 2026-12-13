@@ -247,7 +247,7 @@ git check-ignore -v infra/railway/terraform.tfvars
 
 **Se der errado:** o `git check-ignore` não imprime nada → o `.gitignore` do PR #110 não está na sua `main`. Pare e volte ao [2.1](#21-conferir-que-a-main-tem-tudo).
 
-**Uma edição é obrigatória.** Todas as linhas do exemplo vêm comentadas e mostram os padrões (só `homologacao`, com seed ligado; `auto_deploy = false`; região `us-east4-eqdc4a`; `postgres-ssl:17` da Railway com digest). Pela decisão D3 do Henrique (22/11/2026), em homologação o auto-deploy fica **ligado**: abra o arquivo e descomente a linha, trocando o valor:
+**Uma edição é obrigatória.** Todas as linhas do exemplo vêm comentadas e mostram os padrões (só `homologacao`, com seed ligado; `auto_deploy = false`; região `us-east4-eqdc4a`; `postgres-ssl:17` da Railway, só pela tag da versão maior). Pela decisão D3 do Henrique (22/11/2026), em homologação o auto-deploy fica **ligado**: abra o arquivo e descomente a linha, trocando o valor:
 
 ```hcl
 auto_deploy = true
@@ -1720,7 +1720,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | 5 | Comportamento do provider com um segundo ambiente no mesmo projeto | ADR §16.5 | [Passo 9](#passo-9--o-que-fica-para-depois) |
 | 6 | A API da Railway aceita variável com valor vazio? | ADR §16.6 | [5.3](#53-plan), item 6 |
 | 7 | Plano da conta da contratante e o que mais roda no workspace | ADR §16.7 | [Passo 1](#passo-1--o-que-pedir-ao-igor) |
-| 8 | Versão do PostgreSQL do template da Railway | ADR §16.8 | Desde a #471 o banco é a imagem `postgres-ssl:17` do template da Railway, fixada por digest e conferida no [5.3](#53-plan), item 5; a minor sai do `PG_VERSION` da imagem ([README do Terraform](../../infra/railway/README.md#atualizar-a-imagem-do-postgresql)) |
+| 8 | Versão do PostgreSQL do template da Railway | ADR §16.8 | Desde a #471 o banco é a imagem `postgres-ssl:17` do template da Railway; desde a #527, pela tag da versão maior, sem digest (o PITR recusa digest), conferida no [5.3](#53-plan), item 5. A minor muda a cada reimplantação do banco: confira com `SELECT version();` ([README do Terraform](../../infra/railway/README.md#atualizar-a-imagem-do-postgresql)) |
 | 9 | Consumo real de CPU e memória | ADR §16.9 | [Passo 9](#passo-9--o-que-fica-para-depois) |
 | 10 | O `Postgres` nasce sem variáveis: um deploy vermelho e depois um verde | handoff 107, surpresa 1 | [5.4](#54-apply) |
 | 11 | Reimplantar sem deploy anterior (`Unable to redeploy service…`) | handoff 107, surpresa 3 | [5.5](#55-se-o-apply-falhar-no-meio) |

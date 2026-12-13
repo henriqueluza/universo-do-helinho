@@ -181,7 +181,7 @@ As chaves que assinam o cookie do painel, o antiforgery e os links de troca de s
 
 O ADR-0002 §6 cita o upgrade assistido do template como vantagem dele. A documentação lida não descreve esse recurso para a imagem da opção B (seção 13).
 
-**Recomendação: ficar no PostgreSQL 17**, a mesma versão do `compose.yaml` e dos testes, suportado até 08/11/2029 [R15]. O upgrade para o 18 (suportado até 14/11/2030 [R15]) não entra no lançamento: abre-se uma Issue com ADR quando faltar um ano para o fim do suporte do 17, com o caminho por `pg_dump` e restauração num serviço novo, ensaiado na homologação. A atualização de versão menor continua como hoje, por PR `chore` que troca a tag e o digest.
+**Recomendação: ficar no PostgreSQL 17**, a mesma versão do `compose.yaml` e dos testes, suportado até 08/11/2029 [R15]. O upgrade para o 18 (suportado até 14/11/2030 [R15]) não entra no lançamento: abre-se uma Issue com ADR quando faltar um ano para o fim do suporte do 17, com o caminho por `pg_dump` e restauração num serviço novo, ensaiado na homologação. A versão menor deixou de vir por PR: desde a revisão #527 (§5.2), a imagem segue a tag `17` sem digest e a minor chega a cada reimplantação do banco.
 
 ## 6. Réplicas do `helinho-web`
 
@@ -339,6 +339,7 @@ Cada passo aponta o runbook; nenhum conteúdo é repetido aqui.
 **Negativas e riscos**
 - O banco é nó único: uma falha dele tira o sistema do ar até o restart (H3).
 - A troca da imagem tira a fixação por digest da imagem oficial (#319), a depender da Issue 1, e passa a depender da imagem mantida pela Railway.
+- **A #527 abandona também o digest da `postgres-ssl`** (a Railway recusa o PITR com digest). A imagem do banco passa a mudar sem PR: a cada reimplantação do `Postgres` sobe a versão mais recente da tag `17`, e o `plan` não detecta isso. Risco de cadeia de suprimentos aceito pelo Henrique em 13/12/2026 em troca do PITR; mitigação: backup de volume antes de reimplantação planejada do banco, versão anotada depois (`SELECT version();`) e restauração pelo PITR ou pelo backup se a imagem nova falhar.
 - Se as variáveis do PITR passarem pelo Terraform, a credencial do bucket do PITR vai para o estado, como as chaves da Brevo e da IA (5.2).
 - Exclusões de alunos só somem das cópias depois de até 90 dias (5.3).
 - PITR e backups de volume ficam no mesmo projeto da Railway: só o `pg_dump` externo protege contra perder o projeto ou a conta.
