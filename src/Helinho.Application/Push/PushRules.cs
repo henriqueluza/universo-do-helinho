@@ -164,7 +164,7 @@ public static class PushRules
     /// <summary>PROPOSTA (§5): texto fixo de cada gatilho automático. Não há parâmetro de aluno: nome e matrícula não cabem.</summary>
     public static PushText Text(PushTrigger trigger, QuizType? quizType = null, string? badgeCode = null) => trigger switch
     {
-        PushTrigger.EventNew => new("Evento novo no Universo do Helinho!",
+        PushTrigger.EventNew => new("Evento novo no Universo do Hélinho!",
             $"Os quizzes de {Label(quizType)} valem mais por tempo limitado. Vem jogar!"),
         PushTrigger.EventEnding => new("O evento está acabando!",
             $"Faltam poucas horas para o evento de {Label(quizType)}. Ainda dá tempo de jogar."),
@@ -175,7 +175,7 @@ public static class PushRules
     };
 
     /// <summary>PROPOSTA (§5): título fixo do aviso manual; o corpo vem de <c>PushNotices</c>.</summary>
-    public static string NoticeTitle(bool allUnits) => allUnits ? "Recado do Universo do Helinho" : "Recado da sua unidade";
+    public static string NoticeTitle(bool allUnits) => allUnits ? "Recado do Universo do Hélinho" : "Recado da sua unidade";
 
     private static ArgumentException BadgeOutsideCatalog(string parameter) => new("Conquista fora do catálogo.", parameter);
 
