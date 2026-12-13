@@ -71,7 +71,7 @@ Faça primeiro na homologação ([1.2](#12-ensaio-na-homologação)) e só depoi
 
 **Antes:** a #471 aplicada no ambiente. Painel → serviço `Postgres` → **Settings** → origem da imagem.
 
-**✔ Confira:** `ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:…`, o mesmo valor de `postgres_imagem` em `infra/railway/variables.tf`. Se ainda aparecer `postgres:17.12@sha256:…`, faça antes o `plan` e o `apply` da #471 (próximos passos do [handoff da #471](../handoff/471.md)), com backup de volume e `pg_dump` antes.
+**✔ Confira:** `ghcr.io/railwayapp-templates/postgres-ssl:17`, **sem** `@sha256:…`, o mesmo valor de `postgres_imagem` em `infra/railway/variables.tf`. Se aparecer com `@sha256:…` (ou `postgres:17.12@sha256:…`), faça antes o `plan` e o `apply` da #527 (e, se for o caso, da #471), com backup de volume antes. Com digest, a Railway recusa o **Enable PITR** com "Couldn't enable PITR … needs the image on its major version tag" (visto em 13/12/2026).
 
 Ligar o PITR **reimplanta o banco** [B1]: alguns segundos sem banco. Faça em horário combinado e com backup de volume recente ([8.3](railway-runbook.md#83-backup-de-volume-da-railway)).
 
@@ -84,7 +84,7 @@ Ligar o PITR **reimplanta o banco** [B1]: alguns segundos sem banco. Faça em ho
 - o `Postgres` reimplanta e volta com deploy verde;
 - depois do primeiro backup completo, feito sozinho na subida [B1], a aba **Backups** mostra a seção de PITR com o intervalo restaurável e o seletor de data e hora.
 
-**Confira:** a documentação diz que não se deve fixar versão menor (`postgres-ssl:16.10`) e que a aba avisa quando encontra uma [B1]. A tag aqui é a da versão maior (`:17`), mas com digest (decisão da #471). Se a aba avisar, **não troque a imagem pelo painel**: ela é do Terraform. Anote o aviso no `ambientes.md` e siga.
+**Confira:** a documentação diz que não se deve fixar versão menor (`postgres-ssl:16.10`) [B1], e a Railway também recusa a imagem fixada por digest (#527). Se a aba reclamar da imagem, **não troque a imagem pelo painel**: ela é do Terraform, e o `apply` seguinte desfaria a troca. Corrija `postgres_imagem` por PR.
 
 3. **Anote os nomes** (nunca os valores) das variáveis que o PITR gravou: `Postgres` → **Variables**. Espera-se o prefixo `WAL_ARCHIVE_` (bucket, endpoint, região, caminho, chave e segredo) [B1] ([README do Terraform](../../infra/railway/README.md#pitr-e-as-variáveis-que-a-railway-grava-no-banco)). Registre a lista no `ambientes.md`: é o item 3 da seção 13 do ADR-0011.
 
@@ -508,7 +508,7 @@ rm "$HOME/.helinho-infra/ids-restaurado.txt" "$HOME/.helinho-infra/ids-original.
 
 | # | Ponto | Onde é tratado |
 |---|---|---|
-| 1 | Se a aba **Backups** avisa sobre a imagem fixada por digest | [1.1](#11-ligar-o-pitr) |
+| 1 | ~~Se a aba **Backups** avisa sobre a imagem fixada por digest~~ Respondido em 13/12/2026: recusa o PITR; imagem pela tag `17` (#527) | [1.1](#11-ligar-o-pitr) |
 | 2 | Nomes exatos das variáveis `WAL_ARCHIVE_*` e das de restauração (`WAL_RECOVER_FROM_*`, `POSTGRES_RECOVERY_TARGET_*`, vindas dos scripts da imagem) | [1.1](#11-ligar-o-pitr), passo 3; ADR-0011 §13 item 3 |
 | 3 | Em que fuso o seletor de data e hora do PITR trabalha | [1.3](#13-restaurar-para-um-instante), passo 4 |
 | 4 | Quanto tempo o WAL leva para chegar ao bucket (a documentação dá cerca de 1 minuto só para o MySQL) | [1.2](#12-ensaio-na-homologação), passo 4 |
