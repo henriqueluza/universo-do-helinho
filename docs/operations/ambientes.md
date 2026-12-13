@@ -30,13 +30,13 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 |---|---|
 | Provedor | Railway, workspace da contratante |
 | Projeto e ambiente na Railway | `helinho-homologacao`, ambiente `homologacao` |
-| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (imagem `postgres:17.12` fixada por digest, com volume `postgres-dados`). Desde a #471 o Terraform declara `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (ADR-0011 §5.2): o próximo `apply` troca a imagem e reimplanta o banco, com backup de volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)) |
+| Serviços | `helinho-web` (repositório, branch `main`, `Dockerfile` da raiz) e `Postgres` (com volume `postgres-dados`). Desde 13/12/2026 a imagem é `ghcr.io/railwayapp-templates/postgres-ssl:17` fixada por digest (#471, ADR-0011 §5.2), aplicada com backup manual do volume antes ([runbook, 8.3](railway-runbook.md#83-backup-de-volume-da-railway)); o PITR ainda está desligado |
 | Região | `us-east4-eqdc4a` (US East). Os dados ficam nos Estados Unidos |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Staging` |
 | Banco | Só na rede privada do projeto: sem domínio público e sem TCP proxy |
 | Seed | Ligado (`Seed__Enabled=true`); roda no pre-deploy `migrate` |
 | E-mail e IA | `Email__Provider=Brevo` desde 03/12/2026, com a medição do link feita (ADR-0003 §8.4) e o remetente "não responda" no domínio próprio, autenticado na Brevo (DKIM e DMARC). `Ai__Provider=Anthropic` desde 02/12/2026, modelo em `Ai__Model`. **Exceção temporária ao IA-4 do ADR-0007, decidida pelo Henrique em 02/12/2026:** a chave da IA é de uma conta pessoal dele, num workspace só do projeto com limite de US$ 10 por mês; troca para a conta da contratante antes da produção. O teste de fumaça do envio real (Passo 7 do `brevo-runbook.md`) está pendente |
-| Push (ADR-0010) | `Push__Provider=Fake` (padrão do Terraform na homologação): nada sai do servidor. Para ligar o `Fcm`, só aqui primeiro: [`push-runbook.md`](push-runbook.md). O JSON da conta de serviço fica no gerenciador de senhas do Henrique e, depois de ligado, na variável sensível `Push__Fcm__ServiceAccountJson` da Railway e no estado do Terraform; nunca no repositório |
+| Push (ADR-0010) | `Push__Provider=Fcm` desde 13/12/2026: o servidor envia de verdade pelo projeto Firebase `universo-do-helinho-b9584` da Rock, com a conta de serviço `helinho-push-homologacao` (só o papel *Firebase Cloud Messaging API Admin*; rotação da chave em 13/03/2027). Nenhum aparelho recebe ainda: falta o SDK do Firebase no build do jogo (P24, com o desenvolvedor Unity) e, no iPhone, a chave do APNs. Teste de fumaça pendente ([`push-runbook.md`](push-runbook.md), 6). O JSON da conta de serviço fica no gerenciador de senhas do Henrique, na variável sensível `Push__Fcm__ServiceAccountJson` da Railway e no estado do Terraform; nunca no repositório |
 | Sessões do painel | Persistem entre deploys: D4 aceita pelo Henrique em 22/11/2026 (tabela no PostgreSQL com o pacote oficial, PR #120, já na `main`) |
 | Publicação | **Automática** a cada merge na `main` (`auto_deploy = true` no `terraform.tfvars`, decisão D3 do Henrique em 22/11/2026). **Wait for CI espera build e testes** (o `validate` roda também no commit que chega à `main`, Issue #225, 01/12/2026; a conferência no primeiro merge fica no [runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)). Como voltar atrás: commit quebrado publicado → [runbook, 8.2](railway-runbook.md#82-rollback-para-o-deploy-anterior); parar a publicação automática → [Deixar a homologação parada](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo) |
 | Infraestrutura como código | `infra/railway/` (Terraform); `plan` e `apply` só pelo Henrique |
@@ -95,6 +95,7 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 | 02/12/2026 | Domínio próprio do painel (`apply` com 1 recurso novo e as variáveis do web) | Henrique |
 | 02/12/2026 | IA real: `ai_provider = "Anthropic"` e `Ai__Model` (`apply` só nas variáveis do web) | Henrique |
 | 03/12/2026 | E-mail real: `Email__Provider = "Brevo"`, remetente e chave (`apply` só nas variáveis do web) | Henrique |
+| 13/12/2026 | Push real: `push_provider = "Fcm"` e `Push__Fcm__ProjectId` (3 variáveis novas no web); imagem do `Postgres` trocada para `postgres-ssl:17` (#471), com backup manual do volume antes. `apply` com 2 recursos alterados; backup cifrado do estado | Henrique |
 
 ## Produção
 
