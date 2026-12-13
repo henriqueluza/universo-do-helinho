@@ -5,11 +5,11 @@
 
 > **Nada deste runbook foi executado.** Nenhum agente rodou `plan`, `apply`, criou conta, token ou recurso. Os passos de painel foram conferidos na documentação da Railway em 18 e 19/11/2026 (seção [Fontes](#fontes); as marcas `[F1]`, `[F2]`… apontam para ela). Onde a documentação não dá o nome do botão, o texto diz "o nome pode variar". Onde um comportamento não pôde ser confirmado, o passo traz **Confira:** com o que fazer em cada caso; o índice desses pontos está em [Fatos não confirmados](#fatos-não-confirmados-e-onde-cada-um-é-tratado).
 
-Só dados sintéticos em homologação. Produção não é ligada por este runbook.
+Só dados sintéticos em homologação. A produção está no ar desde 13/12/2026 ([`ambientes.md`](ambientes.md#produção)); este runbook usa os mesmos passos com o estado e as variáveis dela (ADR-0011 §9 e §10).
 
 ## Decisões do Henrique em 22/11/2026 que este runbook segue
 
-- **D1 do ADR-0002: só homologação por enquanto.** Depois de subir tudo, o ambiente fica parado para o desenvolvedor Unity testar com estabilidade. Produção é etapa posterior ([`ambientes.md`](ambientes.md#pendências-da-produção)).
+- **D1 do ADR-0002: só homologação** (22/11/2026). **Superada em 13/12/2026:** o Henrique ligou a produção ([`ambientes.md`](ambientes.md#produção); pendências em [Pendências da produção](ambientes.md#pendências-da-produção)). A homologação continua estável para o desenvolvedor Unity.
 - **D3: auto-deploy ligado em homologação** (`auto_deploy = true` no `terraform.tfvars`). Cada merge na `main` publica sozinho. O padrão da variável no Terraform continua `false`; quem liga é o `terraform.tfvars`.
 - **Wait for CI espera build e testes (Issue #225, 01/12/2026):** o workflow `validate` roda também no commit que chega à `main`, além do `security`. Com **Wait for CI** ligado, a Railway só publica quando os dois terminam verdes; se um falha, o deploy é pulado (aparece em **Show Skipped**). Detalhes: [Wait for CI](#58-ligar-wait-for-ci).
 - **D4 aceita:** as chaves do Data Protection ficam numa tabela do PostgreSQL, com o pacote oficial (PR #120, já na `main`). O painel não desloga a cada deploy.
@@ -1356,7 +1356,7 @@ ADR-0008 (01/12/2026, Issue #317): um Storage Bucket da Railway por ambiente, co
 |---|---|---|
 | Estado de homologação | Objeto `infra/railway/terraform.tfstate` no bucket do projeto `helinho-estado-homologacao` | Texto com a senha do banco, as do seed e, depois das Sprints 3 e 4, as chaves da Brevo e de IA. O bucket cifra em repouso [F23]; quem tem a chave do bucket lê tudo |
 | Lock | Objeto `terraform.tfstate.tflock`, ao lado do estado | Existe só enquanto um `plan` ou `apply` roda. Nunca use `-lock=false` |
-| Estado de produção (quando houver) | O mesmo caminho, no bucket do projeto `helinho-estado-producao` | Nunca no bucket de homologação, nunca com a chave de homologação |
+| Estado de produção (desde 13/12/2026) | O mesmo caminho, no bucket do projeto `helinho-estado-producao` | Nunca no bucket de homologação, nunca com a chave de homologação |
 | Configuração do backend | `infra/railway/estado/<ambiente>.s3.tfbackend` | Fora do git (o `.gitignore` cobre `*.tfbackend`); sem segredo |
 | Chave do bucket | Gerenciador de senhas, uma entrada por ambiente; no uso, `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY` no terminal do Terraform ([4.3](#43-exportar-os-segredos-sem-deixá-los-no-histórico)) | Nunca em arquivo |
 | Arquivos de plano | `~/.helinho-infra/*.tfplan` | Têm os segredos em texto. O `.gitignore` bloqueia `*.tfplan` e `tfplan` (PR #116); ficam fora do repositório e são apagados depois do `apply` |
@@ -1469,7 +1469,7 @@ find "$HOME/.helinho-infra" -type f ! -name '*.age'
 
 #### Produção (quando for ligada)
 
-Mesmo desenho, nada compartilhado com homologação: projeto `helinho-estado-producao`, bucket próprio, entrada própria no gerenciador de senhas, `estado/producao.s3.tfbackend` (a partir do `.example`) e `ambientes` só com `producao`. O Terraform recusa os dois ambientes no mesmo estado (`Declare exatamente um ambiente…`). O roteiro completo de produção é do ADR de produção.
+Ligada em 13/12/2026. Mesmo desenho, nada compartilhado com homologação: projeto `helinho-estado-producao`, bucket próprio, entrada própria no gerenciador de senhas, `estado/producao.s3.tfbackend` (a partir do `.example`) e `ambientes` só com `producao`. O Terraform recusa os dois ambientes no mesmo estado (`Declare exatamente um ambiente…`). O roteiro completo de produção é do ADR de produção.
 
 - Para trocar de ambiente, abra um **terminal novo** só com a chave do outro bucket e rode `init -reconfigure -backend-config=estado/<ambiente>.s3.tfbackend`. **Nunca `-migrate-state` entre ambientes:** copiaria o estado de um para o outro.
 - Antes de qualquer `plan`, confira o alvo: `terraform -chdir=infra/railway state list` mostra só endereços do ambiente que você quer.
@@ -1690,7 +1690,7 @@ Nada disto é feito agora. Cada item tem dono e condição.
 | Item | Por que fica para depois | Como será feito |
 |---|---|---|
 | **Domínio próprio e DNS** | O domínio de produção é decisão da contratante (C15, pendência M5, ainda sem resposta no repositório). O Henrique decidiu em 22/11/2026 que o domínio entra depois do primeiro deploy | Variável `dominio_proprio` dentro de `ambientes` (já na `main`, PR #330), exemplo `paineladm.example.org`; os registros DNS saem em `terraform output dns_dominio_proprio`; passo a passo em `docs/operations/railway-dominio.md`. HSTS com `includeSubDomains` e `preload` só então |
-| **Ambiente de produção** | Decisão D1 do Henrique (22/11/2026): só homologação por enquanto. Pré-requisitos de produção: Issue #222 (primeiro master sem o seed) e `auto_deploy` por ambiente (ADR-0002 §7.5). Lista em [`ambientes.md`](ambientes.md#pendências-da-produção). Exige também ADR próprio para dado real, resposta sobre região e fornecedores (C14, Issue #39), teto de gasto (C04), estado separado e `Seed__Enabled=false` (ADR-0002 §5.2) | Acrescentar `producao` em `ambientes` cria um **segundo projeto** (`helinho-producao`). **Não acrescente agora.** **Confira (ADR-0002 §16, item 5):** nunca crie um segundo ambiente **dentro** do projeto de homologação, nem pelo painel: o provider só lê serviço e volume do ambiente padrão, e o comportamento com dois ambientes não foi testado |
+| ~~**Ambiente de produção**~~ | Feito em 13/12/2026, por decisão do Henrique, antes de cumprida toda a ordem do ADR-0011 §10 | Registro e pendências em [`ambientes.md`](ambientes.md#produção). Variáveis: ADR-0011 §9; `producao.tfvars` com `-var-file`, estado em `helinho-estado-producao` ([8.9](#89-onde-fica-o-estado-do-terraform)) |
 | **Brevo (Sprint 3)** | `Email__Provider = "Fake"`: o adaptador da Brevo já está na `main`, mas o envio real espera a conta, a chave e a medição do link; as variáveis de e-mail do Terraform já estão na `main` (Issue #229, PR #333) | `TF_VAR_brevo_api_key` + `variaveis_web` (`Email__Provider`, `Brevo__SenderEmail`, `Brevo__SenderName`, `App__PublicBaseUrl`); runbook próprio. A chave passa a ficar em texto no estado |
 | **IA (Sprint 4)** | `Ai__Provider = "Fake"`: o adaptador da Anthropic já está na `main`, mas falta a chave e o aval da contratante; as variáveis de IA do Terraform já estão na `main` (Issues #229 e #182, PR #344) | `TF_VAR_ai_api_key` + `Ai__Provider`, `Ai__Model`; runbook próprio. A chave passa a ficar em texto no estado |
 | **`railway connect` para o banco** | O ADR-0002 §11 descarta o comando neste desenho: ele exige `DATABASE_URL` no serviço `Postgres`, que o Terraform não define, e imprime a senha ([8.4](#84-pg_dump-para-fora-da-plataforma)) | Só com ADR e Issue em `infra/`, se um dia fizer falta |

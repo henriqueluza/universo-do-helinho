@@ -101,7 +101,7 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 
 No ar desde 13/12/2026, por decisão do Henrique: subiu sem o teste do push e com a IA desligada, antes de cumpridos todos os itens do ADR-0011 §10 ([pendências](#pendências-da-produção)).
 
-### Acesso
+### Acesso à produção
 
 | Item | Valor |
 |---|---|
@@ -111,13 +111,13 @@ No ar desde 13/12/2026, por decisão do Henrique: subiu sem o teste do push e co
 | Saúde | `<URL do painel>/health` e `<URL do painel>/health/ready` |
 | DNS | Registro.br: `CNAME painel` e `TXT _railway-verify.painel` (valores em `terraform output dns_dominio_proprio`, estado de produção) |
 
-### O que está publicado
+### O que está publicado na produção
 
 | Item | Valor |
 |---|---|
 | Projeto e ambiente na Railway | `helinho-producao`, ambiente `producao`, no workspace da contratante. Projeto separado da homologação (ADR-0002 §5.2) |
 | Serviços | `helinho-web` (repositório, branch `main`) e `Postgres` (imagem `ghcr.io/railwayapp-templates/postgres-ssl:17` pela tag da versão maior, sem digest, #527; volume `postgres-dados`) |
-| Primeiro deploy | 13/12/2026, **Deploy Latest Commit** do commit `54cae17`, o mesmo ativo na homologação. Publicação **manual**: o Terraform trava o auto-deploy em `producao` |
+| Primeiro deploy | 13/12/2026, **Deploy Latest Commit** do commit `54cae17` (o último da `main` na hora; o Henrique conferiu o mesmo commit no deploy ativo da homologação). Publicação **manual**: o Terraform trava o auto-deploy em `producao` |
 | Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Production` |
 | Banco | Só na rede privada do projeto. **PITR ligado** em 13/12/2026 (bucket `Postgres-PITR`; variáveis gravadas pela Railway: `WAL_ARCHIVE_BUCKET`, `WAL_ARCHIVE_ENDPOINT`, `WAL_ARCHIVE_KEY`, `WAL_ARCHIVE_PATH`, `WAL_ARCHIVE_REGION`, `WAL_ARCHIVE_SECRET`; o `plan` seguinte deu sem mudanças). Agenda de backup do volume diária, semanal e mensal. **Nunca clique em Disable PITR** ([`banco-runbook.md`](banco-runbook.md#11-ligar-o-pitr)) |
 | Limites | Replica Limits de 2 vCPU / 1 GB no `helinho-web` e no `Postgres` (ADR-0011 §7). Alerta de gasto por e-mail no workspace, sem limite rígido |
@@ -135,9 +135,12 @@ No ar desde 13/12/2026, por decisão do Henrique: subiu sem o teste do push e co
 - **Push:** teste de fumaça na homologação (build do jogo com o SDK do Firebase e a chave do APNs) e o contrato com a FUNDHAS (#37) antes de `Fcm` aqui.
 - **Antes do primeiro dado real de aluno:** destino da cópia externa semanal (`pg_dump`, ADR-0011 §5.3) e primeira cópia ensaiada ([`banco-runbook.md`](banco-runbook.md#parte-2--cópia-externa-semanal-pg_dump)).
 - **Ensaios na homologação** (ADR-0011 §10): rollback e restauração pelo PITR. Na homologação a imagem ainda está fixada por digest: falta o `apply` da #527 lá para ligar o PITR.
+- **Pré-requisitos do ADR-0002 §5.2 sem registro no repositório:** ADR próprio para dado real de menor (ADR-0001 §7), resposta da contratante sobre região e fornecedores (C14, #39) e teto de gasto aprovado (C04, #38). Feitos: estado separado (ADR-0008) e seed recusado.
+- **Bloqueio do primeiro dado real de aluno** (dono: Henrique): cópia externa (`pg_dump`) com destino definido, ensaio de rollback e restauração pelo PITR ensaiada.
+- **Risco aceito:** só alerta de gasto por e-mail, sem limite rígido (o rígido derruba todos os serviços do workspace, inclusive a homologação).
 - **Medir a primeira semana** (ADR-0011 §10, passo 15): uso real, `custos.md` e Replica Limits.
 
-### Registro de mudanças
+### Registro de mudanças da produção
 
 | Data | O que mudou | Quem |
 |---|---|---|
