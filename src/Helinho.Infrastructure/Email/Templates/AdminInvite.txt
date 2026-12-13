@@ -1,9 +1,9 @@
-Convite para administrar {{unidade}} no Universo do Helinho
+Convite para administrar {{unidade}} no Universo do Hélinho
 Defina a sua senha em até {{validade}} para entrar no painel.
 
 Olá, {{nome}}.
 
-Você recebeu um convite para administrar {{unidade}} no painel do Universo do Helinho, o jogo educativo da FUNDHAS. Para começar, defina a sua senha neste link:
+Você recebeu um convite para administrar {{unidade}} no painel do Universo do Hélinho, o jogo educativo da FUNDHAS. Para começar, defina a sua senha neste link:
 
 {{link}}
 

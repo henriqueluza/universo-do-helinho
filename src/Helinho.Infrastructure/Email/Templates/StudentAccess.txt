@@ -1,7 +1,7 @@
-Acesso ao jogo Universo do Helinho
+Acesso ao jogo Universo do Hélinho
 Falta definir a senha do jogo. O link vale por {{validade}}.
 
-Olá. Você recebeu esta mensagem por ser responsável por {{aluno}}, que agora tem acesso ao Universo do Helinho, o jogo educativo da FUNDHAS.
+Olá. Você recebeu esta mensagem por ser responsável por {{aluno}}, que agora tem acesso ao Universo do Hélinho, o jogo educativo da FUNDHAS.
 
 Para entrar no jogo, {{aluno}} usa a matrícula {{matricula}} e uma senha que você define agora, neste link:
 

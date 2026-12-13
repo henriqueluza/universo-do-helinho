@@ -102,6 +102,21 @@ public class BrevoEmailSenderTests
         Assert.StartsWith("Information", Assert.Single(logs.Lines), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assunto_e_corpo_com_acento_saem_em_JSON_UTF8_sem_perda()
+    {
+        // Issue #523: o nome oficial tem acento; o JSON vai em UTF-8 e o texto chega igual à Brevo.
+        var accented = Message with { Subject = "Acesso ao jogo Universo do Hélinho", HtmlBody = "<p>Olá, Hélinho</p>", TextBody = "Olá, Hélinho" };
+        var (result, handler, _) = await SendAsync(Respond(HttpStatusCode.Created, """{"messageId":"<a@relay.example.org>"}"""), Ct, message: accented);
+
+        Assert.Equal(EmailSendStatus.Sent, result.Status);
+        Assert.Equal("utf-8", handler.Request?.Content?.Headers.ContentType?.CharSet);
+        var body = JsonDocument.Parse(handler.Body).RootElement;
+        Assert.Equal(accented.Subject, body.GetProperty("subject").GetString());
+        Assert.Equal(accented.HtmlBody, body.GetProperty("htmlContent").GetString());
+        Assert.Equal(accented.TextBody, body.GetProperty("textContent").GetString());
+    }
+
     [Theory]
     [InlineData(400, "invalid_parameter", EmailSendStatus.PermanentFailure, "invalid_parameter")]
     [InlineData(400, "codigo_desconhecido", EmailSendStatus.PermanentFailure, "http_400")]

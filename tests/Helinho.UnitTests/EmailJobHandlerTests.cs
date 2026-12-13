@@ -192,8 +192,8 @@ public class EmailJobHandlerTests
     }
 
     [Theory]
-    [InlineData(false, LinkDeAcesso.ProvedorConvite, "72 horas", "Acesso ao jogo Universo do Helinho")]
-    [InlineData(true, LinkDeAcesso.ProvedorRedefinicao, "1 hora", "Troca de senha do jogo Universo do Helinho")]
+    [InlineData(false, LinkDeAcesso.ProvedorConvite, "72 horas", "Acesso ao jogo Universo do Hélinho")]
+    [InlineData(true, LinkDeAcesso.ProvedorRedefinicao, "1 hora", "Troca de senha do jogo Universo do Hélinho")]
     public async Task Acesso_do_aluno_vai_para_o_responsavel_e_o_link_e_o_texto_seguem_o_estado_da_conta(bool hasPassword, string provider, string validity, string title)
     {
         var (result, subjects, sender) = await RunAsync(EmailJobTypes.StudentAccess, StudentId, known: Student with { HasPassword = hasPassword });

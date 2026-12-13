@@ -54,7 +54,7 @@ public sealed class PushDeliverJobTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal("projects/p/messages/1", Assert.IsType<JobResult.Succeeded>(result).ExternalId);
         var message = Assert.Single(_sender.Messages);
-        Assert.Equal((seed.TokenValue, "android", "Evento novo no Universo do Helinho!", "event_new", At(10, day: 1)),
+        Assert.Equal((seed.TokenValue, "android", "Evento novo no Universo do Hélinho!", "event_new", At(10, day: 1)),
             (message.DeviceToken, message.Platform, message.Title, message.CollapseKey, message.ExpiresAt));
         Assert.Equal(new Dictionary<string, string> { ["type"] = "event_new", ["screen"] = "home", ["quiz_type"] = "cultural", ["ref"] = seed.Event.ToString() }, message.Data);
         Assert.Contains(_logs.Linhas, l => l.StartsWith("Information: Push: trabalho", StringComparison.Ordinal) && l.Contains("tentativa 2: Sent", StringComparison.Ordinal));

@@ -136,7 +136,7 @@ public class EmailTemplateRendererTests
 
         // O modelo nem tem onde receber o endereço novo, a matrícula ou um token (ADR-0003 §11.4).
         Assert.Equal(["StudentFirstName", "ChangedOn"], typeof(GuardianEmailChangedEmail).GetProperties().Select(property => property.Name));
-        Assert.Equal("O e-mail de responsável no Universo do Helinho foi alterado", email.Subject); // sem nome de aluno no assunto (§5.6)
+        Assert.Equal("O e-mail de responsável no Universo do Hélinho foi alterado", email.Subject); // sem nome de aluno no assunto (§5.6)
         Assert.Equal(["contato@example.org"], Regex.Matches(email.Text, @"[^\s<>]+@[^\s<>]+").Select(match => match.Value));
         Assert.Equal(["contato@example.org"], Regex.Matches(email.Html, @"[^\s<>]+@[^\s<>]+").Select(match => match.Value));
         Assert.DoesNotMatch("(?i)matr[ií]cula|href|token|definir-senha", email.Html + email.Text);
@@ -149,8 +149,8 @@ public class EmailTemplateRendererTests
         var change = Renderer.Render(new StudentAccessEmail("Ana", "2026-0042", UserId, Token, TimeSpan.FromHours(1), Renewal: true));
 
         // ADR-0003 §11.4: com senha, "o e-mail diz que é uma troca de senha". Assunto sem nome de aluno (§5.6).
-        Assert.Equal("Acesso ao jogo Universo do Helinho", first.Subject);
-        Assert.Equal("Troca de senha do jogo Universo do Helinho", change.Subject);
+        Assert.Equal("Acesso ao jogo Universo do Hélinho", first.Subject);
+        Assert.Equal("Troca de senha do jogo Universo do Hélinho", change.Subject);
         Assert.DoesNotMatch("(?i)troca", first.Subject + first.Html + first.Text);
         Assert.DoesNotMatch("(?i)já pode jogar|agora tem acesso|72 horas", change.Html + change.Text);
         Assert.Contains("Definir a nova senha</a>", change.Html, StringComparison.Ordinal);
