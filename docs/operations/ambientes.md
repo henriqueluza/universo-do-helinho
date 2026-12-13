@@ -4,13 +4,13 @@ Registro do que está publicado e de como acessar. Quem mantém é o Henrique, d
 
 **Regras deste arquivo:** nenhuma senha, token, chave, id de workspace ou dado pessoal. Só URL, nomes, datas e onde cada segredo está guardado. Os campos `<a preencher>` são preenchidos no [Passo 7 do runbook](railway-runbook.md#passo-7--url-para-o-desenvolvedor-unity-e-registro-do-ambiente).
 
-**Hoje existe um único ambiente: a homologação** (decisão D1 do Henrique, 22/11/2026). Depois de subir tudo ela fica parada para o desenvolvedor Unity testar ([como manter estável](railway-runbook.md#deixar-a-homologação-parada-para-o-teste-do-jogo)). A produção é etapa posterior; o que falta está em [O que falta para ligar a produção](#o-que-falta-para-ligar-a-produção).
+**Existem dois ambientes:** a homologação, no ar desde 02/12/2026, e a **produção, no ar desde 13/12/2026**, ligada por decisão do Henrique antes de cumprida toda a ordem do ADR-0011 §10 (o que ficou para depois está em [Pendências da produção](#pendências-da-produção)).
 
 | | Homologação | Produção |
 |---|---|---|
-| Situação | No ar desde 02/12/2026 | **Desligada.** Não existe na Railway |
+| Situação | No ar desde 02/12/2026 | No ar desde 13/12/2026 |
 | Para quê | Validar o que foi mergeado; integração com o jogo Unity; demonstração | Usuários reais |
-| Dados | Só sintéticos (seed) | Reais; depende de ADR próprio |
+| Dados | Só sintéticos (seed) | Reais; sem seed |
 
 ## Homologação
 
@@ -99,27 +99,50 @@ Uma linha por `apply`, rotação, restore ou destruição. Sem segredo.
 
 ## Produção
 
-**Desligada.** O código do Terraform já aceita a chave `producao` em `ambientes`, mas ela não está definida, e nenhum recurso de produção existe na Railway. Não há URL, banco nem credencial de produção.
+No ar desde 13/12/2026, por decisão do Henrique: subiu sem o teste do push e com a IA desligada, antes de cumpridos todos os itens do ADR-0011 §10 ([pendências](#pendências-da-produção)).
 
-### O que falta para ligar a produção
+### Acesso à produção
 
-Pendências de decisão e de código, além da lista do ADR-0002 §5.2 abaixo:
+| Item | Valor |
+|---|---|
+| Painel | `https://painel.universodohelinho.com.br` (domínio próprio, certificado da Let's Encrypt desde 13/12/2026). Também responde em `https://helinho-producao.up.railway.app` (saída `url_publica`) |
+| Tela de login do painel | `<URL do painel>/entrar` |
+| API do jogo (URL base, já com `/api`) | `https://painel.universodohelinho.com.br/api` (o mesmo host do painel; o domínio raiz fica livre para o site e a política de privacidade das lojas) |
+| Saúde | `<URL do painel>/health` e `<URL do painel>/health/ready` |
+| DNS | Registro.br: `CNAME painel` e `TXT _railway-verify.painel` (valores em `terraform output dns_dominio_proprio`, estado de produção) |
 
-- ~~Issue #225~~ (`validate` no commit que chega à `main`): **feita em 01/12/2026**; falta só conferir no primeiro merge real ([runbook, 5.8](railway-runbook.md#58-ligar-wait-for-ci)).
-- **Issue #222:** primeiro master sem o seed. Em produção o seed é proibido, então é preciso outro jeito de criar o primeiro master. Resolvido em código pelo comando `create-master` ([runbook](producao-deploy.md#criar-o-primeiro-master)).
-- **D1 do ADR-0002:** hoje aceita na opção A (só homologação). Ligar a produção é decisão nova do Henrique.
-- **Push real (ADR-0010 §11):** a produção nasce com `Push__Provider=Off`. `Fcm` só liga por `ambientes.producao.push_provider`, depois do contrato de tratamento com a FUNDHAS que autorize Google e Apple como suboperadores (#37) e do teste de fumaça na homologação ([`push-runbook.md`](push-runbook.md)).
-- **`auto_deploy` por ambiente:** a variável é única no Terraform; o `true` da homologação não pode valer para a produção (ADR-0002 §7.5; Issue #326).
+### O que está publicado na produção
 
-**Plano de produção:** [ADR-0011](../architecture/ADR-0011-producao.md) (proposto): banco, backup, réplicas, limites, custos, variáveis e a ordem do primeiro deploy.
+| Item | Valor |
+|---|---|
+| Projeto e ambiente na Railway | `helinho-producao`, ambiente `producao`, no workspace da contratante. Projeto separado da homologação (ADR-0002 §5.2) |
+| Serviços | `helinho-web` (repositório, branch `main`) e `Postgres` (imagem `ghcr.io/railwayapp-templates/postgres-ssl:17` pela tag da versão maior, sem digest, #527; volume `postgres-dados`) |
+| Primeiro deploy | 13/12/2026, **Deploy Latest Commit** do commit `54cae17` (o último da `main` na hora; o Henrique conferiu o mesmo commit no deploy ativo da homologação). Publicação **manual**: o Terraform trava o auto-deploy em `producao` |
+| Modo da aplicação | `ASPNETCORE_ENVIRONMENT=Production` |
+| Banco | Só na rede privada do projeto. **PITR ligado** em 13/12/2026 (bucket `Postgres-PITR`; variáveis gravadas pela Railway: `WAL_ARCHIVE_BUCKET`, `WAL_ARCHIVE_ENDPOINT`, `WAL_ARCHIVE_KEY`, `WAL_ARCHIVE_PATH`, `WAL_ARCHIVE_REGION`, `WAL_ARCHIVE_SECRET`; o `plan` seguinte deu sem mudanças). Agenda de backup do volume diária, semanal e mensal. **Nunca clique em Disable PITR** ([`banco-runbook.md`](banco-runbook.md#11-ligar-o-pitr)) |
+| Limites | Replica Limits de 2 vCPU / 1 GB no `helinho-web` e no `Postgres` (ADR-0011 §7). Alerta de gasto por e-mail no workspace, sem limite rígido |
+| Seed | Desligado (o Terraform recusa o seed em produção) |
+| Primeiro master | Criado em 13/12/2026 com `create-master` pelo `railway ssh` ([`producao-deploy.md`](producao-deploy.md#criar-o-primeiro-master)). E-mail e senha só no gerenciador de senhas do Henrique |
+| E-mail | `Email__Provider=Brevo`, remetente "Universo do Hélinho · FUNDHAS" no domínio autenticado. Teste de fumaça feito em 13/12/2026: login do master e "esqueci a senha" entregue, com o link no domínio de produção |
+| IA | `Ai__Provider=Off`: liga com `ambientes.producao.ai_provider = "Anthropic"` e a chave da conta da contratante (ADR-0007 IA-4) |
+| Push | `Push__Provider=Off`: o push não foi testado em aparelho. Liga só por `ambientes.producao.push_provider = "Fcm"`, com conta de serviço própria de produção ([`push-runbook.md`](push-runbook.md)) |
+| Data Protection | Certificado de produção (RSA 3072) gerado em 13/12/2026, válido até dezembro de 2028; PFX e senha no gerenciador de senhas. Rotação a partir de 120 dias antes do vencimento ([runbook, 8.11](railway-runbook.md#811-certificado-do-data-protection-chaves-cifradas-em-repouso)) |
+| Estado do Terraform | Bucket do projeto `helinho-estado-producao`, com lock; `estado/producao.s3.tfbackend` e `producao.tfvars` fora do git, no Mac do Henrique; backup cifrado (`age`) depois de cada `apply` |
 
-Antes de ligar (ADR-0002 §5.2):
+### Pendências da produção
 
-1. ADR próprio para receber dado real de menor (ADR-0001 §7).
-2. Resposta da contratante sobre região e fornecedores permitidos (C14, Issue #39): os dados ficariam nos Estados Unidos.
-3. Teto de gasto aprovado (C04).
-4. Estado do Terraform separado por ambiente: bucket e chave próprios no projeto `helinho-estado-producao` (ADR-0008, Issue #317; [runbook, 8.9](railway-runbook.md#produção-quando-for-ligada)).
-5. `Seed__Enabled` desligado. O Terraform recusa o seed em `producao`.
-6. Domínio próprio e DNS (C15).
+- **IA:** ligar com a chave da contratante e o limite de gasto na Anthropic.
+- **Push:** teste de fumaça na homologação (build do jogo com o SDK do Firebase e a chave do APNs) e o contrato com a FUNDHAS (#37) antes de `Fcm` aqui.
+- **Antes do primeiro dado real de aluno:** destino da cópia externa semanal (`pg_dump`, ADR-0011 §5.3) e primeira cópia ensaiada ([`banco-runbook.md`](banco-runbook.md#parte-2--cópia-externa-semanal-pg_dump)).
+- **Ensaios na homologação** (ADR-0011 §10): rollback e restauração pelo PITR. Na homologação a imagem ainda está fixada por digest: falta o `apply` da #527 lá para ligar o PITR.
+- **Pré-requisitos do ADR-0002 §5.2 sem registro no repositório:** ADR próprio para dado real de menor (ADR-0001 §7), resposta da contratante sobre região e fornecedores (C14, #39) e teto de gasto aprovado (C04, #38). Feitos: estado separado (ADR-0008) e seed recusado.
+- **Bloqueio do primeiro dado real de aluno** (dono: Henrique): cópia externa (`pg_dump`) com destino definido, ensaio de rollback e restauração pelo PITR ensaiada.
+- **Risco aceito:** só alerta de gasto por e-mail, sem limite rígido (o rígido derruba todos os serviços do workspace, inclusive a homologação).
+- **Medir a primeira semana** (ADR-0011 §10, passo 15): uso real, `custos.md` e Replica Limits.
 
-Quando existir, a produção será um **segundo projeto** na Railway (`helinho-producao`), nunca um segundo ambiente dentro do projeto de homologação.
+### Registro de mudanças da produção
+
+| Data | O que mudou | Quem |
+|---|---|---|
+| 13/12/2026 | Bucket do estado (`helinho-estado-producao`); primeiro `apply` (8 recursos: projeto, banco, web, domínios e variáveis); DNS no Registro.br; Replica Limits, agenda de backup e alerta de gasto; primeiro deploy (`54cae17`); primeiro master; teste do e-mail real | Henrique |
+| 13/12/2026 | Imagem do `Postgres` pela tag `17`, sem digest (#527; `apply` com 1 recurso alterado, backup de volume antes) e **PITR ligado**; `plan` seguinte sem mudanças; backup cifrado do estado | Henrique |
