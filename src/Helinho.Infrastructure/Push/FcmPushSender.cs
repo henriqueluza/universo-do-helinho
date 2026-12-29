@@ -31,6 +31,7 @@ public sealed class FcmPushSender : IPushSender, IDisposable
     private readonly FirebaseApp _app;
     private readonly FirebaseMessaging _messaging;
     private readonly TimeProvider _time;
+    private int _disposed;
 
     /// <param name="httpClientFactory">Só os testes passam um, com <see cref="HttpMessageHandler"/> falso.</param>
     public FcmPushSender(IOptions<PushOptions> options, TimeProvider time, GoogleHttpClientFactory? httpClientFactory = null)
@@ -79,7 +80,14 @@ public sealed class FcmPushSender : IPushSender, IDisposable
         }
     }
 
-    public void Dispose() => _app.Delete();
+    public void Dispose()
+    {
+        // O contêiner chega aqui por dois registros (o adaptador e a porta IPushSender): só o primeiro apaga.
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _app.Delete();
+        }
+    }
 
     private Message ToFcm(PushMessage message)
     {

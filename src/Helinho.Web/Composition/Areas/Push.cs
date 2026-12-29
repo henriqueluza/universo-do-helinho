@@ -40,8 +40,9 @@ public static class PushArea
         // Singleton: a instância nomeada do FirebaseApp é criada uma vez e apagada quando o host para.
         services.AddSingleton<FcmPushSender>();
         services.AddSingleton<IPushAvailability, PushAvailability>();
-        // Transitório, como e-mail e IA. IOptionsMonitor é a mesma instância que o ValidateOnStart já validou.
-        services.AddTransient<IPushSender>(provider => provider.GetRequiredService<IOptionsMonitor<PushOptions>>().CurrentValue switch
+        // Singleton, e não transitório: o escopo descarta o que uma fábrica transitória devolve, e o primeiro escopo fechado
+        // apagava o FirebaseApp (todo envio seguinte dava ObjectDisposedException). As opções não mudam depois da subida.
+        services.AddSingleton<IPushSender>(provider => provider.GetRequiredService<IOptionsMonitor<PushOptions>>().CurrentValue switch
         {
             { IsOff: true } => provider.GetRequiredService<DisabledPushSender>(),
             { UsesFcm: true } => provider.GetRequiredService<FcmPushSender>(),
