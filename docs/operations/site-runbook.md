@@ -28,10 +28,9 @@ As páginas já trazem os dados da FUNDHAS e da Rock, e o aviso "Rascunho em rev
 
 Correção de dado entra em um PR comum (`docs` ou `fix`), nunca direto na `gh-pages`.
 
-Pendências que dependem da FUNDHAS:
+- o nome do encarregado pelo tratamento de dados, informado pelo Henrique em 29/12/2026.
 
-- **revisão jurídica** do texto das duas páginas;
-- **nome do encarregado** pelo tratamento de dados: a Política traz só o contato, e a LGPD (art. 41, §1º) pede a identidade e o contato publicados.
+Pendência que depende da FUNDHAS: a **revisão jurídica** do texto das duas páginas.
 
 Conferência de que nenhum marcador voltou:
 

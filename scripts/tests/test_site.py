@@ -127,7 +127,8 @@ class SiteTest(unittest.TestCase):
                 self.assertIn(dado, termos)
         encarregado = privacidade.split("Encarregado pelo tratamento de dados pessoais</strong>")[1].split("</p>")[0]
         self.assertIn("Contato:", encarregado)
-        self.assertNotIn("Nome", encarregado)
+        self.assertIn("Nome: Julio Cesar Ribeiro da Silva", encarregado)
+        self.assertNotIn("CPF", encarregado)
 
     def test_nenhuma_pagina_tem_marcador_nem_aviso_de_rascunho(self):
         for caminho in paginas():
