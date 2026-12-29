@@ -47,6 +47,7 @@ class SiteTest(unittest.TestCase):
     def test_tem_paginas(self):
         self.assertTrue((SITE / "index.html").is_file())
         self.assertTrue((SITE / "privacidade" / "index.html").is_file())
+        self.assertTrue((SITE / "termos" / "index.html").is_file())
 
     def test_nada_carrega_de_outro_dominio_e_nao_ha_script(self):
         for caminho in paginas():
@@ -86,6 +87,18 @@ class SiteTest(unittest.TestCase):
                 rota = caminho.parent.relative_to(SITE).as_posix()
                 esperado = [] if caminho.name == "404.html" else [ORIGEM + ("/" if rota == "." else f"/{rota}/")]
                 self.assertEqual(canonicos, esperado)
+
+    def test_termos_tem_rascunho_secoes_data_e_link_da_privacidade(self):
+        html = (SITE / "termos" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Rascunho em revisão pela FUNDHAS", html)
+        self.assertRegex(html, r'<time datetime="\d{4}-\d{2}-\d{2}">')
+        ids = ["servico", "quem", "conta", "regras", "conteudo-do-jogo", "disponibilidade",
+               "encerramento", "dados", "mudancas", "lei", "contato"]
+        for secao in ids:
+            with self.subTest(secao=secao):
+                self.assertIn(f'<section id="{secao}">', html)
+        self.assertIn('href="/privacidade/"', html)
+        self.assertNotIn("acompanha o uso da conta", html)
 
 
 if __name__ == "__main__":
