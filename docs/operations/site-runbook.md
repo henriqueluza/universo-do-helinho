@@ -9,7 +9,7 @@ O site são os arquivos de `site/`. Ele vai ao ar quando você publica a pasta n
 
 ## Ordem
 
-1. Preencher os marcadores e decidir sobre o aviso de rascunho.
+1. Confirmar com a FUNDHAS os dados das páginas.
 2. Verificar o domínio na sua conta do GitHub.
 3. Publicar a pasta `site/` na branch `gh-pages`.
 4. Ligar o Pages no repositório.
@@ -19,17 +19,25 @@ O site são os arquivos de `site/`. Ele vai ao ar quando você publica a pasta n
 
 A verificação (Passo 2) vem **antes** do DNS de propósito: domínio apontado para o Pages e não verificado pode ser reivindicado por outra conta.
 
-## Passo 1 — Marcadores e rascunho
+## Passo 1 — Confirmar os dados com a FUNDHAS
+
+As páginas já trazem os dados da FUNDHAS e da Rock, e o aviso "Rascunho em revisão" saiu em 29/12/2026, por decisão do Henrique (#542). Antes de enviar o endereço às lojas, confirme com a FUNDHAS:
+
+- o CNPJ, o endereço e o telefone, que vieram de fontes públicas e não foram conferidos na Receita Federal;
+- a razão social "Fundação Hélio Augusto de Souza", o foro e a data de vigência no topo de cada página.
+
+Correção de dado entra em um PR comum (`docs` ou `fix`), nunca direto na `gh-pages`.
+
+Pendências que dependem da FUNDHAS:
+
+- **revisão jurídica** do texto das duas páginas;
+- **nome do encarregado** pelo tratamento de dados: a Política traz só o contato, e a LGPD (art. 41, §1º) pede a identidade e o contato publicados.
+
+Conferência de que nenhum marcador voltou:
 
 ```sh
 grep -rn "A PREENCHER" site/
 ```
-
-Cada linha é um dado que só a FUNDHAS tem: CNPJ, endereço, nome e canal do encarregado pelo tratamento de dados. Troque em um PR comum (`docs` ou `fix`), nunca direto na `gh-pages`.
-
-Confira também, com a FUNDHAS, o que o agente escreveu sem fonte no repositório: a razão social "Fundação Hélio Augusto de Souza", o foro e a data de vigência no topo de cada página.
-
-O aviso amarelo "Rascunho em revisão" (`<p class="note">`) sai da página no mesmo PR em que o jurídico da FUNDHAS aprovar o texto. **Não envie o endereço às lojas com o aviso no ar.**
 
 **✔ Confira:** o `grep` não imprime nada.
 

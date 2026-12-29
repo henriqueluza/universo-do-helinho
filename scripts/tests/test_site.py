@@ -115,6 +115,27 @@ class SiteTest(unittest.TestCase):
         self.assertIn('href="/privacidade/"', html)
         self.assertNotIn("acompanha o uso da conta", html)
 
+    def test_paginas_legais_trazem_os_dados_da_fundhas_e_da_rock(self):
+        privacidade = (SITE / "privacidade" / "index.html").read_text(encoding="utf-8")
+        termos = (SITE / "termos" / "index.html").read_text(encoding="utf-8")
+        cnpj, endereco, telefone = "57.522.468/0001-63", "Rua Santarém, 560", "(12) 3932-0533"
+        for dado in ("Rock Serviços de Tecnologia Ltda.", "34.752.989/0001-01", cnpj, endereco, telefone):
+            with self.subTest(pagina="privacidade", dado=dado):
+                self.assertIn(dado, privacidade)
+        for dado in (cnpj, endereco, telefone):
+            with self.subTest(pagina="termos", dado=dado):
+                self.assertIn(dado, termos)
+        encarregado = privacidade.split("Encarregado pelo tratamento de dados pessoais</strong>")[1].split("</p>")[0]
+        self.assertIn("Contato:", encarregado)
+        self.assertNotIn("Nome", encarregado)
+
+    def test_nenhuma_pagina_tem_marcador_nem_aviso_de_rascunho(self):
+        for caminho in paginas():
+            with self.subTest(pagina=caminho.relative_to(SITE).as_posix()):
+                texto = caminho.read_text(encoding="utf-8")
+                self.assertNotIn("A PREENCHER", texto)
+                self.assertNotIn("Rascunho", texto)
+
 
 if __name__ == "__main__":
     unittest.main()
