@@ -46,6 +46,22 @@ def destino(pagina: Path, href: str) -> Path:
 class SiteTest(unittest.TestCase):
     def test_tem_paginas(self):
         self.assertTrue((SITE / "index.html").is_file())
+        self.assertTrue((SITE / "privacidade" / "index.html").is_file())
+
+    def test_pagina_legal_e_rascunho_ligado_ao_site(self):
+        for rota, secoes in (("privacidade", 12),):
+            with self.subTest(pagina=rota):
+                caminho = SITE / rota / "index.html"
+                texto, pagina = caminho.read_text(encoding="utf-8"), ler(caminho)
+                self.assertIn("Rascunho", texto)
+                self.assertIn("A PREENCHER", texto)
+                for arquivo in ("index.html", "sitemap.xml"):
+                    self.assertIn(f"/{rota}/", (SITE / arquivo).read_text(encoding="utf-8"))
+                ids = [a["id"] for t, a in pagina.tags if t == "section" and "id" in a]
+                ancoras = [a["href"][1:] for t, a in pagina.tags if t == "a" and a.get("href", "").startswith("#")]
+                self.assertEqual(len(ids), secoes)
+                self.assertEqual([a for a in ancoras if a in ids], ids)
+                self.assertLessEqual(set(ancoras), {a["id"] for _, a in pagina.tags if "id" in a})
 
     def test_nada_carrega_de_outro_dominio_e_nao_ha_script(self):
         for caminho in paginas():
