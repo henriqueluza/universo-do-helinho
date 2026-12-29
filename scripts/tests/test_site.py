@@ -46,6 +46,7 @@ def destino(pagina: Path, href: str) -> Path:
 class SiteTest(unittest.TestCase):
     def test_tem_paginas(self):
         self.assertTrue((SITE / "index.html").is_file())
+        self.assertTrue((SITE / "privacidade" / "index.html").is_file())
 
     def test_nada_carrega_de_outro_dominio_e_nao_ha_script(self):
         for caminho in paginas():
