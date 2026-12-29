@@ -120,7 +120,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         async Task<IReadOnlyList<NoticeRow>> ListAsync(FakeUser user)
         {
             await using var db = NewContext(user);
-            return await ListNotices.HandleAsync(db, _clock, user, new Names(), Ct);
+            return await ListNotices.HandleAsync(db, _clock, user, new Names(), new NoticeDeliveries(db), Ct);
         }
 
         var forA = await ListAsync(new FakeUser(RoleNames.Admin, a));
@@ -130,6 +130,85 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         Assert.Equal(3, (await ListAsync(new FakeUser(RoleNames.Master, null))).Count);
         _clock.Now = At(10, 6);
         Assert.Equal(NoticeState.Sending, (await ListAsync(new FakeUser(RoleNames.Admin, a)))[0].State);
+    }
+
+    /// <summary>
+    /// Homologação, 29/12/2026: o painel dizia "Enviado" com todas as entregas falhando. A situação do aviso que saiu vem dos
+    /// trabalhos <c>push.deliver</c>: aceito pelo provedor, recusado, em parte, ainda saindo ou sem aparelho.
+    /// </summary>
+    [Fact]
+    public async Task Situacao_do_aviso_que_saiu_vem_da_resposta_do_provedor()
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        var master = new FakeUser(RoleNames.Master, null);
+        const string accepted = "Succeeded", refused = "Failed", waiting = "Pending";
+        (string Body, string[] Deliveries, NoticeState Expected)[] cases =
+        [
+            ("Aceito", [accepted], NoticeState.Sent),
+            ("Recusado", [refused], NoticeState.Failed),
+            ("Em parte", [accepted, refused], NoticeState.Partial),
+            ("Saindo", [accepted, waiting], NoticeState.Sending),
+            ("Descartado", ["Discarded"], NoticeState.Failed),
+            ("Sem aparelho", [], NoticeState.NoRecipients),
+        ];
+        await using (var db = NewContext(master))
+        {
+            var user = new AppUser { UserName = $"aluno-{Guid.NewGuid():N}", UnitId = a };
+            db.Add(user); // o Identity gera o id ao rastrear
+            var student = new Student(user.Id, a, "P-000001", "Aluno Fictício", "Rua Sintética, 1",
+                new DateOnly(2016, 1, 1), "Responsável Fictício", "5A", Day);
+            db.Add(student);
+            var queue = new JobQueue(db, _clock);
+            var notifications = new Dictionary<string, Guid>();
+            foreach (var (body, deliveries, _) in cases)
+            {
+                var notice = new PushNotice(master.UserId!.Value, a, body, At(9), At(9));
+                notice.MarkSent(At(9, 5), deliveries.Length == 0 ? 0 : 1);
+                db.Add(notice);
+                if (deliveries.Length == 0)
+                {
+                    continue;
+                }
+
+                var notification = new PushNotification(student.Id, PushTrigger.Notice, PushRules.RefKey(PushTrigger.Notice, notice.Id.ToString()), Day, At(9, 5));
+                db.Add(notification);
+                notifications[body] = notification.Id;
+                foreach (var _ in deliveries)
+                {
+                    await queue.EnqueueAsync(PushRules.Deliver(notification.Id, Guid.NewGuid(), At(19), At(9, 5)), Ct);
+                }
+            }
+
+            await db.SaveChangesAsync(Ct);
+            foreach (var (body, deliveries, _) in cases)
+            {
+                if (deliveries.Length == 0)
+                {
+                    continue;
+                }
+
+                var prefix = $"{PushRules.DeliverJobType}:{notifications[body]}:";
+                var jobs = await db.QueueJobs.Where(j => j.IdempotencyKey!.StartsWith(prefix)).Select(j => j.Id).ToListAsync(Ct);
+                for (var i = 0; i < deliveries.Length; i++)
+                {
+                    // "Discarded" é o trabalho concluído sem id do provedor: a entrega descartada na reconferência (§5).
+                    var (status, externalId) = deliveries[i] switch
+                    {
+                        accepted => ("Succeeded", "projects/sintetico/messages/1"),
+                        "Discarded" => ("Succeeded", null),
+                        var other => (other, (string?)null),
+                    };
+                    await db.Database.ExecuteSqlAsync(
+                        $"UPDATE \"QueueJobs\" SET \"Status\" = {status}, \"ExternalId\" = {externalId} WHERE \"Id\" = {jobs[i]}", Ct);
+                }
+            }
+        }
+
+        await using var read = NewContext(master);
+        var rows = await ListNotices.HandleAsync(read, _clock, master, new Names(), new NoticeDeliveries(read), Ct);
+
+        Assert.Equal(cases.ToDictionary(c => c.Body, c => c.Expected), rows.ToDictionary(r => r.Body!, r => r.State));
     }
 
     [Theory]
@@ -145,7 +224,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
 
         Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(role, a), id)).Status);
         Assert.Equal(NoticeStatus.Forbidden, (await CancelAsync(new FakeUser(RoleNames.Admin, null), id)).Status);
-        Assert.Empty(await ListNotices.HandleAsync(db, _clock, new FakeUser(role, a), new Names(), Ct));
+        Assert.Empty(await ListNotices.HandleAsync(db, _clock, new FakeUser(role, a), new Names(), new NoticeDeliveries(db), Ct));
         Assert.Null((await db.PushNotices.AsNoTracking().SingleAsync(Ct)).CancelledAt);
     }
 
@@ -182,7 +261,7 @@ public class AvisosCancelarTests(PostgresFixture postgres)
         await db.SaveChangesAsync(Ct);
         _clock.Now = At(12);
 
-        var rows = await ListNotices.HandleAsync(db, _clock, new FakeUser(RoleNames.Master, null), new Names(withNames: false), Ct);
+        var rows = await ListNotices.HandleAsync(db, _clock, new FakeUser(RoleNames.Master, null), new Names(withNames: false), new NoticeDeliveries(db), Ct);
 
         Assert.Equal(ListNotices.Limit, rows.Count);
         Assert.All(rows, r => Assert.Equal("Conta removida", r.Author));

@@ -147,6 +147,8 @@ Com aparelho de teste (um Android e um iPhone, se possível), build do jogo apon
 5. **Confira no aparelho:** chega a notificação com o título "Recado da sua unidade" e o corpo digitado; tocar abre o jogo na Home.
 6. **Confira no log** (painel da Railway, serviço `helinho-web`): os trabalhos `push.fanout` e `push.deliver` do aviso terminam com sucesso; nenhuma linha em `Error`. O log só traz id do trabalho, tipo, tentativa, classe do resultado e código; **nunca** o token nem o texto. Se aparecer token ou texto, desligue ([8](#8-revogação-e-desligamento)) e abra Issue.
 
+**Situação na tela Avisos** (#545): vem das entregas, não da distribuição. "Enviado" é o FCM ter aceitado todas; "Enviado em parte", só algumas; "Não entregue", nenhuma (veja o código no log); "Saindo", ainda há entrega na fila; "Sem aparelhos", nenhum aluno da unidade tinha aparelho registrado. Aceito pelo FCM não é o mesmo que exibido no aparelho: isso o servidor não vê.
+
 O que cada código de falha (`LastError`) quer dizer (ADR-0010 §4.2):
 
 | Código / classe | Causa provável | O que fazer |
