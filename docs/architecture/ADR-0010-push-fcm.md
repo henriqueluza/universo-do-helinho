@@ -157,6 +157,8 @@ Notas:
 | Limite do aviso manual | **2 avisos por unidade por dia**; um aviso do master para todas as unidades conta para cada uma. Não conta no limite automático | consulta em `PushNotices` antes de aceitar o formulário |
 | Prioridade | **1. evento novo > 2. evento terminando > 3. conquista > 4. lembrete de missões** | ordem de distribuição |
 
+**Nota (29/12/2026): limite do aviso manual por ambiente.** O limite de 2 continua sendo a regra e o padrão do código (`CreateNotice.DailyLimit`). A variável `Push__NoticeDailyLimit` (inteiro de 1 a 100; vazia vale 2) existe só para a homologação testar a tela de avisos sem esperar o dia seguinte: a aplicação recusa valor fora da faixa na subida e o Terraform recusa a variável em `producao`. O limite automático (1 por aluno por dia) não muda e continua com o índice único.
+
 Como a prioridade funciona, já que os gatilhos chegam em horas diferentes e uma notificação enviada não volta:
 
 - **Quem chega primeiro na janela leva a vaga do dia.** A prioridade decide os empates: quando vários trabalhos de distribuição ficam prontos no mesmo instante (às 9h, quando saem os adiados da noite), o relógio os agenda com 30 segundos de diferença na ordem acima, e o laço do tratador os pega por `NextAttemptAt`.

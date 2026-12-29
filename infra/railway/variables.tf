@@ -154,6 +154,8 @@ variable "variaveis_web" {
     # Push (ADR-0010 §9). ambientes.<nome>.push_provider vence; omitido ou vazio: Fake em homologacao, Off em producao.
     Push__Provider       = optional(string)
     Push__Fcm__ProjectId = optional(string, "")
+    # Avisos manuais por unidade por dia (ADR-0010 §6). Vazio: o padrão da aplicação (2). Só a homologação muda, para teste.
+    Push__NoticeDailyLimit = optional(string, "")
   })
   default  = {}
   nullable = false
@@ -169,6 +171,14 @@ variable "variaveis_web" {
   validation {
     condition     = contains(["Off", "Fake", "Fcm"], coalesce(var.variaveis_web.Push__Provider, "Off"))
     error_message = "Push__Provider aceita Off, Fake ou Fcm."
+  }
+  validation {
+    condition     = var.variaveis_web.Push__NoticeDailyLimit == "" || can(regex("^([1-9][0-9]?|100)$", var.variaveis_web.Push__NoticeDailyLimit))
+    error_message = "Push__NoticeDailyLimit é um inteiro de 1 a 100 (vazio: o padrão da aplicação, 2)."
+  }
+  validation {
+    condition     = var.variaveis_web.Push__NoticeDailyLimit == "" || !contains(keys(var.ambientes), "producao")
+    error_message = "Push__NoticeDailyLimit só muda na homologacao: em producao vale o limite da regra (ADR-0010 §6)."
   }
   # As quatro validações abaixo repetem no `plan` o que a aplicação recusa na subida: EmailOptions.Errors() (remetente
   # que seja e-mail, nome com até 70 caracteres, URL https absoluta sem caminho) e as AiOptions do ADR-0004 §14. De

@@ -25,6 +25,7 @@ public sealed record NoticeResult(NoticeStatus Status, string? Message = null, D
 /// </summary>
 public static class CreateNotice
 {
+    /// <summary>Limite padrão por unidade por dia (§6); o do ambiente vem de <see cref="IPushAvailability.NoticeDailyLimit"/>.</summary>
     public const int DailyLimit = 2;
     public static readonly TimeSpan Delay = TimeSpan.FromMinutes(5);
 
@@ -62,9 +63,10 @@ public static class CreateNotice
         // Um lock para a contagem e a gravação: duas confirmações ao mesmo tempo não passam do limite.
         // O lock é global (não por unidade) de propósito: o aviso do master para todas conta para cada unidade, então um lock por unidade deixaria passar a corrida master x administrador.
         await using var transaction = await db.BeginLockedTransactionAsync("push-notice-limit", cancellationToken);
-        if (await LimitReachedAsync(db, target, sendAt, cancellationToken))
+        var limit = availability.NoticeDailyLimit;
+        if (await LimitReachedAsync(db, target, sendAt, limit, cancellationToken))
         {
-            return new(NoticeStatus.LimitReached, $"Cada unidade pode enviar até {DailyLimit} recados por dia. O limite deste dia já foi usado.");
+            return new(NoticeStatus.LimitReached, $"Cada unidade pode enviar até {limit} recados por dia. O limite deste dia já foi usado.");
         }
 
         var notice = new PushNotice(author, target, text, now, sendAt);
@@ -78,7 +80,7 @@ public static class CreateNotice
     }
 
     /// <summary>Avisos do dia de envio, sem os cancelados. O do master (todas) conta para cada unidade; por isso lê sem o filtro de unidade.</summary>
-    private static async Task<bool> LimitReachedAsync(IAppDbContext db, Guid? unitId, DateTimeOffset sendAt, CancellationToken ct)
+    private static async Task<bool> LimitReachedAsync(IAppDbContext db, Guid? unitId, DateTimeOffset sendAt, int limit, CancellationToken ct)
     {
         var day = PushRules.LocalDay(sendAt);
         var (start, end) = (PushRules.At(day, TimeSpan.Zero), PushRules.At(day.AddDays(1), TimeSpan.Zero));
@@ -88,9 +90,9 @@ public static class CreateNotice
         var forAll = units.Count(u => u is null);
         if (unitId is { } one)
         {
-            return forAll + units.Count(u => u == one) >= DailyLimit;
+            return forAll + units.Count(u => u == one) >= limit;
         }
 
-        return forAll >= DailyLimit || units.Where(u => u is not null).GroupBy(u => u).Any(g => forAll + g.Count() >= DailyLimit);
+        return forAll >= limit || units.Where(u => u is not null).GroupBy(u => u).Any(g => forAll + g.Count() >= limit);
     }
 }

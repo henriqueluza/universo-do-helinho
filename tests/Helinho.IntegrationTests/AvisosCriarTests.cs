@@ -27,10 +27,10 @@ public class AvisosCriarTests(PostgresFixture postgres)
         new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(new NpgsqlConnectionStringBuilder(postgres.ConnectionString) { Database = _database }.ConnectionString).Options, user);
 
-    private async Task<NoticeResult> CreateAsync(FakeUser user, Guid? unit, string? body, bool enabled = true)
+    private async Task<NoticeResult> CreateAsync(FakeUser user, Guid? unit, string? body, bool enabled = true, int limit = CreateNotice.DailyLimit)
     {
         await using var db = NewContext(user);
-        return await CreateNotice.HandleAsync(db, new JobQueue(db, _clock), user, _clock, new Availability(enabled), unit, body, Ct);
+        return await CreateNotice.HandleAsync(db, new JobQueue(db, _clock), user, _clock, new Availability(enabled, limit), unit, body, Ct);
     }
 
     private async Task<(Guid A, Guid B)> SeedUnitsAsync()
@@ -139,6 +139,23 @@ public class AvisosCriarTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Limite_do_ambiente_vale_no_lugar_do_padrao_e_aparece_na_mensagem()
+    {
+        var (a, _) = await SeedUnitsAsync();
+        _clock.Now = At(10);
+        var (admin, master) = (new FakeUser(RoleNames.Admin, a), new FakeUser(RoleNames.Master, null));
+
+        Assert.Equal(NoticeStatus.Done, (await CreateAsync(admin, null, "Primeiro", limit: 3)).Status);
+        Assert.Equal(NoticeStatus.Done, (await CreateAsync(master, null, "Para todas", limit: 3)).Status);
+        Assert.Equal(NoticeStatus.Done, (await CreateAsync(admin, null, "Terceiro", limit: 3)).Status); // o padrão (2) recusaria
+        var fourth = await CreateAsync(admin, null, "Quarto", limit: 3);
+
+        Assert.Equal(NoticeStatus.LimitReached, fourth.Status);
+        Assert.Contains("até 3 recados por dia", fourth.Message, StringComparison.Ordinal);
+        Assert.Equal(NoticeStatus.LimitReached, (await CreateAsync(master, null, "Todas de novo", limit: 3)).Status);
+    }
+
+    [Fact]
     public async Task Duas_por_unidade_por_dia_e_o_do_master_para_todas_conta_para_cada_unidade()
     {
         var (a, b) = await SeedUnitsAsync();
@@ -206,5 +223,5 @@ public class AvisosCriarTests(PostgresFixture postgres)
         public DateTimeOffset UtcNow => Now;
     }
 
-    private sealed record Availability(bool IsEnabled) : IPushAvailability;
+    private sealed record Availability(bool IsEnabled, int NoticeDailyLimit) : IPushAvailability;
 }

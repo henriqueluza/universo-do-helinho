@@ -140,3 +140,40 @@ run "recusa_conta_de_servico_sem_chave_privada" {
   }
   expect_failures = [var.fcm_service_account_json]
 }
+
+# Limite diário de avisos manuais (ADR-0010 §6): só a homologação muda, para teste.
+run "limite_de_avisos_sobe_na_homologacao" {
+  command = plan
+  variables {
+    variaveis_web = { Push__NoticeDailyLimit = "100" }
+  }
+  assert {
+    condition     = contains(output.ambientes["homologacao"].variaveis_web, "Push__NoticeDailyLimit")
+    error_message = "variaveis_web.Push__NoticeDailyLimit vai ao serviço web da homologacao."
+  }
+}
+
+run "limite_de_avisos_vazio_nao_e_enviado" {
+  command = plan
+  assert {
+    condition     = !contains(output.ambientes["homologacao"].variaveis_web, "Push__NoticeDailyLimit")
+    error_message = "Sem valor, a variável não é enviada e vale o padrão da aplicação."
+  }
+}
+
+run "recusa_limite_de_avisos_em_producao" {
+  command = plan
+  variables {
+    ambientes     = { producao = {} }
+    variaveis_web = { Push__NoticeDailyLimit = "100" }
+  }
+  expect_failures = [var.variaveis_web]
+}
+
+run "recusa_limite_de_avisos_fora_de_1_a_100" {
+  command = plan
+  variables {
+    variaveis_web = { Push__NoticeDailyLimit = "101" }
+  }
+  expect_failures = [var.variaveis_web]
+}

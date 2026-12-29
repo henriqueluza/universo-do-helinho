@@ -34,9 +34,12 @@ public abstract record PushSendResult
 
 /// <summary>
 /// Se o push está ligado neste ambiente (ADR-0010 §8.5). Falso com <c>Push:Provider=Off</c>: os gatilhos não enfileiram,
-/// o relógio não roda e a tela de avisos fica sem formulário.
+/// o relógio não roda e a tela de avisos fica sem formulário. Leva também o limite diário de avisos manuais do ambiente.
 /// </summary>
 public interface IPushAvailability
 {
     bool IsEnabled { get; }
+
+    /// <summary>Avisos manuais por unidade por dia (ADR-0010 §6). O padrão é o da regra; <c>Push:NoticeDailyLimit</c> muda por ambiente.</summary>
+    int NoticeDailyLimit => Push.CreateNotice.DailyLimit;
 }
