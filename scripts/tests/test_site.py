@@ -49,13 +49,13 @@ class SiteTest(unittest.TestCase):
         self.assertTrue((SITE / "privacidade" / "index.html").is_file())
         self.assertTrue((SITE / "termos" / "index.html").is_file())
 
-    def test_pagina_legal_e_rascunho_ligado_ao_site(self):
+    def test_pagina_legal_sem_rascunho_ligada_ao_site(self):
         for rota, secoes in (("privacidade", 12), ("termos", 11)):
             with self.subTest(pagina=rota):
                 caminho = SITE / rota / "index.html"
                 texto, pagina = caminho.read_text(encoding="utf-8"), ler(caminho)
-                self.assertIn("Rascunho", texto)
-                self.assertIn("A PREENCHER", texto)
+                self.assertNotIn("Rascunho", texto)
+                self.assertNotIn("A PREENCHER", texto)
                 for arquivo in ("index.html", "sitemap.xml"):
                     self.assertIn(f"/{rota}/", (SITE / arquivo).read_text(encoding="utf-8"))
                 ids = [a["id"] for t, a in pagina.tags if t == "section" and "id" in a]
@@ -103,9 +103,9 @@ class SiteTest(unittest.TestCase):
                 esperado = [] if caminho.name == "404.html" else [ORIGEM + ("/" if rota == "." else f"/{rota}/")]
                 self.assertEqual(canonicos, esperado)
 
-    def test_termos_tem_rascunho_secoes_data_e_link_da_privacidade(self):
+    def test_termos_tem_secoes_data_e_link_da_privacidade(self):
         html = (SITE / "termos" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Rascunho em revisão pela FUNDHAS", html)
+        self.assertNotIn("Rascunho em revisão", html)
         self.assertRegex(html, r'<time datetime="\d{4}-\d{2}-\d{2}">')
         ids = ["servico", "quem", "conta", "regras", "conteudo-do-jogo", "disponibilidade",
                "encerramento", "dados", "mudancas", "lei", "contato"]
