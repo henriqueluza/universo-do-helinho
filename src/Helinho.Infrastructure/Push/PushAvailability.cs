@@ -7,4 +7,6 @@ namespace Helinho.Infrastructure.Push;
 public sealed class PushAvailability(IOptionsMonitor<PushOptions> options) : IPushAvailability
 {
     public bool IsEnabled => !options.CurrentValue.IsOff;
+
+    public int NoticeDailyLimit => options.CurrentValue.NoticeDailyLimit;
 }

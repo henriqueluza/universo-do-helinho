@@ -28,6 +28,7 @@ As contas são da **Rock**, não da FUNDHAS (ADR-0010 §11, decisão H2). Em ord
 | Variável | Onde pegar | Onde colocar | Segredo? | Padrão |
 |---|---|---|---|---|
 | `Push__Provider` | Não vem do Firebase: `Off`, `Fake` ou `Fcm` | `infra/railway/terraform.tfvars`, em `ambientes.<nome>.push_provider` (vence `variaveis_web.Push__Provider`) | não | `Fake` em `homologacao`, `Off` em `producao` |
+| `Push__NoticeDailyLimit` | Não vem do Firebase: avisos manuais por unidade por dia, inteiro de `1` a `100`. Só para teste na `homologacao`; o `plan` recusa em `producao` | `terraform.tfvars` da homologação, em `variaveis_web` (ex.: `Push__NoticeDailyLimit = "100"`). Para voltar ao limite da regra, apague a linha e aplique | não | vazio (a aplicação usa `2`) |
 | `Push__Fcm__ProjectId` | Id do projeto Firebase ([1](#1-projeto-firebase-dedicado)), não o nome de exibição | `terraform.tfvars`, em `variaveis_web` | não | vazio |
 | `Push__Fcm__ServiceAccountJson` | Chave JSON da conta de serviço ([3](#3-conta-de-serviço-e-chave-json)) | Gerenciador de senhas; no uso, `TF_VAR_fcm_service_account_json` (variável `fcm_service_account_json`). Nunca em `tfvars`, arquivo do repositório, chat, Issue, PR ou captura de tela | **sim** | vazio |
 | Chave do APNs (`.p8`), Key ID, Team ID | Conta Apple Developer da Rock ([4](#4-chave-do-apns-p8)) | Só no console do Firebase e no gerenciador de senhas. **Não** passa pelo Terraform nem pela Railway | `.p8` **sim** | — |

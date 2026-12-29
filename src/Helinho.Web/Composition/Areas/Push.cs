@@ -1,3 +1,4 @@
+using System.Globalization;
 using Helinho.Application.Abstractions;
 using Helinho.Application.Push;
 using Helinho.Infrastructure.Fakes;
@@ -26,6 +27,9 @@ public static class PushArea
                 options.Provider = configuration["Push:Provider"] is { Length: > 0 } provider ? provider : PushOptions.Fake;
                 options.ProjectId = configuration["Push:Fcm:ProjectId"] ?? "";
                 options.ServiceAccountJson = configuration["Push:Fcm:ServiceAccountJson"] ?? "";
+                // Vazio vale o padrão da regra; valor que não é inteiro vira 0 e a validação recusa na subida.
+                options.NoticeDailyLimit = configuration["Push:NoticeDailyLimit"] is not { Length: > 0 } limit ? CreateNotice.DailyLimit
+                    : int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
             })
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PushOptions>, PushOptionsValidator>();

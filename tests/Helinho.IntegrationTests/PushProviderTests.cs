@@ -76,6 +76,32 @@ public class PushProviderTests(PostgresFixture postgres)
     });
 
     [Fact]
+    public void Limite_de_avisos_e_2_por_padrao_e_o_ambiente_pode_mudar()
+    {
+        using var standard = Compose(("Push:NoticeDailyLimit", ""));
+        using var raised = Compose(("Push:NoticeDailyLimit", "100"));
+
+        raised.GetRequiredService<IStartupValidator>().Validate();
+
+        Assert.Equal(2, standard.GetRequiredService<IPushAvailability>().NoticeDailyLimit);
+        Assert.Equal(100, raised.GetRequiredService<IPushAvailability>().NoticeDailyLimit);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("101")]
+    [InlineData("-1")]
+    [InlineData("muitos")]
+    public void Limite_de_avisos_fora_de_1_a_100_derruba_a_subida(string value)
+    {
+        using var provider = Compose(("Push:NoticeDailyLimit", value));
+
+        var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+
+        Assert.StartsWith("Push:NoticeDailyLimit", Assert.Single(failure.Failures), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Provedor_desconhecido_derruba_a_subida()
     {
         using var provider = Compose(("Push:Provider", "Apns"));

@@ -54,4 +54,5 @@
 #   Ai__DailyGlobalLimit         = "300"  # sugestões no total em 24 h
 #   Push__Provider               = "Fake" # "Off", "Fake" ou "Fcm"; omitido: Fake em homologacao, Off em producao
 #   Push__Fcm__ProjectId         = ""     # obrigatório com Fcm: id do projeto Firebase (ex.: "projeto-sintetico")
+#   Push__NoticeDailyLimit       = ""     # avisos manuais por unidade por dia, 1 a 100; vazio: 2. Só em homologacao (ex.: "100" para teste)
 # }
