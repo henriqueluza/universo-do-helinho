@@ -61,6 +61,8 @@ public static class PushArea
         services.AddScoped<PushClock>();
         // Tela /Avisos (ADR-0010 §7): nome do autor de cada aviso.
         services.AddScoped<IAuthorNames, AuthorNames>();
+        // Situação de cada aviso pela resposta do provedor, lida da fila (push.deliver).
+        services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
         return services;
     }
 

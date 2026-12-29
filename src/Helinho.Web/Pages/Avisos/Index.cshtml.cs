@@ -11,7 +11,8 @@ namespace Helinho.Web.Pages.Avisos;
 
 /// <summary>Avisos manuais do painel (ADR-0010 §7). A regra fica em <see cref="CreateNotice"/> e <see cref="CancelNotice"/>.</summary>
 public sealed class IndexModel(
-    IAppDbContext db, IJobQueue queue, ICurrentUser user, IClock clock, IPushAvailability push, IAuthorNames authors) : PageModel
+    IAppDbContext db, IJobQueue queue, ICurrentUser user, IClock clock, IPushAvailability push, IAuthorNames authors,
+    INoticeDeliveries deliveries) : PageModel
 {
     public IReadOnlyList<NoticeRow> Rows { get; private set; } = [];
 
@@ -87,12 +88,15 @@ public sealed class IndexModel(
         NoticeState.Scheduled => ("tag-warn", "Agendado"),
         NoticeState.Sending => ("tag-warn", "Saindo"),
         NoticeState.Sent => ("tag-ok", "Enviado"),
+        NoticeState.Partial => ("tag-warn", "Enviado em parte"),
+        NoticeState.Failed => ("tag-bad", "Não entregue"),
+        NoticeState.NoRecipients => ("tag-neutral", "Sem aparelhos"),
         _ => ("tag-neutral", "Cancelado"),
     };
 
     private async Task LoadAsync(CancellationToken ct)
     {
-        Rows = await ListNotices.HandleAsync(db, clock, user, authors, ct);
+        Rows = await ListNotices.HandleAsync(db, clock, user, authors, deliveries, ct);
         Audience = await NoticeAudience.CountAsync(db, ct);
         Units = await db.Units.AsNoTracking().Where(u => IsMaster || u.Id == user.UnitId)
             .OrderBy(u => u.Name).Select(u => new UnitOption(u.Id, u.Name)).ToListAsync(ct);
