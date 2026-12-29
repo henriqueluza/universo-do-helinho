@@ -51,6 +51,22 @@ public class PushProviderTests(PostgresFixture postgres)
         Assert.True(provider.GetRequiredService<IPushAvailability>().IsEnabled);
     }
 
+    [Fact]
+    public void Fcm_continua_vivo_depois_que_um_escopo_que_resolveu_os_tratadores_fecha()
+    {
+        using var provider = Compose(("Push:Provider", "Fcm"), ("Push:Fcm:ProjectId", "projeto-sintetico"), ("Push:Fcm:ServiceAccountJson", SyntheticServiceAccount()));
+
+        // O trabalhador da fila faz isto na subida e a cada item: resolve a porta num escopo e o fecha.
+        using (var scope = provider.CreateScope())
+        {
+            Assert.IsType<FcmPushSender>(scope.ServiceProvider.GetRequiredService<IPushSender>());
+        }
+
+        Assert.NotNull(FirebaseAdmin.FirebaseApp.GetInstance(FcmPushSender.AppName));
+        using var later = provider.CreateScope();
+        Assert.Same(provider.GetRequiredService<FcmPushSender>(), later.ServiceProvider.GetRequiredService<IPushSender>());
+    }
+
     [Theory]
     [InlineData("{\"type\":\"service_account\",\"client_email\":\"envio@example.org\",\"private_key\":\"" + Key + "\"}", PushArea.FcmCredentialUnusable)]
     [InlineData("{\"type\":\"authorized_user\",\"private_key\":\"" + Key + "\"}", NotServiceAccount)]
